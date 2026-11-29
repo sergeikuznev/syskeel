@@ -67,6 +67,8 @@ svg text{fill:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI"
 .leaf:hover>rect.b{stroke:var(--faint)}.sel>rect.b{stroke:var(--accent)!important;stroke-width:2.2!important}
 .port{fill:var(--surface);stroke-width:1.4}.port.wired{fill:var(--ink)}.plab{font-size:11px;fill:var(--muted)}
 .edge{fill:none;stroke-width:1.6;opacity:.9}.edge.Signal{stroke:var(--sig)}.edge.Power{stroke:var(--pwr);stroke-width:2.2}.edge.Mechanical{stroke:var(--mech);stroke-dasharray:6 3}
+.edge.wc{stroke-width:2.2}.edge.estripe{stroke:#151515!important;stroke-dasharray:5 5}.edge.ecase{stroke:#8c8c8c!important;stroke-width:3.6}.edge.ecase.hot{stroke-width:5}
+.csel .cv svg,.cmenu .ci svg{display:block}.cmenu.wmenu{display:grid;grid-template-columns:auto auto;gap:2px}.cmenu.wmenu .ci{padding:8px 12px}.cmenu.wmenu .ci:first-child{grid-column:1/-1}.fld .csel.wbtn{display:inline-flex;width:auto}
 .edge.bad{stroke:var(--crit)!important;stroke-dasharray:5 4}.edge.dim{opacity:.12}.edge.hot{stroke-width:3.2;opacity:1}
 .elab rect{fill:var(--surface);stroke:var(--hair)}.elab text{font-size:10.5px;fill:var(--muted)}
 .topic>rect{fill:var(--sunk);stroke:var(--hair)}.topic text{font-size:11.5px}.topic text.ty{fill:var(--muted);font-size:10px}.topic{cursor:pointer}
@@ -489,7 +491,7 @@ function showPart(path) { panelAt(() => showPart(path), "Part:" + path);
       h += `<tr class="${to.length ? "" : "off"} ${det ? "row" : ""}" data-i="${i}"><td class="mono">${det ? "▸ " : ""}${H(q.name)}</td><td><span class="kdot" style="background:${KCOL[q.kind]}"></span>${H(q.meaning || q.type)}${Object.keys(q.attrs || {}).length ? `<div class="dsub" style="margin:2px 0 0">${Object.entries(q.attrs).map(([k, v]) => `${H(k.replace(/_/g, " "))} ${H(v)}`).join(" · ")}</div>` : ""}</td>
         <td class="mono">${(q.pins || []).map(x => `${H(x[0])} <span style="color:var(--faint)">${H(x[1])}</span>`).join("<br>") || "—"}</td>
         <td>${to.map(t => { const cw = conns.find(c => [c.a.join("."), c.b.join(".")].sort().join() === [path + "." + q.name, t.join(".")].sort().join()); const wa = cw && cw.attrs || {};
-          return `<span class="lnk mono" data-part="${t[0]}">${H(short(t[0]))}.${H(t[1])}</span>${Object.keys(wa).length ? `<div class="dsub" style="margin:0">${Object.values(wa).map(H).join(" · ")}</div>` : ""}${WIREV() ? ` <button class="act" style="padding:0 6px" title="Wire details" data-form="wire" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">wire</button>` : ""}${WIREV() ? ` <button class="act dz" style="padding:0 6px" title="Remove this connection" data-form="disconnect" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">✕</button>` : ""}`; }).join("<br>") || "—"}</td></tr>`;
+          return `<span class="lnk mono" data-part="${t[0]}">${H(short(t[0]))}.${H(t[1])}</span>${Object.keys(wa).length ? `<div class="dsub" style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${Object.entries(wa).map(([k, v]) => k === "color" && wireColor(v) ? `<span title="${H(WIRE_NAME(v))}">${wireSwatch(v, 34)}</span>` : H(v)).join(" · ")}</div>` : ""}${WIREV() ? ` <button class="act" style="padding:0 6px" title="Wire details" data-form="wire" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">wire</button>` : ""}${WIREV() ? ` <button class="act dz" style="padding:0 6px" title="Remove this connection" data-form="disconnect" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">✕</button>` : ""}`; }).join("<br>") || "—"}</td></tr>`;
       if (det) h += `<tr class="det" data-d="${i}" style="display:none"><td colspan="4"><div class="kv">${q.settings.map(s => `<div>${H(s[0])}</div><div>${SETV(s)}</div>`).join("")}</div></td></tr>`;
     });
     h += `</table>`;
@@ -764,7 +766,10 @@ function drawEdges(root, out, abs, cls) {
       if (editing && e.c && e.c.ok !== undefined) { hit = el("path", {d: "M" + pts.join(" L"), class: "ehit"}, root);
         el("title", {}, hit).textContent = e.c.ok ? "Click for wire details, or to remove it" : "Click to remove this broken connection";
         hit.addEventListener("click", ev => { ev.stopPropagation(); openForm(e.c.ok ? "wire" : "disconnect", {a: e.c.a.join("."), b: e.c.b.join(".")}); }); }
-      const path = el("path", {d: "M" + pts.join(" L"), class: cls(e)}, root);
+      const wc = e.c && wireColor((e.c.attrs || {}).color), d = "M" + pts.join(" L"), ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : "";
+      if (wc && wc.casing) el("path", {d, class: cls(e) + " ecase"}, root).dataset.ends = ends;
+      const path = el("path", {d, class: cls(e) + (wc ? " wc" : "")}, root);
+      if (wc) { path.style.stroke = wc.base; if (wc.stripe) el("path", {d, class: cls(e) + " wc estripe"}, root).dataset.ends = ends; }
       if (hit) root.appendChild(hit);
       path.dataset.ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : (e.a ? `${M.top}.${e.a.s}|${M.top}.${e.a.t}` : `${e.sources[0]}|${e.targets[0]}`);
       if (e.c) el("title", {}, path).textContent = `${short(e.c.a.join("."))} → ${short(e.c.b.join("."))} (${e.c.type})`;
@@ -1448,8 +1453,17 @@ function typeOpts(v) {
   return Object.entries(groups).map(([k, ts]) => `<optgroup label="${H(k)}">${ts.map(t => `<option value="${H(t.name)}" ${t.name === v ? "selected" : ""}>${H(t.meaning)} (${H(t.name)})</option>`).join("")}</optgroup>`).join("");
 }
 const SUGGEST = {part: ["part_number", "manufacturer", "supplier", "link", "unit_cost", "quantity", "i2c_address", "notes"],
-  Power: ["voltage", "max_current", "current"], I2cBus: ["address"], wire: ["gauge", "length", "connector", "cable", "color", "ros", "notes"], port: ["notes"]};
+  Power: ["voltage", "max_current", "current"], I2cBus: ["address"], wire: ["gauge", "length", "connector", "cable", "ros", "notes"], port: ["notes"]};
 const kvRow = (k = "", v = "", list = "", ph = "") => `<div class="kvr"><input data-k placeholder="${H(ph || "field")}" value="${H(k)}" ${list && !list.startsWith("nolist") ? `list="${list}"` : ""}><input data-v placeholder="value" value="${H(v)}"><button class="act dz" type="button" data-rmkv>✕</button></div>`;
+const WIRE_C = {red: "#d8392b", black: "#1e1e1e", white: "#f1f1f1", yellow: "#f3c51b", green: "#2ea84a", blue: "#2f6fe2"};
+const WIRE_OPTS = ["", "red", "black", "white", "white/black", "yellow", "yellow/black", "green", "green/black", "blue", "blue/black"];
+const WIRE_NAME = v => v ? v.replace("/black", " with black stripe") : "default colour";
+function wireColor(v) { const m = String(v || "").trim().toLowerCase().match(/^(\w+)(\/black)?$/); if (!m || !WIRE_C[m[1]]) return null;
+  return {base: WIRE_C[m[1]], stripe: !!m[2], casing: m[1] === "black" || m[1] === "white"}; }
+function wireSwatch(v, w = 70) { const c = wireColor(v), y = 6, ln = (col, sw, extra = "") => `<line x1="3" y1="${y}" x2="${w - 3}" y2="${y}" stroke="${col}" stroke-width="${sw}" ${extra}/>`;
+  return `<svg width="${w}" height="12" viewBox="0 0 ${w} 12" aria-label="${H(WIRE_NAME(v))}">${!c ? ln("var(--muted)", 1.6)
+    : (c.casing ? ln("#8c8c8c", 5.6, 'stroke-linecap="round"') : "") + ln(c.base, 4, 'stroke-linecap="round"') + (c.stripe ? ln("#151515", 4, 'stroke-dasharray="5 5"') : "")}</svg>`; }
+const wireSel = cur => { const v = wireColor(cur) ? String(cur).trim().toLowerCase() : ""; return `<select name="wcolor" class="wsel">${WIRE_OPTS.map(o => `<option value="${o}"${o === v ? " selected" : ""}>${H(WIRE_NAME(o))}</option>`).join("")}</select>`; };
 function kvBox(attrs, sugg, id, nolist) { const list = (nolist ? "nolist" : "dl") + Math.random().toString(36).slice(2, 8);
   const rows = Object.entries(attrs || {}); sugg.forEach(k => { if (!rows.some(r => r[0] === k)) rows.push(["", "", k]); });
   return `<datalist id="${list}">${sugg.map(k => `<option value="${k}">`).join("")}</datalist><div class="kvbox" ${id ? `id="${id}"` : ""} data-list="${list}">${rows.map(([k, v, ph]) => kvRow(k, v, list, ph)).join("")}</div><button class="act" type="button" data-addkv>+ Field</button>`; }
@@ -1522,14 +1536,15 @@ function formSpec(kind, d) {
       `<div class="fld"><label><input type="checkbox" name="default" ${(SET().library?.folders || []).length ? "" : "checked"}>Make it the default folder</label></div>`};
     case "wire": { const c = M.connections.find(x => x.a && x.b && [x.a.join("."), x.b.join(".")].sort().join() === [d.a, d.b].sort().join());
       return {title: "Wire", sub: `${H(short(d.a))} ↔ ${H(short(d.b))} · ${H(c?.type || "")}`, html:
-      `<div class="fld"><label>Details</label><div class="hint">Gauge, length, connector, cable… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table.</div>${kvBox(c?.attrs || {}, SUGGEST.wire, "pattr")}</div>
+      fld("wcolor", "Colour", "How the wire is drawn in Electrical and Power.", wireSel(c?.attrs?.color)) +
+      `<div class="fld"><label>Details</label><div class="hint">Gauge, length, connector, cable… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table.</div>${kvBox(Object.fromEntries(Object.entries(c?.attrs || {}).filter(([k]) => k !== "color" || !wireColor(c.attrs.color))), SUGGEST.wire, "pattr")}</div>
        <button class="act dz" type="button" onclick="document.querySelector('.modal').remove();openForm('disconnect', {a: '${H(d.a)}', b: '${H(d.b)}'})">Remove this connection…</button>`, extra: {a: d.a, b: d.b}}; }
     case "part_delete": return {title: `Delete ${short(d.path)}`, sub: "Removes the part, its connections, and the links of requirements and ROS nodes to it. The preview lists them.", html: "", extra: {path: d.path}};
     case "connect": { const ports = leafParts().flatMap(p => p.ports.filter(q => !q.missing).map(q => [`${p.path}.${q.name}`, portLabel(p.path, q)]));
       return {title: "Connect two ports", sub: "Both ends must have the same type. Wires crossing subsystems appear in the Interfaces page automatically.", html:
       fld("a", "From", "", sel("a", ports, d.a)) + `<div class="two">${fld("b_part", "To part", "", sel("b_part", leafParts().map(p => [p.path, short(p.path)]), d.bpart, "pick…"))}${fld("b_port", "Port", "", `<select name="b_port"></select>`)}</div>` +
       `<div id="bnew" style="display:none">${fld("b_new", "Name of the new port", "", inp("b_new"))}</div>` +
-      `<details class="fld"><summary class="dsub">Wire details (optional): gauge, length, connector</summary>${kvBox({}, SUGGEST.wire, "pattr")}</details>`}; }
+      fld("wcolor", "Wire colour", "", wireSel("")) + `<details class="fld"><summary class="dsub">Wire details (optional): gauge, length, connector</summary>${kvBox({}, SUGGEST.wire, "pattr")}</details>`}; }
     case "pages": return {title: "Publish the page on GitHub Pages", sub: "Adds .github/workflows/doc-kit-pages.yml. GitHub then rebuilds the page on every push. The published page is public.", html: ""};
     case "pages_off": return {title: "Stop publishing", sub: "Removes the workflow. Also unpublish it in the repo's Settings › Pages.", html: "", op: "pages", extra: {disable: true}};
     case "issue_delete": { const i = (M.issues || []).find(x => x.number === +d.number);
@@ -1665,10 +1680,10 @@ const VALD = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value
 function cselLabel(sel) { const o = sel.options[sel.selectedIndex]; return o ? o.textContent : ""; }
 function enhanceSelect(sel) {
   if (sel.dataset.csel || sel.multiple || sel.closest(".nocsel")) return; sel.dataset.csel = "1";
-  const w = document.createElement("button"); w.type = "button"; w.className = "csel" + (sel.id ? " csel-" + sel.id : "");
+  const w = document.createElement("button"); w.type = "button"; w.className = "csel" + (sel.id ? " csel-" + sel.id : "") + (sel.classList.contains("wsel") ? " wbtn" : "");
   w.innerHTML = `<span class="cv"></span><svg viewBox="0 0 10 10" width="10" height="10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
   sel.after(w); sel.classList.add("cselhid");
-  const upd = () => { w.querySelector(".cv").textContent = cselLabel(sel); w.disabled = sel.disabled; };
+  const upd = () => { const cv = w.querySelector(".cv"); if (sel.classList.contains("wsel")) { cv.innerHTML = wireSwatch(VALD.get.call(sel), 90); w.title = WIRE_NAME(VALD.get.call(sel)); } else cv.textContent = cselLabel(sel); w.disabled = sel.disabled; };
   Object.defineProperty(sel, "value", {get() { return VALD.get.call(this); }, set(v) { VALD.set.call(this, v); upd(); }, configurable: true});
   sel.addEventListener("change", upd); new MutationObserver(upd).observe(sel, {childList: true, subtree: true, attributes: true}); upd();
   w.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); cselOpen(sel, w); });
@@ -1678,7 +1693,8 @@ function cselOpen(sel, w) {
   sel.dataset.cid ||= Math.random().toString(36).slice(2, 8);
   const m = document.createElement("div"); m.className = "cmenu"; m.dataset.for = sel.dataset.cid;
   const opts = [...sel.options].filter(o => !o.hidden);
-  m.innerHTML = opts.map(o => `<div class="ci${o.selected ? " on" : ""}${o.disabled ? " dis" : ""}" data-v="${H(o.value)}">${H(o.textContent)}</div>`).join("") || `<div class="ci dis">nothing to pick</div>`;
+  const ws = sel.classList.contains("wsel"); if (ws) m.classList.add("wmenu");
+  m.innerHTML = opts.map(o => `<div class="ci${o.selected ? " on" : ""}${o.disabled ? " dis" : ""}" data-v="${H(o.value)}"${ws ? ` title="${H(o.textContent)}"` : ""}>${ws ? wireSwatch(o.value, 90) : H(o.textContent)}</div>`).join("") || `<div class="ci dis">nothing to pick</div>`;
   document.body.appendChild(m);
   const r = w.getBoundingClientRect(), h = Math.min(m.scrollHeight, 300), below = window.innerHeight - r.bottom > h + 8;
   Object.assign(m.style, {left: r.left + "px", top: (below ? r.bottom + 4 : r.top - h - 4) + "px", minWidth: r.width + "px"});
@@ -1834,6 +1850,7 @@ function openForm(kind, data = {}) {
     frm.querySelectorAll("input[type=checkbox][name]").forEach(cb => { if (!cb.name.endsWith("[]")) o[cb.name] = cb.checked; });
     if ((kind === "part" || kind === "template") && $("#prows")) o.ports = [...frm.querySelectorAll("#prows > .prow")].map(r => ({name: r.querySelector("[data-pn]").value.trim(), type: r.querySelector("[data-pt]").value, was: r.dataset.was || "", attrs: kvCollect(r.querySelector(".kvbox"))}));
     if ($("#pattr")) o.attrs = kvCollect($("#pattr"));
+    if ("wcolor" in o) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "color"), ...(o.wcolor ? [{key: "color", value: o.wcolor}] : [])]; delete o.wcolor; }
     if (kind === "part" && o.pkind) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "kind"), {key: "kind", value: o.pkind}]; delete o.pkind; }
     if (kind === "ros_paths" && !o.paths) o.paths = [];
     if (kind === "bom_columns" && !o.columns) o.columns = [];

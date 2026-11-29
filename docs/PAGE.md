@@ -345,7 +345,7 @@ The forms suggest the common ones, and **+ Field** adds any field you like.
 | a part | part_number, manufacturer, supplier, link, unit_cost, quantity, i2c_address | BOM, I²C check |
 | a power port | voltage, max_current (what it can supply), current (what it draws) | power budget, voltage check |
 | an I²C port | address | I²C check |
-| a wire | gauge, length, connector, cable, color | BOM, Interfaces |
+| a wire | colour (its own menu), gauge, length, connector, cable | drawing, BOM, Interfaces |
 
 In the part form, **Details** next to a port opens its fields. Ports that
 come from a board's `.ioc` or a part's type keep their name and type, but take
@@ -412,6 +412,12 @@ Click a wire for its **wire details** (gauge, length, connector,
 cable…) or to remove it. The connect form has the same fields, folded away.
 In a part's panel, **wire** next to each connection opens them; the details
 show under the connection, in the Interfaces table and in the BOM.
+
+**Colour** at the top of the wire form is a menu of lines: red, black, white,
+yellow, green and blue, and white, yellow, green and blue with a black stripe.
+The wire is drawn in that colour in Electrical and Power, so the diagram matches
+the harness. The first line (thin grey) means no colour: the wire is drawn in its
+type's colour. It is saved as `attribute color = "yellow/black";` on the connection.
 
 ### Which hardware runs a ROS node
 
