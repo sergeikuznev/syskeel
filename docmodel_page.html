@@ -65,7 +65,7 @@ svg text{fill:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI"
 .leaf>rect.band{rx:2}.leaf.facts>rect.band{fill:var(--facts)}.leaf.arch>rect.band{fill:var(--arch)}
 .leaf text.t{font-size:12.5px;font-weight:650}.leaf text.ty{font-size:11px;fill:var(--muted)}.leaf text.more{font-size:10.5px;fill:var(--faint)}
 .leaf:hover>rect.b{stroke:var(--faint)}.sel>rect.b{stroke:var(--accent)!important;stroke-width:2.2!important}
-.port{fill:var(--surface);stroke-width:1.4}.port.wired{fill:var(--ink)}.plab{font-size:11px;fill:var(--muted)}
+.port{fill:var(--surface);stroke-width:1.4}.port.wired{fill:var(--ink)}.plab{font-size:11px;fill:var(--muted)}.plab .plpin{fill:var(--accent);opacity:.85}
 .edge{fill:none;stroke-width:1.6;opacity:.9}.edge.Signal{stroke:var(--sig)}.edge.Power{stroke:var(--pwr);stroke-width:2.2}.edge.Mechanical{stroke:var(--mech);stroke-dasharray:6 3}
 .edge.wc{stroke-width:2.2}.edge.estripe{stroke:#151515!important;stroke-dasharray:5 5}.edge.ecase{stroke:#8c8c8c!important;stroke-width:3.6}.edge.ecase.hot{stroke-width:5}
 .csel .cv svg,.cmenu .ci svg{display:block}.cmenu.wmenu{display:grid;grid-template-columns:auto auto;gap:2px}.cmenu.wmenu .ci{padding:8px 12px}.cmenu.wmenu .ci:first-child{grid-column:1/-1}.fld .csel.wbtn{display:inline-flex;width:auto}
@@ -489,7 +489,7 @@ function showPart(path) { panelAt(() => showPart(path), "Part:" + path);
       const to = linked[q.name] || [];
       const det = q.settings && q.settings.length;
       h += `<tr class="${to.length ? "" : "off"} ${det ? "row" : ""}" data-i="${i}"><td class="mono">${det ? "▸ " : ""}${H(q.name)}</td><td><span class="kdot" style="background:${KCOL[q.kind]}"></span>${H(q.meaning || q.type)}${Object.keys(q.attrs || {}).length ? `<div class="dsub" style="margin:2px 0 0">${Object.entries(q.attrs).map(([k, v]) => `${H(k.replace(/_/g, " "))} ${H(v)}`).join(" · ")}</div>` : ""}</td>
-        <td class="mono">${(q.pins || []).map(x => `${H(x[0])} <span style="color:var(--faint)">${H(x[1])}</span>`).join("<br>") || "—"}</td>
+        <td class="mono">${(q.pins || []).map(x => `<span${pinTip(x)}>${H(bpin(x[0]))}</span> <span style="color:var(--faint)">${H(x[1])}</span>`).join("<br>") || "—"}</td>
         <td>${to.map(t => { const cw = conns.find(c => [c.a.join("."), c.b.join(".")].sort().join() === [path + "." + q.name, t.join(".")].sort().join()); const wa = cw && cw.attrs || {};
           return `<span class="lnk mono" data-part="${t[0]}">${H(short(t[0]))}.${H(t[1])}</span>${Object.keys(wa).length ? `<div class="dsub" style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${Object.entries(wa).map(([k, v]) => k === "color" && wireColor(v) ? `<span title="${H(WIRE_NAME(v))}">${wireSwatch(v, 34)}</span>` : H(v)).join(" · ")}</div>` : ""}${WIREV() ? ` <button class="act" style="padding:0 6px" title="Wire details" data-form="wire" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">wire</button>` : ""}${WIREV() ? ` <button class="act dz" style="padding:0 6px" title="Remove this connection" data-form="disconnect" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">✕</button>` : ""}`; }).join("<br>") || "—"}</td></tr>`;
       if (det) h += `<tr class="det" data-d="${i}" style="display:none"><td colspan="4"><div class="kv">${q.settings.map(s => `<div>${H(s[0])}</div><div>${SETV(s)}</div>`).join("")}</div></td></tr>`;
@@ -558,11 +558,15 @@ function markSel() { document.querySelectorAll(".leaf").forEach(g => g.classList
 const elk = new ELK();
 const PORT_H = 20, HEAD = 50;
 function sideOf(part, q) { return part.source === "facts" && !q.own ? "EAST" : q.conj ? "WEST" : "EAST"; }
+// a chip pin (PA1) as printed on the board (A1)
+const bpin = x => /^P[A-K]\d{1,2}$/.test(x) ? x.slice(1) : x;
+const pinTag = q => (q.pins || []).map(x => bpin(x[0])).join(" ");
+const pinTip = x => /^P[A-K]\d{1,2}$/.test(x[0]) ? ` title="${H(x[0])} on the chip, ${H(bpin(x[0]))} on the board"` : "";
 function leafNode(path, kinds, used) {
   const p = M.parts[path];
   const ports = p.ports.filter(q => used.has(`${path}.${q.name}`));
   const east = ports.filter(q => sideOf(p, q) === "EAST"), west = ports.filter(q => sideOf(p, q) === "WEST");
-  const lw = s => Math.max(0, ...s.map(q => q.name.length)) * 6.6;
+  const lw = s => Math.max(0, ...s.map(q => q.name.length + (pinTag(q) ? pinTag(q).length + 1 : 0))) * 6.6;
   const width = Math.max(150, p.name.length * 7.6 + 40, (p.type || "").length * 6.4 + 40, lw(east) + lw(west) + 60);
   const height = HEAD + Math.max(east.length, west.length, 1) * PORT_H + (p.ports.length > ports.length ? 16 : 4);
   return {id: path, width, height, ports: ports.map(q => ({id: `${path}.${q.name}`, width: 9, height: 9, layoutOptions: {"elk.port.side": sideOf(p, q)}})),
@@ -833,9 +837,10 @@ async function drawParts(kinds, title, lead) {
       const pr = el("rect", {class: wired.has(pt.id) ? "port wired" : "port", x: pt.x, y: pt.y, width: pt.width, height: pt.height, rx: 2, stroke: q.missing ? "var(--crit)" : KCOL[q.kind], "stroke-dasharray": q.missing ? "2 2" : ""}, g); pr.dataset.full = `${n.id}.${q.name}`;
       if (pend && pend.full === pr.dataset.full) pr.classList.add("pend");
       const t = el("text", {class: "plab", x: east ? pt.x - 5 : pt.x + pt.width + 5, y: pt.y + 8, "text-anchor": east ? "end" : "start", style: q.missing ? "fill:var(--crit-ink)" : ""}, g); t.textContent = q.missing ? `${q.name} (gone)` : q.name;
-      if (editing && !q.missing) { const w = q.name.length * 6.4 + 8; const hit = el("rect", {class: "phit", x: east ? pt.x - w : pt.x, y: pt.y - 4, width: w + pt.width, height: pt.height + 8}, g);
+      const tag = q.missing ? "" : pinTag(q); if (tag) el("tspan", {class: "plpin", dx: 5}, t).textContent = tag;
+      if (editing && !q.missing) { const w = (q.name.length + (tag ? tag.length + 1 : 0)) * 6.4 + 8; const hit = el("rect", {class: "phit", x: east ? pt.x - w : pt.x, y: pt.y - 4, width: w + pt.width, height: pt.height + 8}, g);
         hit.addEventListener("click", ev => { ev.stopPropagation(); portClick(n.id, q); }); }
-      el("title", {}, t).textContent = `${q.name}: ${q.meaning || q.type}${q.pins && q.pins.length ? " · " + q.pins.map(x => x.join(" ")).join(", ") : ""}`; });
+      el("title", {}, t).textContent = `${q.name}: ${q.meaning || q.type}${q.pins && q.pins.length ? " · " + q.pins.map(x => `${bpin(x[0])} on the board (${x[0]}) ${x[1]}`).join(", ") : ""}`; });
     g.addEventListener("click", ev => { ev.stopPropagation(); if (pend) { const a = pend.full; cancelPend(); return openForm("connect", {a, bpart: n.id}); } showPart(n.id); });
     g.addEventListener("mouseenter", () => !selected && hot(n.id)); g.addEventListener("mouseleave", () => !selected && hot(null));
   });
@@ -1033,7 +1038,7 @@ function interfaces() {
   page(`<h2>Interfaces between subsystems${addB([["connect", "Connection"]])}</h2><p class="lead">Generated from the wiring: every connection that crosses a subsystem boundary is an interface. Nobody types this table, so it cannot go out of date.</p>
   ${Object.entries(pairs).map(([k, is]) => `<div class="panel"><h3>${H(k)} <span class="chip">${is.length}</span></h3><table class="icd"><tr><th>Via</th><th>From</th><th>To</th><th>Pins</th><th>Settings</th></tr>
     ${is.map(i => `<tr><td><span class="kdot" style="background:${KCOL[i.kind]}"></span>${H(i.meaning)}</td><td class="mono"><span class="lnk" data-part="${i.from.split(".").slice(0, -1).join(".")}">${H(short(i.from))}</span></td><td class="mono"><span class="lnk" data-part="${i.to.split(".").slice(0, -1).join(".")}">${H(short(i.to))}</span></td>
-    <td class="mono">${i.pins.map(p => H(p.join(" "))).join("<br>") || "—"}</td><td>${i.settings.map(s => `${H(s[0])}: ${SETV(s)}`).join("<br>") || "—"}</td></tr>`).join("")}</table></div>`).join("") || `<div class="empty">No connections cross a subsystem boundary yet.</div>`}`);
+    <td class="mono">${i.pins.map(p => `<span${pinTip(p)}>${H(bpin(p[0]))}</span> ${H(p.slice(1).join(" "))}`).join("<br>") || "—"}</td><td>${i.settings.map(s => `${H(s[0])}: ${SETV(s)}`).join("<br>") || "—"}</td></tr>`).join("")}</table></div>`).join("") || `<div class="empty">No connections cross a subsystem boundary yet.</div>`}`);
 }
 let rfilter = "All", rsearch = "";
 function requirements() {
@@ -1721,7 +1726,7 @@ function searchIndex() {
   VIEWS.flatMap(g => g[1]).forEach(([id, label]) => add("view", label, "page", () => go(id)));
   Object.values(M.parts).forEach(p => { if (p.depth === 1) add("subsystem", p.name, (M.prefix_names || {})[p.name] || "", after("system", () => showPart(p.path)));
     else if (p.depth >= 2) { add("part", short(p.path), [p.type, p.doc, (p.attrs || {}).part_number].filter(Boolean).join(" · "), after("electrical", () => showPart(p.path)));
-      (p.ports || []).forEach(q => { if (!q.missing) add("pin", `${short(p.path)}.${q.name}`, [q.meaning || q.type, (q.pins || []).map(x => x[0]).join(" ")].filter(Boolean).join(" · "), after(q.kind === "Power" ? "power" : "electrical", () => showPart(p.path))); }); } });
+      (p.ports || []).forEach(q => { if (!q.missing) add("pin", `${short(p.path)}.${q.name}`, [q.meaning || q.type, (q.pins || []).map(x => x[0] + " " + bpin(x[0])).join(" ")].filter(Boolean).join(" · "), after(q.kind === "Power" ? "power" : "electrical", () => showPart(p.path))); }); } });
   M.nodes.forEach(n => add("ROS node", n.name, [n.file || "planned", n.host ? "on " + short(n.host) : ""].filter(Boolean).join(" · "), after("software", () => showNode(n.name))));
   M.topics.forEach(t => add("topic", t.topic, t.types.join(", "), after("software", () => showTopic(t.topic))));
   M.requirements.forEach(r => add("requirement", r.id, `${r.status} · ${r.text}`, after("requirements", () => showReq(r.id))));
@@ -2013,7 +2018,7 @@ function reviewPack() {
     sec("Architecture coverage", (c => printTable([c.head, ...c.rows.map(r => r.map(x => x === 0 ? "–" : x))]))(coverage())) +
     sec("Requirements and verification", printTable([["ID", "Requirement", "Method", "Status", "Evidence"], ...rs.map(r => [r.id, r.text, METHOD[r.method] || r.method, r.status, r.evidence.join(" | ")])])) +
     sec("Faults (FDIR)", printTable([["ID", "Failure", "Effect", "Detection", "Response", "Recovery", "Sev", "Covered by"], ...[...M.faults].sort((a, b) => b.sev - a.sev).map(f => [f.id, f.failure, f.effect, f.detection, f.response, f.recovery, f.sev, f.reqs.map(x => `${x} (${reqById[x]?.status || "?"})`).join(", ") || "NOT COVERED"])])) +
-    sec("Interfaces between subsystems", printTable([["Between", "Via", "From", "To", "Pins", "Settings", "Wire"], ...M.icd.map(i => { const c = conns.find(x => x.a.join(".") === i.from || x.b.join(".") === i.from); return [i.pair.join(" ↔ "), i.meaning, short(i.from), short(i.to), i.pins.map(p => p.join(" ")).join(", "), i.settings.map(s => `${s[0]}: ${s[1]}${s[2] ? ` (${s[2].endsWith(".c") ? s[2] : "computed"})` : ""}`).join(", "), Object.values(c?.attrs || {}).join(", ")]; })])) +
+    sec("Interfaces between subsystems", printTable([["Between", "Via", "From", "To", "Pins", "Settings", "Wire"], ...M.icd.map(i => { const c = conns.find(x => x.a.join(".") === i.from || x.b.join(".") === i.from); return [i.pair.join(" ↔ "), i.meaning, short(i.from), short(i.to), i.pins.map(p => [bpin(p[0]), ...p.slice(1)].join(" ")).join(", "), i.settings.map(s => `${s[0]}: ${s[1]}${s[2] ? ` (${s[2].endsWith(".c") ? s[2] : "computed"})` : ""}`).join(", "), Object.values(c?.attrs || {}).join(", ")]; })])) +
     ((M.power || []).length ? sec("Power budget", printTable([["Rail", "Voltage", "Available", "Drawn", "Margin"], ...M.power.map(r => [short(r.name), r.voltages.map(v => v + " V").join(" / ") || "—", r.capacity === null ? "—" : r.capacity + " A", r.load + " A", r.capacity ? `${((1 - r.load / r.capacity) * 100).toFixed(0)}%` : "—"])])) : "") +
     sec("Decisions", printTable([["No.", "Decision", "Status", "Why"], ...M.decisions.map(d => [d.num, `${d.title}: ${d.decision}`, d.status, d.why])])) +
     sec("Bill of materials", printTable([b.cols.map(c => c[1]), ...b.rows.map(x => x.cells), b.cols.map(c => c[0] === "item" ? "Total" : c[0] === "total" ? b.total : "")])) +

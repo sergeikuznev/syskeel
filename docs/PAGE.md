@@ -513,8 +513,11 @@ Here the view is focused on `COMM` (from its panel).
 3. **Legend**: part kinds and their colours.
 4. **The hint**: what clicks do.
 5. **A board**, from its `.ioc` (cyan band: an MCU), inside its subsystem's dashed box.
-6. **A port**: a pin or bus as CubeMX names it. Filled when something is wired
-   to it, hollow when it is free. Hover it for its pins.
+6. **A port**: a pin or bus as CubeMX names it, followed (in cyan) by where it is
+   on the board: `AIN1 A1` is the chip's PA1, printed A1 on the board's header;
+   a bus lists all its pins (`SPI1 A5 A6 A7`). Filled when something is wired
+   to it, hollow when it is free. Hover it for the chip pins and their roles.
+   The part panel and the Interfaces table show the same board names.
 7. **A part** you added; its band is the colour of its kind.
 8. **Ports not in this view**, e.g. its power input, drawn in Power.
 
