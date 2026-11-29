@@ -432,7 +432,7 @@ def scan_ros(root, paths):
         relf = os.path.relpath(f, root)
         imports = {}
         if lang == "py":
-            for im in re.finditer(r"from\s+(\w+)\.msg\s+import\s+([\w, ()\n]+)", text):
+            for im in re.finditer(r"from\s+(\w+)\.msg\s+import\s+(\([^)]*\)|[\w, \t]+)", text):
                 for nm in re.findall(r"\w+", im.group(2)):
                     imports[nm] = f"{im.group(1)}/msg/{nm}"
         found_nodes = [(m.start(), next(g for g in m.groups() if g)) for m in NODE_RULES[lang].finditer(text)]
