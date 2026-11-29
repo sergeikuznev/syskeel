@@ -1,0 +1,175 @@
+# doc-kit model settings. Edited from the page (Setup). Hand edits are fine,
+# but the page rewrites this file in this layout.
+
+[project]
+name = "VEGA"
+
+[[subsystem]]
+prefix = "SYS"
+name = "Whole robot"
+about = "Mission-level requirements: runtime, mass, speed, operating area"
+box = false      # requirements only: no box in the diagram
+
+[[subsystem]]
+prefix = "OBC"
+name = "On-board computing"
+about = "Base controller (STM32) and the main computer (Raspberry Pi 5)"
+
+[[subsystem]]
+prefix = "MOB"
+name = "Mobility"
+about = "Drive motors, motor driver and wheel encoders"
+
+[[subsystem]]
+prefix = "GNC"
+name = "Guidance, navigation and control"
+about = "IMU, lidar, time-of-flight sensor and camera"
+
+[[subsystem]]
+prefix = "COMM"
+name = "Communications"
+about = "LoRa telemetry link to the ground station"
+
+[[subsystem]]
+prefix = "EPS"
+name = "Electrical power"
+about = "Battery, regulator and power monitoring"
+
+[[subsystem]]
+prefix = "SAF"
+name = "Safety"
+about = "Hardware emergency stop"
+
+[[subsystem]]
+prefix = "FDIR"
+name = "Fault handling"
+about = "Detection, isolation and recovery across subsystems"
+box = false      # requirements only: no box in the diagram
+
+[[board]]
+name = "base_mcu"
+ioc = "firmware/base_mcu/VEGA-BASE/VEGA-BASE.ioc"
+def = "VEGA_BASE"
+
+[ros]
+paths = ["ros2_ws/src", "firmware/base_mcu/VEGA-BASE/Core/Src"]
+
+[bom]
+columns = ["mass_g"]
+currency = "MYR"   # prices written without a currency are in this one
+rates = { USD = 4.2, CNY = 0.59 }   # ringgit per unit
+rates_date = "2026-11-29"
+
+[[bom_item]]
+item = "M3 × 8 hex socket screw"
+qty = "40"
+unit_cost = "¥0.12"
+supplier = "LCSC"
+
+[[bom_item]]
+item = "M3 nylon spacer, 10 mm"
+qty = "16"
+unit_cost = "¥0.30"
+supplier = "LCSC"
+
+[[bom_item]]
+item = "Heat-shrink tube kit"
+qty = "1"
+unit_cost = "RM 12.90"
+supplier = "local store"
+
+[[kind]]
+key = "mcu"
+label = "Microcontroller (MCU)"
+group = "compute"
+color = "cyan"
+
+[[kind]]
+key = "computer"
+label = "Computer (Pi, Jetson…)"
+group = "compute"
+color = "cyan dark"
+
+[[kind]]
+key = "feedback"
+label = "Feedback (encoder, current sense)"
+group = "sensing"
+color = "teal"
+
+[[kind]]
+key = "inertial"
+label = "Inertial (IMU)"
+group = "sensing"
+color = "green"
+
+[[kind]]
+key = "perception"
+label = "Perception (ToF, lidar, camera)"
+group = "sensing"
+color = "lime"
+
+[[kind]]
+key = "positioning"
+label = "Positioning (GNSS, RTK)"
+group = "sensing"
+color = "green dark"
+
+[[kind]]
+key = "actuator"
+label = "Actuator (motor, servo)"
+group = "actuation"
+color = "orange"
+
+[[kind]]
+key = "driver"
+label = "Driver (motor driver, ESC)"
+group = "actuation"
+color = "orange light"
+
+[[kind]]
+key = "power_source"
+label = "Power source (battery)"
+group = "power"
+color = "red"
+
+[[kind]]
+key = "power_conversion"
+label = "Power conversion (regulator, BMS, fuse)"
+group = "power"
+color = "red light"
+
+[[kind]]
+key = "power_monitor"
+label = "Power monitor (current / voltage sense)"
+group = "power"
+color = "red light"
+
+[[kind]]
+key = "radio"
+label = "Radio / comms"
+group = "comms"
+color = "violet"
+
+[[kind]]
+key = "connector"
+label = "Connector / harness"
+group = "interconnect"
+color = "slate"
+
+[[kind]]
+key = "safety"
+label = "Safety (e-stop, kill switch)"
+group = "safety"
+color = "pink"
+
+[[kind]]
+key = "mechanical"
+label = "Mechanical"
+group = "structure"
+color = "stone"
+
+[[kind]]
+key = "other"
+label = "Other"
+group = "structure"
+color = "grey"

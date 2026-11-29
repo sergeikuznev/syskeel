@@ -1,6 +1,9 @@
 # Examples
 
-Two small projects. Every word in them was typed into the record forms; the tool only
+[vega-rover](vega-rover) is a finished project: open
+[its page](vega-rover/docs/system.html) to see what everything looks like once it is all filled in.
+
+The other two are small projects. Every word in them was typed into the record forms; the tool only
 added the structure, IDs, dates and links. (They were made with the terminal
 forms of doc-kit 0.2; the page writes the same files.)
 The [handbook](../docs/HANDBOOK.md) walks through them.
@@ -39,4 +42,12 @@ following the story in [the handbook](../docs/HANDBOOK.md#one-feature-start-to-f
 | Retest after the fix | Record test on NAV-001 | NAV-001 Verified; both results kept |
 | Save the calibration know-how | + New → Procedure | [calibrating_the_imu.md](odometry-walkthrough/docs/procedures/calibrating_the_imu.md) |
 | End of the week | + New → Devlog | [devlog.md](odometry-walkthrough/docs/devlog.md) |
+
+## vega-rover
+
+A made-up inspection rover, documented to the end: 6 subsystems, 16 parts and 29 wires
+(the STM32 board read from its `.ioc` and `main.c`), 7 ROS 2 nodes including micro-ROS,
+21 requirements with test evidence and media, 7 faults, 5 decisions, BOM in three currencies,
+procedures, a checklist with its history, and a devlog. Open
+[docs/system.html](vega-rover/docs/system.html), or see its [README](vega-rover/README.md) to run it.
 
