@@ -10,6 +10,7 @@ These commands set a project up and run the checks:
     python3 doc.py init /path/to/project    install doc-kit into a project (run from the doc-kit folder)
     doc install-hook                         commit check + reminder hook for this clone
     doc serve [--port 8765] [--no-push]      the page: opens http://127.0.0.1:8765 in your browser
+    doc serve --try                          the page on a scratch copy: edits never touch this folder
     doc model [--check] [--no-open]          rebuild the facts, check the architecture, write docs/system.html
     doc report [--no-open]                   static status page docs/report.html
 
@@ -25,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 METHODS = [("T", "Test"), ("I", "Inspection"), ("A", "Analysis"), ("D", "Demonstration")]
 SEVERITY = [("1", "Annoying"), ("2", "Mission degraded"), ("3", "Mission lost"), ("4", "Hardware damage")]
@@ -952,7 +954,25 @@ def cmd_serve(args):
     docserve.doc = sys.modules[__name__]
     port = int(args[args.index("--port") + 1]) if "--port" in args else 8765
     interval = int(args[args.index("--interval") + 1]) if "--interval" in args else 60
-    docserve.serve(ROOT, port=port, push="--no-push" not in args, interval=interval, open_browser="--no-open" not in args)
+    root, push = ROOT, "--no-push" not in args
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    in_kit = top and os.path.realpath(top) != os.path.realpath(ROOT) and all(os.path.exists(os.path.join(top, f)) for f in ("doc.py", "docmodel.py"))
+    if in_kit or "--try" in args:
+        root, push = scratch_copy(ROOT), False
+        print(c(f"doc serve: {rel(ROOT) if not in_kit else os.path.relpath(ROOT, top)} is " + ("an example inside the doc-kit repo" if in_kit else "served with --try"), "1"))
+        print(f"  Edits go to a scratch copy in {root}, never to this folder: nothing here changes and nothing is committed.")
+        print("  The copy starts fresh from this folder every time you run doc serve.\n", flush=True)
+    docserve.serve(root, port=port, push=push, interval=interval, open_browser="--no-open" not in args)
+
+
+def scratch_copy(src):
+    """A fresh copy of src in the temp folder, as its own git repo, for trying the page without touching src."""
+    dst = os.path.join(tempfile.gettempdir(), "doc-kit-try", os.path.basename(os.path.realpath(src)))
+    shutil.rmtree(dst, ignore_errors=True)
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".git", "__pycache__", "system.html"))
+    g = lambda *a: subprocess.run(["git", "-c", "user.name=doc-kit", "-c", "user.email=doc-kit@localhost", *a], cwd=dst, capture_output=True, text=True)
+    g("init", "-q", "-b", "main"); g("config", "user.name", "doc-kit"); g("config", "user.email", "doc-kit@localhost"); g("add", "-A"); g("commit", "-q", "--no-verify", "-m", "Scratch copy")
+    return dst
 
 
 # ----------------------------------------------------------------- init

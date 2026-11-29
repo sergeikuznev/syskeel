@@ -90,10 +90,12 @@ is never blocked; problems show on the page instead.
 ## 4. The server
 
 ```bash
-doc serve [--port 8765] [--interval 60] [--no-push] [--no-open]
+doc serve [--port 8765] [--interval 60] [--no-push] [--no-open] [--try]
 ```
 
 - Serves the page at `http://127.0.0.1:8765` (this computer only) and opens it in your browser; `--no-open` skips that.
+- `--try` serves a scratch copy instead (in the temp folder, made fresh each run, with its own git): edit freely,
+  nothing in this folder changes and nothing is committed or pushed. The examples inside the doc-kit repo always run this way.
   Share it with your own devices with `tailscale serve --bg 8765`.
 - Every `--interval` seconds: `git pull --ff-only`, and a rebuild when any input
   changed (the `.ioc` files, the ROS2 folders, `docs/`). GitHub issues refresh every 30 seconds.

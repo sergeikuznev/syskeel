@@ -12,19 +12,13 @@ Open `docs/system.html` in a browser. It is the static snapshot of the page and 
 
 ## Run it
 
-From this folder, with the doc-kit that contains it:
+From this folder:
 
 ```
 python3 ../../doc.py serve
 ```
 
-Edits on the page are committed to the doc-kit repo, so to play with it, copy the folder out first:
-
-```
-cp -R examples/vega-rover ~/vega-rover && cd ~/vega-rover
-mkdir -p tools && cp -R <path to doc-kit> tools/doc-kit
-git init -b main && git add -A && git commit -qm "VEGA demo"
-python3 tools/doc-kit/doc.py serve
-```
+The page runs on a scratch copy in your temp folder, so edit anything you like: this folder never
+changes and nothing is committed to the doc-kit repo. The copy starts fresh each time you run it.
 
 The Issues tab stays empty: the issues in the published demo come from a GitHub repo that does not exist.
