@@ -117,6 +117,9 @@ package VEGA_arch {
                 attribute link = "https://www.raspberrypi.com/products/raspberry-pi-5/";
                 attribute unit_cost = "RM 389";
                 attribute mass_g = "46";
+                port i2c : I2cBus {
+                    attribute pins = "SDA=GPIO2 (pin 3), SCL=GPIO3 (pin 5)";
+                }
                 port vin : ~PowerRail {
                     attribute voltage = "5 V";
                     attribute current = "3 A";
@@ -130,6 +133,9 @@ package VEGA_arch {
                 attribute supplier = "LCSC";
                 attribute unit_cost = "¥9.80";
                 attribute mass_g = "3";
+                port pwm : ~PwmOut {
+                    attribute pins = "CH3=PWMA, CH4=PWMB";
+                }
                 port vm : ~PowerRail {
                     attribute voltage = "7.4 V";
                     attribute current = "2.4 A";
@@ -172,6 +178,9 @@ package VEGA_arch {
                 attribute supplier = "LCSC";
                 attribute unit_cost = "¥18.50";
                 attribute mass_g = "1";
+                port spi : ~SpiBus {
+                    attribute pins = "SCK=SCLK, MISO=SDO, MOSI=SDI";
+                }
                 port vcc : ~PowerRail {
                     attribute voltage = "3.3 V";
                     attribute current = "0.01 A";

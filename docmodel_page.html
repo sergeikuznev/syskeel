@@ -562,14 +562,42 @@ function sideOf(part, q) { return part.source === "facts" && !q.own ? "EAST" : q
 const bpin = x => /^P[A-K]\d{1,2}$/.test(x) ? x.slice(1) : x;
 const pinTag = q => (q.pins || []).map(x => bpin(x[0])).join(" ");
 const pinTip = x => /^P[A-K]\d{1,2}$/.test(x[0]) ? ` title="${H(x[0])} on the chip, ${H(bpin(x[0]))} on the board"` : "";
+// Pins mode (Electrical): a bus port is split into one port per signal, each wired to the matching signal at the far end.
+let PINS = false; try { PINS = localStorage.getItem("doc-kit-pins") === "1"; } catch (e) {}
+const SPLIT = new Set(["SpiBus", "I2cBus", "UartLink", "CanBus", "EncoderIn", "PwmOut"]);
+const DEF_SIGS = {SpiBus: ["SCK", "MISO", "MOSI"], I2cBus: ["SDA", "SCL"], UartLink: ["TX", "RX"], CanBus: ["CANH", "CANL"], EncoderIn: ["A", "B"]};
+const FAR = {UartLink: {TX: "RX", RX: "TX"}, EncoderIn: {CH1: "A", CH2: "B"}};  // what the far end calls a board's signal
+const roleOf = r => String(r || "").split(/[\s(]/)[0].replace(/_ETR$/, "").toUpperCase();
+const pinMap = q => Object.fromEntries(String((q.attrs || {}).pins || "").split(",").map(x => x.split("=").map(t => t.trim())).filter(x => x.length === 2 && x[0] && x[1]).map(([k, v]) => [k.toUpperCase(), v]));
+const SUBP = {};
+function portSigs(path, q) {
+  if (!PINS || view !== "electrical" || !q || !SPLIT.has(q.type)) return null;
+  const own = (q.pins || []).filter(x => x[1]);
+  let sigs;
+  if (own.length >= 2) sigs = own.map(x => ({key: roleOf(x[1]), label: roleOf(x[1]), tag: bpin(x[0])}));
+  else {
+    const full = `${path}.${q.name}`, far = M.connections.filter(c => c.ok && (c.a.join(".") === full || c.b.join(".") === full))
+      .map(c => c.a.join(".") === full ? c.b : c.a).map(e => (M.parts[e[0]]?.ports || []).find(x => x.name === e[1])).find(x => x && (x.pins || []).filter(y => y[1]).length >= 2);
+    if (far) sigs = far.pins.filter(x => x[1]).map(x => { const k = roleOf(x[1]); return {key: k, label: (FAR[q.type] || {})[k] || k, tag: ""}; });
+    else if (DEF_SIGS[q.type]) sigs = DEF_SIGS[q.type].map(k => ({key: k, label: q.conj ? (FAR[q.type] || {})[k] || k : k, tag: ""}));
+    else return null;
+  }
+  const m = pinMap(q);
+  sigs.forEach(x => { const own2 = m[x.label.toUpperCase()] || m[x.key]; if (own2) x.tag = own2; });
+  return sigs.length >= 2 ? sigs : null;
+}
+const subText = (q, x) => x ? `${q.name} ${x.label}` : q.name;
+const subTag = (q, x) => x ? x.tag : pinTag(q);
 function leafNode(path, kinds, used) {
   const p = M.parts[path];
   const ports = p.ports.filter(q => used.has(`${path}.${q.name}`));
   const east = ports.filter(q => sideOf(p, q) === "EAST"), west = ports.filter(q => sideOf(p, q) === "WEST");
-  const lw = s => Math.max(0, ...s.map(q => q.name.length + (pinTag(q) ? pinTag(q).length + 1 : 0))) * 6.6;
-  const width = Math.max(150, p.name.length * 7.6 + 40, (p.type || "").length * 6.4 + 40, lw(east) + lw(west) + 60);
-  const height = HEAD + Math.max(east.length, west.length, 1) * PORT_H + (p.ports.length > ports.length ? 16 : 4);
-  return {id: path, width, height, ports: ports.map(q => ({id: `${path}.${q.name}`, width: 9, height: 9, layoutOptions: {"elk.port.side": sideOf(p, q)}})),
+  const subs = q => { const sg = portSigs(path, q); return sg ? sg.map(x => { const id = `${path}.${q.name}#${x.key}`; SUBP[id] = x; return {q, x, id}; }) : [{q, x: null, id: `${path}.${q.name}`}]; };
+  const E = east.flatMap(subs), W = west.flatMap(subs);
+  const lw = s => Math.max(0, ...s.map(({q, x}) => subText(q, x).length + (subTag(q, x) ? subTag(q, x).length + 1 : 0))) * 6.6;
+  const width = Math.max(150, p.name.length * 7.6 + 40, (p.type || "").length * 6.4 + 40, lw(E) + lw(W) + 60);
+  const height = HEAD + Math.max(E.length, W.length, 1) * PORT_H + (p.ports.length > ports.length ? 16 : 4);
+  return {id: path, width, height, ports: [...E, ...W].map(({q, id}) => ({id, width: 9, height: 9, layoutOptions: {"elk.port.side": sideOf(p, q)}})),
           layoutOptions: {"elk.portConstraints": "FIXED_SIDE", "elk.portAlignment.default": "BEGIN", "elk.spacing.portPort": "11",
 }};
 }
@@ -609,10 +637,15 @@ function buildElectrical(kinds) {
     "elk.separateConnectedComponents": "true", "elk.aspectRatio": "1.8", "elk.spacing.componentComponent": "40"}, children: containers, edges: []};
   const lca = (a, b) => { const x = a.split("."), y = b.split("."); for (let i = Math.min(x.length, y.length) - 1; i >= 2; i--) { const id = x.slice(0, i).join("."); if (id === y.slice(0, i).join(".") && byId[id] && !leafIds.has(id)) return byId[id]; } return root; };
   shown.filter(c => leafIds.has(c.a[0]) && leafIds.has(c.b[0])).forEach((c, i) => {
-    const edge = {id: "e" + i, sources: [c.a.join(".")], targets: [c.b.join(".")], c};
-    const pa = M.parts[c.a[0]].ports.find(q => q.name === c.a[1]);
-    if (sideOf(M.parts[c.a[0]], pa) === "WEST") { edge.sources = [c.b.join(".")]; edge.targets = [c.a.join(".")]; }
-    lca(c.a[0], c.b[0]).edges.push(edge);
+    const pa = M.parts[c.a[0]].ports.find(q => q.name === c.a[1]), pb = M.parts[c.b[0]].ports.find(q => q.name === c.b[1]);
+    const sa = portSigs(c.a[0], pa), sb = portSigs(c.b[0], pb), A = c.a.join("."), B = c.b.join(".");
+    const pairs = sa && sb ? sa.filter(x => sb.some(y => y.key === x.key)).map(x => [`${A}#${x.key}`, `${B}#${x.key}`])
+      : sa ? sa.map(x => [`${A}#${x.key}`, B]) : sb ? sb.map(x => [A, `${B}#${x.key}`]) : [[A, B]];
+    pairs.forEach(([s, t], j) => {
+      const edge = {id: `e${i}_${j}`, sources: [s], targets: [t], c};
+      if (sideOf(M.parts[c.a[0]], pa) === "WEST") { edge.sources = [t]; edge.targets = [s]; }
+      lca(c.a[0], c.b[0]).edges.push(edge);
+    });
   });
   return {graph: root, kinds};
 }
@@ -703,12 +736,13 @@ function allEdges(n, out = []) { (n.edges || []).forEach(e => out.push([e, n]));
 let zoom = null; const vbMem = {};  // each view (and focus) keeps its own zoom and pan
 function canvasShell(title, lead, extra = "", edit = null) {
   const eb = SERVED && edit && view === "electrical" ? G(`<button class="act addbtn" data-form="port_type">+ Port type</button><button class="act addbtn" data-form="part">+ Part</button><button class="act" data-form="kicad" title="Parts and wires from a KiCad netlist">Import from KiCad</button>`) : "";
-  $("#main").innerHTML = `<div class="diagram"><div class="dtool"><div><h2>${title}</h2><p class="lead">${lead}</p></div><span class="sp"></span>${extra}${eb}${G(`<button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zin" title="Zoom in">+</button><button class="btn" id="fit">Fit</button>${Object.keys(curOff()).length ? `<button class="btn" onclick="resetLayout()" title="Forget where you moved blocks in this view">Auto layout</button>` : ""}`)}</div>${SERVED && edit ? `<div class="dhint">${edit}</div><div class="hintbar" id="hint" style="display:none"></div>` : ""}<div class="canvas ${editing && edit ? "editing" : ""}" id="cv"></div></div>`;
+  $("#main").innerHTML = `<div class="diagram"><div class="dtool"><div><h2>${title}</h2><p class="lead">${lead}</p></div><span class="sp"></span>${extra}${eb}${view === "electrical" ? `<span class="seg" title="Buses: one wire per bus. Pins: one wire per signal, to the pin it lands on."><button class="${PINS ? "" : "on"}" data-pins="0">Buses</button><button class="${PINS ? "on" : ""}" data-pins="1">Pins</button></span>` : ""}${G(`<button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zin" title="Zoom in">+</button><button class="btn" id="fit">Fit</button>${Object.keys(curOff()).length ? `<button class="btn" onclick="resetLayout()" title="Forget where you moved blocks in this view">Auto layout</button>` : ""}`)}</div>${SERVED && edit ? `<div class="dhint">${edit}</div><div class="hintbar" id="hint" style="display:none"></div>` : ""}<div class="canvas ${editing && edit ? "editing" : ""}" id="cv"></div></div>`;
   const tb = $("#main .dtool");
   if (tb) { const leg = tb.querySelector(".legend"), row = document.createElement("div"); row.className = "dbtns";
     [...tb.children].slice(1).forEach(x => { if (x !== leg && !x.classList.contains("sp")) row.appendChild(x); else if (x.classList.contains("sp")) x.remove(); });
     tb.appendChild(row); if (leg) { const lr = document.createElement("div"); lr.className = "dleg"; lr.appendChild(leg); tb.after(lr); } }
   wire($("#main"));
+  document.querySelectorAll("#main [data-pins]").forEach(b => b.onclick = () => { PINS = b.dataset.pins === "1"; try { localStorage.setItem("doc-kit-pins", PINS ? "1" : "0"); } catch (e) {} render(); });
   return $("#cv");
 }
 const EDIT_HINT = "Click a port, then the port at the other end (or a part, to give it a new port). Click a wire for its details or to remove it. Click a part to edit it.";
@@ -799,7 +833,9 @@ async function drawParts(kinds, title, lead) {
     if (n.add) return;
     const laid = firstAbs[n.id].n, bySide = {EAST: [], WEST: []};
     laid.ports.forEach(pt => bySide[pt.x > laid.width / 2 ? "EAST" : "WEST"].push(pt));
-    Object.values(bySide).forEach(list => list.sort((a, b) => a.y - b.y).forEach((pt, i) => {
+    const base = id => id.split("#")[0], top = {}; laid.ports.forEach(pt => { top[base(pt.id)] = Math.min(top[base(pt.id)] ?? 1e9, pt.y); });
+    const order = id => n.ports.findIndex(q => q.id === id);
+    Object.values(bySide).forEach(list => list.sort((a, b) => top[base(a.id)] - top[base(b.id)] || (base(a.id) === base(b.id) ? order(a.id) - order(b.id) : a.y - b.y)).forEach((pt, i) => {
       const src = n.ports.find(q => q.id === pt.id); src.x = pt.x; src.y = HEAD - 4 + i * PORT_H; }));
     n.layoutOptions["elk.portConstraints"] = "FIXED_POS";
   });
@@ -832,15 +868,15 @@ async function drawParts(kinds, title, lead) {
     el("rect", {class: "band", x: 0, y: 8, width: 4, height: n.height - 16, style: `fill:${kindCol(partKind(p))}`}, g);
     el("text", {x: 14, y: 20, class: "t"}, g).textContent = p.name;
     el("text", {x: 14, y: 35, class: "ty"}, g).textContent = p.type || "";
-    const hidden = p.ports.filter(q => !q.missing).length - n.ports.filter(pt => !p.ports.find(x => `${n.id}.${x.name}` === pt.id)?.missing).length; if (hidden > 0) el("text", {x: 14, y: n.height - 7, class: "more"}, g).textContent = `+${hidden} port${hidden > 1 ? "s" : ""} not in this view`;
-    n.ports.forEach(pt => { const q = p.ports.find(x => `${n.id}.${x.name}` === pt.id); const east = pt.x > n.width / 2;
-      const pr = el("rect", {class: wired.has(pt.id) ? "port wired" : "port", x: pt.x, y: pt.y, width: pt.width, height: pt.height, rx: 2, stroke: q.missing ? "var(--crit)" : KCOL[q.kind], "stroke-dasharray": q.missing ? "2 2" : ""}, g); pr.dataset.full = `${n.id}.${q.name}`;
+    const shownBase = new Set(n.ports.map(pt => pt.id.split("#")[0])), hidden = p.ports.filter(q => !q.missing && !shownBase.has(`${n.id}.${q.name}`)).length; if (hidden > 0) el("text", {x: 14, y: n.height - 7, class: "more"}, g).textContent = `+${hidden} port${hidden > 1 ? "s" : ""} not in this view`;
+    n.ports.forEach(pt => { const bid = pt.id.split("#")[0], sx = pt.id.includes("#") ? SUBP[pt.id] : null; const q = p.ports.find(x => `${n.id}.${x.name}` === bid); const east = pt.x > n.width / 2;
+      const pr = el("rect", {class: wired.has(bid) ? "port wired" : "port", x: pt.x, y: pt.y, width: pt.width, height: pt.height, rx: 2, stroke: q.missing ? "var(--crit)" : KCOL[q.kind], "stroke-dasharray": q.missing ? "2 2" : ""}, g); pr.dataset.full = `${n.id}.${q.name}`;
       if (pend && pend.full === pr.dataset.full) pr.classList.add("pend");
-      const t = el("text", {class: "plab", x: east ? pt.x - 5 : pt.x + pt.width + 5, y: pt.y + 8, "text-anchor": east ? "end" : "start", style: q.missing ? "fill:var(--crit-ink)" : ""}, g); t.textContent = q.missing ? `${q.name} (gone)` : q.name;
-      const tag = q.missing ? "" : pinTag(q); if (tag) el("tspan", {class: "plpin", dx: 5}, t).textContent = tag;
-      if (editing && !q.missing) { const w = (q.name.length + (tag ? tag.length + 1 : 0)) * 6.4 + 8; const hit = el("rect", {class: "phit", x: east ? pt.x - w : pt.x, y: pt.y - 4, width: w + pt.width, height: pt.height + 8}, g);
+      const t = el("text", {class: "plab", x: east ? pt.x - 5 : pt.x + pt.width + 5, y: pt.y + 8, "text-anchor": east ? "end" : "start", style: q.missing ? "fill:var(--crit-ink)" : ""}, g); t.textContent = q.missing ? `${q.name} (gone)` : subText(q, sx);
+      const tag = q.missing ? "" : subTag(q, sx); if (tag) el("tspan", {class: "plpin", dx: 5}, t).textContent = tag;
+      if (editing && !q.missing) { const w = (subText(q, sx).length + (tag ? tag.length + 1 : 0)) * 6.4 + 8; const hit = el("rect", {class: "phit", x: east ? pt.x - w : pt.x, y: pt.y - 4, width: w + pt.width, height: pt.height + 8}, g);
         hit.addEventListener("click", ev => { ev.stopPropagation(); portClick(n.id, q); }); }
-      el("title", {}, t).textContent = `${q.name}: ${q.meaning || q.type}${q.pins && q.pins.length ? " · " + q.pins.map(x => `${bpin(x[0])} on the board (${x[0]}) ${x[1]}`).join(", ") : ""}`; });
+      el("title", {}, t).textContent = sx ? `${q.name} ${sx.label}${sx.tag ? `: ${sx.tag}` : ""}${(q.pins || []).find(x => roleOf(x[1]) === sx.key) ? ` (${(q.pins || []).find(x => roleOf(x[1]) === sx.key)[0]} on the chip)` : ""}` : `${q.name}: ${q.meaning || q.type}${q.pins && q.pins.length ? " · " + q.pins.map(x => `${bpin(x[0])} on the board (${x[0]}) ${x[1]}`).join(", ") : ""}`; });
     g.addEventListener("click", ev => { ev.stopPropagation(); if (pend) { const a = pend.full; cancelPend(); return openForm("connect", {a, bpart: n.id}); } showPart(n.id); });
     g.addEventListener("mouseenter", () => !selected && hot(n.id)); g.addEventListener("mouseleave", () => !selected && hot(null));
   });
@@ -1458,7 +1494,7 @@ function typeOpts(v) {
   return Object.entries(groups).map(([k, ts]) => `<optgroup label="${H(k)}">${ts.map(t => `<option value="${H(t.name)}" ${t.name === v ? "selected" : ""}>${H(t.meaning)} (${H(t.name)})</option>`).join("")}</optgroup>`).join("");
 }
 const SUGGEST = {part: ["part_number", "manufacturer", "supplier", "link", "unit_cost", "quantity", "i2c_address", "notes"],
-  Power: ["voltage", "max_current", "current"], I2cBus: ["address"], wire: ["gauge", "length", "connector", "cable", "ros", "notes"], port: ["notes"]};
+  Power: ["voltage", "max_current", "current"], I2cBus: ["address", "pins"], wire: ["gauge", "length", "connector", "cable", "ros", "notes"], port: ["pins", "notes"]};
 const kvRow = (k = "", v = "", list = "", ph = "") => `<div class="kvr"><input data-k placeholder="${H(ph || "field")}" value="${H(k)}" ${list && !list.startsWith("nolist") ? `list="${list}"` : ""}><input data-v placeholder="value" value="${H(v)}"><button class="act dz" type="button" data-rmkv>✕</button></div>`;
 const WIRE_C = {red: "#d8392b", black: "#1e1e1e", white: "#f1f1f1", yellow: "#f3c51b", green: "#2ea84a", blue: "#2f6fe2"};
 const WIRE_OPTS = ["", "red", "black", "white", "white/black", "yellow", "yellow/black", "green", "green/black", "blue", "blue/black"];

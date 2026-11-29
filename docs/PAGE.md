@@ -344,7 +344,8 @@ The forms suggest the common ones, and **+ Field** adds any field you like.
 |---|---|---|
 | a part | part_number, manufacturer, supplier, link, unit_cost, quantity, i2c_address | BOM, I²C check |
 | a power port | voltage, max_current (what it can supply), current (what it draws) | power budget, voltage check |
-| an I²C port | address | I²C check |
+| an I²C port | address, pins | I²C check, Pins view |
+| a bus port (SPI, UART, CAN, encoder, PWM) | pins: the module's own names for its signals, `MOSI=SDI, MISO=SDO` | Pins view |
 | a wire | colour (its own menu), gauge, length, connector, cable | drawing, BOM, Interfaces |
 
 In the part form, **Details** next to a port opens its fields. Ports that
@@ -518,6 +519,15 @@ Here the view is focused on `COMM` (from its panel).
    a bus lists all its pins (`SPI1 A5 A6 A7`). Filled when something is wired
    to it, hollow when it is free. Hover it for the chip pins and their roles.
    The part panel and the Interfaces table show the same board names.
+
+**Buses | Pins** (in the toolbar) switches how buses are drawn. **Buses**: one port and one
+wire per bus (SPI, I²C, UART, CAN, encoder, PWM). **Pins**: every signal gets its own port and
+wire, so you can see exactly what to connect: `SPI1 MOSI A7` on the board goes to `spi MOSI` on
+the module. A module's signals take the board's names, with UART TX and RX crossed and encoder
+channels named A and B. Where the module's silkscreen says something else, give its port a
+`pins` detail in the part form, e.g. `SCK=SCLK, MISO=SDO, MOSI=SDI` or
+`SDA=GPIO2 (pin 3), SCL=GPIO3 (pin 5)`: those names are shown in cyan next to the signal.
+The page remembers your choice. USB, Ethernet and camera links stay one wire: they are cables.
 7. **A part** you added; its band is the colour of its kind.
 8. **Ports not in this view**, e.g. its power input, drawn in Power.
 
