@@ -1037,7 +1037,7 @@ def cmd_init(args):
     os.chmod(tool, 0o755)
     created.append("tools/syskeel/keel.py (updated to " + __version__ + ")" if existed else "tools/syskeel/keel.py")
     if renamed:
-        created.append("tools/doc-kit/ renamed to tools/syskeel/ (doc-kit is now SysKeel; hooks and the Pages workflow follow)")
+        created.append("tools/doc-kit/ moved to tools/syskeel/ (hooks and the Pages workflow follow)")
     for extra in ("docmodel.py", "docmodel_page.html", "docserve.py", "docedit.py", "dockicad.py", os.path.join("vendor", "elk.bundled.js"),
                   os.path.join("vendor", "LICENSE-elkjs.md"), "README.md", os.path.join("docs", "PAGE.md"),
                   os.path.join("docs", "TERMINAL.md"), os.path.join("docs", "HANDBOOK.md")):
@@ -1064,7 +1064,7 @@ def cmd_init(args):
     print(c("\nNext steps:", "1"))
     print("  1. Once per computer, add the shortcut to ~/.zshrc or ~/.bashrc:")
     print("""       alias keel='python3 "$(git rev-parse --show-toplevel)/tools/syskeel/keel.py"'""")
-    print("     (an older doc alias pointing at tools/doc-kit/doc.py or tools/doc.py can be removed)")
+    print("     (remove any older shortcut that pointed at tools/doc.py)")
     print("  2. Commit what init created, then inside the project:  keel install-hook")
     print("  3. keel serve    and open http://127.0.0.1:8765")
     print("  4. On the page, open Setup: add your subsystems, boards (.ioc files) and ROS2 code folders.")
@@ -1085,7 +1085,7 @@ OLD_TABLE = """| Prefix | Subsystem |
 OLD_OPTIONS = "options: [comms, power, motors, sensors, software, mech, fdir, other]"
 
 def _drop_old_defaults(target):
-    """Projects set up with doc-kit 0.2 got a default subsystem list. If it was never
+    """Projects set up with 0.2 got a default subsystem list. If it was never
     edited, clear it, so Setup on the page starts empty (no defaults)."""
     readme = os.path.join(target, "docs", "README.md")
     if os.path.exists(readme) and OLD_TABLE in read(readme):
@@ -1100,7 +1100,7 @@ OLD_FILES = ["doc.py", "docmodel.py", "docserve.py", "docedit.py", "docmodel_pag
              os.path.join("vendor", "elk.bundled.js"), os.path.join("vendor", "LICENSE-elkjs.md")]
 
 def _move_from_doc_kit(target):
-    """doc-kit was renamed to SysKeel (0.9). Move a project's tools/doc-kit/ out of the way (init copies a
+    """Projects from before 0.9 keep the tools in tools/doc-kit/. Move a project's tools/doc-kit/ out of the way (init copies a
     fresh tools/syskeel/), point the git hooks and the Pages workflow at keel.py, and update the README
     markers. Returns True when there was something to move."""
     old = os.path.join(target, "tools", "doc-kit")
@@ -1125,8 +1125,8 @@ def _move_from_doc_kit(target):
 
 
 def _move_old_layout(target):
-    """doc-kit up to 0.4 put its files straight into tools/. Remove those copies (they are now in
-    tools/doc-kit/), and point hooks and the Pages workflow at the new place."""
+    """Versions up to 0.4 put their files straight into tools/. Remove those copies (they are now in
+    tools/syskeel/), and point hooks and the Pages workflow at the new place."""
     tools, gone = os.path.join(target, "tools"), []
     old_doc = os.path.join(tools, "doc.py")
     if os.path.exists(old_doc) and "doc-kit" in read(old_doc):

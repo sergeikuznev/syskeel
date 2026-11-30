@@ -1,7 +1,5 @@
 # SysKeel
 
-*Formerly doc-kit. Projects set up with doc-kit move over when you run `init` again ([details](docs/TERMINAL.md#7-updating-syskeel-in-a-project)).*
-
 **A systems-engineering tool for hardware projects.** SysKeel keeps one live
 model of your system: how it is built, what it must do, how it can fail and what
 is proven. It is built from the files you already keep, and you work on it in an

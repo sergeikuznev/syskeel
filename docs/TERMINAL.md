@@ -163,12 +163,6 @@ them into `tools/syskeel/` (your own files in `tools/` are left alone), updates
 the hooks and the Pages workflow, and the shortcut must then point at
 `tools/syskeel/keel.py`.
 
-SysKeel was called **doc-kit** until 0.9. Running `init` on a doc-kit project moves
-`tools/doc-kit/` to `tools/syskeel/`, points the hooks and the Pages workflow at
-`keel.py`, and renames the README markers. Replace the old `doc` shortcut in
-`~/.zshrc` with the `keel` one above; settings in `~/.config/doc-kit/` are picked up
-automatically.
-
 ---
 
 ## 8. What moved to the page

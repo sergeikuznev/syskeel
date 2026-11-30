@@ -316,9 +316,9 @@ or connect physically.
 **What makes it good:** every field defined (bytes, types, units, meaning), a
 version number, and a change log. **Change the ICD first, then the code on both sides.**
 
-**Shared interfaces live in one place.** If two robots talk to the same base
+**Shared interfaces live in one place.** If two systems talk to the same base
 station, the packet definition lives in the base station's repository and the
-robots link to it, so there is never a second, drifting copy.
+systems link to it, so there is never a second, drifting copy.
 
 ---
 
@@ -434,7 +434,7 @@ they get used, and what to open in each.
 
 ### Every time you power up: the checklist
 
-Before powering the robot after any hardware change, open
+Before powering the system after any hardware change, open
 `docs/procedures/pre_power_checklist.md` and tick through it. This is the one
 record you use every session. If it saved you from a mistake, it worked.
 
@@ -499,7 +499,7 @@ Point them to, in this order:
 1. The page: **System**, then a subsystem's panel, then **Requirements**.
 2. `docs/decisions/`: why things are the way they are. Reading these saves weeks
    of "why didn't you just...?" conversations.
-3. `requirements.md`: what the robot must do and what is proven.
+3. `requirements.md`: what the system must do and what is proven.
 4. The pre-power checklist and procedures, before they touch hardware.
 
 ### At a design review: the agenda
@@ -515,12 +515,12 @@ record is the material:
 | How do you know it works? | Verified requirements and their evidence |
 | What is still open? | The *Gaps* on the page, or *Needs attention* in `keel report` |
 
-### When you start the next robot: reuse
+### When you start the next project: reuse
 
 A new project does not start from zero:
 
 - **Checklist:** copy the lines that apply. They are lessons already paid for.
-- **Procedures:** charging, flashing and calibration rarely change between robots.
+- **Procedures:** charging, flashing and calibration rarely change between projects.
 - **Requirements:** use the old ones as a starting list. Keep, adjust the numbers,
   or drop each one, and record why.
 - **Fault table:** the same parts fail the same ways. Start from the old rows.
@@ -551,7 +551,7 @@ the record instead of from memory, and cite the evidence files for every claim.
 ## 15. The system model
 
 The record answers *what we decided and whether it works*. The system model
-answers *what the robot is made of and how the pieces connect*, across
+answers *what the system is made of and how the pieces connect*, across
 electrical, power, mechanical and ROS2, in one place.
 
 ### Facts and architecture
@@ -575,10 +575,10 @@ can say what is plugged into it.
 Subsystems are the boxes of the system diagram and the prefixes of requirement
 IDs: every `PWR-###` requirement lands in `PWR` without any extra step, and
 faults land where their covering requirement lands. A subsystem can also be
-*requirements only* (no box), for requirements about the whole robot (`SYS`)
+*requirements only* (no box), for requirements about the whole system (`SYS`)
 or about fault handling (`FDIR`).
 
-Group them the way the robot comes apart:
+Group them the way the system comes apart:
 
 - **One chassis**: by function. `CTRL` (the MCU and what is wired to it),
   `COMP` (the onboard computer), `COMM` (radios), `DRIVE` (drivers, motors),
@@ -630,7 +630,7 @@ package ROVER_arch {
 
     port def PowerRail :> Power;                  // a port type of your own
 
-    part rover {                                  // the robot
+    part rover {                                  // the whole system
         part CTRL {
             part mcu : STM32_ROBOT;               // a board: ports from its .ioc
         }
@@ -675,7 +675,7 @@ nothing connected, a board not placed in any subsystem.
 
 Every view, panel and form is explained with screenshots in
 [Using the page](PAGE.md): Setup in [section 3](PAGE.md#3-setup-subsystems-boards-code),
-parts and wiring in [section 4](PAGE.md#4-building-the-robot-parts-and-wiring).
+parts and wiring in [section 4](PAGE.md#4-building-the-system-parts-and-wiring).
 
 ---
 

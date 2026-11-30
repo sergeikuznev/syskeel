@@ -826,7 +826,7 @@ def kinds_of(cfg):
     own = [k for k in cfg.get("kind", []) if k.get("key")]
     old = {"mcu", "computer", "sensor", "actuator", "driver", "power", "radio", "mechanical", "other"}
     if own and not any(k.get("group") for k in own) and {k["key"] for k in own} <= old:
-        own = []  # the list of doc-kit 0.8.2 written out unchanged: the standard list replaces it
+        own = []  # the list of 0.8.2 written out unchanged: the standard list replaces it
     dg = {k: g for k, _, g, _ in DEFAULT_KINDS} | {"sensor": "sensing", "power": "power"}
     for k in own:
         k.setdefault("group", dg.get(k["key"], "structure"))

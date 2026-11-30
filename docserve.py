@@ -578,7 +578,7 @@ class Server:
                 x = take(src, lambda c: c["sha"].startswith(m.group(2)))
                 if x:
                     dst.append(x)
-            elif subj.startswith('Revert "doc: '):  # undo of doc-kit 0.4-0.6
+            elif subj.startswith('Revert "doc: '):  # undo of 0.4-0.6
                 x = take(applied, lambda c: 'Revert "doc: ' + c["subj"] + '"' == subj)
                 if x:
                     redo.append(x)

@@ -1,6 +1,6 @@
 # Using the page
 
-The page is how you use SysKeel. It shows the whole robot in one place (wiring,
+The page is how you use SysKeel. It shows the whole system in one place (wiring,
 software, requirements, faults, decisions, issues, docs, photos), and it is
 where you change it: subsystems and boards, parts and wires, test results with
 a photo, ideas, decisions, procedures. **Save** writes the change to plain
@@ -58,7 +58,7 @@ numbered boxes on a screenshot match the numbered list under it.
 1. [Opening the page](#1-opening-the-page)
 2. [Finding your way around](#2-finding-your-way-around)
 3. [Setup: subsystems, boards, code](#3-setup-subsystems-boards-code)
-4. [Building the robot: parts and wiring](#4-building-the-robot-parts-and-wiring)
+4. [Building the system: parts and wiring](#4-building-the-system-parts-and-wiring)
 5. [The views](#5-the-views)
 6. [The records](#6-the-records)
 7. [Issues, docs and media](#7-issues-docs-and-media)
@@ -150,7 +150,7 @@ say where your ROS2 code is.
 2. **A subsystem row**: prefix, name, whether it is a box in the diagram, how
    many requirements and parts it holds. A subsystem is a box in the system
    diagram *and* the prefix of requirement IDs: `COMM-002` belongs to `COMM`.
-   *Requirements only* groups (here `SYS`, the whole robot) have no box.
+   *Requirements only* groups (here `SYS`, the whole system) have no box.
 3. **↑ ↓** set the order of the requirement sections and of the lists on the page.
 4. **Edit / Delete.** A prefix that requirements already use cannot change
    (IDs never change); change the name instead. Deleting is refused while the
@@ -160,7 +160,7 @@ say where your ROS2 code is.
 6. **+ Board** adds one (below).
 
 Further down: **ROS2 code folders** (**Change**; scanned for nodes, publishers,
-subscribers and launch files, the robot does not need to be on), then **Part
+subscribers and launch files, the hardware does not need to be on), then **Part
 kinds** and the **Parts library**.
 
 **Port types** live in the **Electrical** view (**+ Port type**, next to
@@ -222,9 +222,9 @@ details and ports, so you describe each module once and use it in every project.
 
 ### Choosing subsystems
 
-Group them the way the robot comes apart.
+Group them the way the system comes apart.
 
-| Robot | Subsystems |
+| System | Subsystems |
 |---|---|
 | One chassis, one MCU and a computer | by function: `CTRL` (MCU and what is wired to it), `COMP` (Raspberry Pi), `COMM` (radios), `DRIVE` (drivers, motors), `PWR` (battery, regulators), plus `SYS` and `FDIR` as requirements only |
 | Several assemblies (a base and an arm, each with its own MCU) | by assembly: `BASE`, `ARM`, `PWR`, `SW`, plus `SYS`, `FDIR`. The base ↔ arm link then shows up as an interface |
@@ -263,7 +263,7 @@ Raspberry Pi, a laptop) is an ordinary part: add it in Electrical with
 
 ---
 
-## 4. Building the robot: parts and wiring
+## 4. Building the system: parts and wiring
 
 Parts are added in the **Electrical** view (**+ Part**); wires are drawn in
 Electrical and Power. There is no separate edit mode: every part and every
@@ -577,7 +577,7 @@ Nodes no computer runs yet sit in *Not allocated to hardware* (a dashed box).
 Where two arrows cross, the horizontal one has a small gap, so you can follow
 each line through the crossing.
 
-Everything solid is read from the code in the ROS2 code folders, so the robot
+Everything solid is read from the code in the ROS2 code folders, so the hardware
 can be off. A topic name built at runtime (`'debug/' + name`) cannot be read
 for certain, so it is listed as a gap instead of guessed.
 
@@ -1014,7 +1014,7 @@ then file a bug (**+ New → Bug**) with the same photo.
 
 1. **+ New → Idea**: what, why, subsystem. It becomes a GitHub issue and shows in **Issues** and on the subsystem.
 2. Compare options, then **+ New → Decision** with the options, pros and cons and the deciding factor. Put the issue number on the Related line.
-3. **+ New → Requirement**: the measurable promise (*The robot shall stop within 0.5 s of losing the command link*). It lands in its subsystem.
+3. **+ New → Requirement**: the measurable promise (*The system shall stop within 0.5 s of losing the command link*). It lands in its subsystem.
 4. **+ New → Fault** for what happens if it breaks, covered by that requirement.
 5. If a single part carries it, open the requirement and **Pin to a part**.
 6. Build it, then **Record test** (workflow B). Close the issue with `fixes #N` in the commit.
