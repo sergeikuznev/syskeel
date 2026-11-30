@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 """
-doc.py - doc-kit: engineering records and a live system model for hardware projects.
-https://github.com/sergeikuznev/doc-kit
+keel.py - SysKeel: engineering records and a live system model for hardware projects.
+https://github.com/sergeikuznev/syskeel
 
-The page (doc serve) is where you work: requirements, tests, faults, decisions,
+The page (keel serve) is where you work: requirements, tests, faults, decisions,
 procedures, issues, subsystems, boards, parts and wiring all have forms there.
 These commands set a project up and run the checks:
 
-    python3 doc.py init /path/to/project    install doc-kit into a project (run from the doc-kit folder)
-    doc install-hook                         commit check + reminder hook for this clone
-    doc serve [--port 8765] [--no-push]      the page: opens http://127.0.0.1:8765 in your browser
-    doc serve --try                          the page on a scratch copy: edits never touch this folder
-    doc model [--check] [--no-open]          rebuild the facts, check the architecture, write docs/system.html
-    doc report [--no-open]                   static status page docs/report.html
+    python3 keel.py init /path/to/project   install SysKeel into a project (run from the syskeel folder)
+    keel install-hook                        commit check + reminder hook for this clone
+    keel serve [--port 8765] [--no-push]      the page: opens http://127.0.0.1:8765 in your browser
+    keel serve --try                          the page on a scratch copy: edits never touch this folder
+    keel model [--check] [--no-open]          rebuild the facts, check the architecture, write docs/system.html
+    keel report [--no-open]                   static status page docs/report.html
 
-(doc = python3 tools/doc-kit/doc.py; see tools/doc-kit/guides/TERMINAL.md)
+(keel = python3 tools/syskeel/keel.py; see tools/syskeel/guides/TERMINAL.md)
 """
 
-__version__ = "0.8.3"
+__version__ = "0.9.0"
 
 import datetime
 import html
@@ -152,7 +152,7 @@ def next_id(rows, prefix):
 
 # ----------------------------------------------------------------- record operations
 # Pure functions: answers in, file changes out. The terminal commands and the
-# web server (doc serve) both call these, so both write identical files.
+# web server (keel serve) both call these, so both write identical files.
 
 class OpError(Exception):
     pass
@@ -602,17 +602,17 @@ def cmd_hook():
                 f"changed a procedure, record it on the page (+ New).", "36"))
 
 HOOK = """#!/bin/sh
-# Installed by doc-kit: after a commit that closes an issue, print a reminder
+# Installed by SysKeel: after a commit that closes an issue, print a reminder
 # to record the decision / test / procedure on the page.
-python3 "$(git rev-parse --show-toplevel)/tools/doc-kit/doc.py" hook || true
+python3 "$(git rev-parse --show-toplevel)/tools/syskeel/keel.py" hook || true
 """
 
 PRE_HOOK = """#!/bin/sh
-# Installed by doc-kit: regenerate the model facts (.ioc, ROS2 code, docs)
+# Installed by SysKeel: regenerate the model facts (.ioc, ROS2 code, docs)
 # and stop the commit if the architecture no longer matches them.
 ROOT="$(git rev-parse --show-toplevel)"
 [ -f "$ROOT/docs/model/model.toml" ] || exit 0
-python3 "$ROOT/tools/doc-kit/doc.py" model --hook
+python3 "$ROOT/tools/syskeel/keel.py" model --hook
 """
 
 
@@ -622,16 +622,16 @@ def cmd_install_hook():
     if not gitdir:
         sys.exit("Not a git repository.")
     hook = os.path.join(ROOT, gitdir, "hooks", "post-commit")
-    if os.path.exists(hook) and "tools/doc" not in read(hook) and "doc-kit" not in read(hook):
-        sys.exit(f"{hook} already exists and was not made by doc.py. Merge it by hand.")
+    if os.path.exists(hook) and not any(k in read(hook) for k in ("tools/doc", "doc-kit", "syskeel")):
+        sys.exit(f"{hook} already exists and was not made by SysKeel. Merge it by hand.")
     os.makedirs(os.path.dirname(hook), exist_ok=True)
     with open(hook, "w") as f:
         f.write(HOOK)
     os.chmod(hook, 0o755)
     ok("Installed post-commit hook: after a commit with 'fixes #N' it reminds you to record what came out of it.")
     pre = os.path.join(ROOT, gitdir, "hooks", "pre-commit")
-    if os.path.exists(pre) and "tools/doc" not in read(pre) and "doc-kit" not in read(pre):
-        warn(f"{pre} already exists and was not made by doc.py; the model check was not installed.")
+    if os.path.exists(pre) and not any(k in read(pre) for k in ("tools/doc", "doc-kit", "syskeel")):
+        warn(f"{pre} already exists and was not made by SysKeel; the model check was not installed.")
     else:
         with open(pre, "w") as f:
             f.write(PRE_HOOK)
@@ -751,7 +751,7 @@ def build_report(with_issues=True):
     commit = _git("log", "-1", "--format=%h · %cs")
     w(f"<h1>{html.escape(project)}</h1><div class='sub'>Status report generated {datetime.datetime.now():%Y-%m-%d %H:%M}"
       + (f" · last commit {html.escape(commit)}" if commit else "")
-      + (" · <a href='system.html'>system map</a>" if os.path.exists(p("docs", "system.html")) else "") + " · by doc-kit</div>")
+      + (" · <a href='system.html'>system map</a>" if os.path.exists(p("docs", "system.html")) else "") + " · by SysKeel</div>")
 
     pct = f"{round(100 * verified / len(live))}%" if live else "-"
     tiles = [(f"{verified}/{len(live)}", f"requirements verified ({pct})"),
@@ -863,7 +863,7 @@ def build_report(with_issues=True):
             w(f"<tr><td class='id'><a href='{html.escape(it.get('url', ''))}'>#{it.get('number')}</a></td><td>{html.escape(it.get('title', ''))}</td><td class='sub'>{html.escape(labels)}</td></tr>")
         w("</table></div>")
 
-    w("<footer>Generated from the Markdown files in docs/ by <code>doc report</code>. Change them on the page (doc serve), not here.</footer></main></body></html>")
+    w("<footer>Generated from the Markdown files in docs/ by <code>keel report</code>. Change them on the page (keel serve), not here.</footer></main></body></html>")
     summary = {"project": project, "verified": verified, "live": len(live), "failed": len(failed),
                "unproven": len(unproven), "uncovered": len(uncovered) + len(bad_links), "proposed": len(proposed)}
     return "\n".join(out), summary
@@ -893,7 +893,7 @@ def cmd_report(args):
 def _docmodel():
     here = os.path.dirname(os.path.abspath(__file__))
     if not os.path.exists(os.path.join(here, "docmodel.py")):
-        sys.exit("doc model needs docmodel.py next to doc.py. Re-run: python3 <doc-kit>/doc.py init <project>")
+        sys.exit("keel model needs docmodel.py next to keel.py. Re-run: python3 <syskeel>/keel.py init <project>")
     sys.path.insert(0, here)
     import docmodel
     return docmodel
@@ -907,14 +907,14 @@ def cmd_model(args):
     """Rebuild the facts from the .ioc files, ROS2 code and docs; check the architecture; write docs/system.html."""
     dm = _docmodel()
     if args and args[0] == "setup":
-        sys.exit("doc model setup is gone: add boards, subsystems and ROS2 folders on the page (doc serve > Setup).")
+        sys.exit("keel model setup is gone: add boards, subsystems and ROS2 folders on the page (keel serve > Setup).")
     hook = "--hook" in args
     try:
         m = dm.build(ROOT)
     except dm.ModelError as e:
         if hook and "model.toml" in str(e):
             return
-        print(c(f"doc model: {e}", "1;31"))
+        print(c(f"keel model: {e}", "1;31"))
         sys.exit(1)
     facts = p("docs", "model", f"{m['name']}_facts.sysml")
     text = dm.facts_sysml(m)
@@ -942,7 +942,7 @@ def cmd_model(args):
               f"{len(m['gaps'])} gaps (listed in the page)")
     if m["problems"]:
         if hook:
-            print(c("\nCommit stopped. Fix the wiring on the page (doc serve, Electrical view), or commit anyway with: git commit --no-verify", "1"))
+            print(c("\nCommit stopped. Fix the wiring on the page (keel serve, Electrical view), or commit anyway with: git commit --no-verify", "1"))
         sys.exit(1)
     if not hook and "--check" not in args and "--no-open" not in args:
         _open(p("docs", "system.html"))
@@ -956,22 +956,22 @@ def cmd_serve(args):
     interval = int(args[args.index("--interval") + 1]) if "--interval" in args else 60
     root, push = ROOT, "--no-push" not in args
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    in_kit = top and os.path.realpath(top) != os.path.realpath(ROOT) and all(os.path.exists(os.path.join(top, f)) for f in ("doc.py", "docmodel.py"))
+    in_kit = top and os.path.realpath(top) != os.path.realpath(ROOT) and all(os.path.exists(os.path.join(top, f)) for f in ("keel.py", "docmodel.py"))
     if in_kit or "--try" in args:
         root, push = scratch_copy(ROOT), False
-        print(c(f"doc serve: {rel(ROOT) if not in_kit else os.path.relpath(ROOT, top)} is " + ("an example inside the doc-kit repo" if in_kit else "served with --try"), "1"))
+        print(c(f"keel serve: {rel(ROOT) if not in_kit else os.path.relpath(ROOT, top)} is " + ("an example inside the SysKeel repo" if in_kit else "served with --try"), "1"))
         print(f"  Edits go to a scratch copy in {root}, never to this folder: nothing here changes and nothing is committed.")
-        print("  The copy starts fresh from this folder every time you run doc serve.\n", flush=True)
+        print("  The copy starts fresh from this folder every time you run keel serve.\n", flush=True)
     docserve.serve(root, port=port, push=push, interval=interval, open_browser="--no-open" not in args)
 
 
 def scratch_copy(src):
     """A fresh copy of src in the temp folder, as its own git repo, for trying the page without touching src."""
-    dst = os.path.join(tempfile.gettempdir(), "doc-kit-try", os.path.basename(os.path.realpath(src)))
+    dst = os.path.join(tempfile.gettempdir(), "syskeel-try", os.path.basename(os.path.realpath(src)))
     shutil.rmtree(dst, ignore_errors=True)
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".git", "__pycache__", "system.html"))
-    g = lambda *a: subprocess.run(["git", "-c", "user.name=doc-kit", "-c", "user.email=doc-kit@localhost", *a], cwd=dst, capture_output=True, text=True)
-    g("init", "-q", "-b", "main"); g("config", "user.name", "doc-kit"); g("config", "user.email", "doc-kit@localhost"); g("add", "-A"); g("commit", "-q", "--no-verify", "-m", "Scratch copy")
+    g = lambda *a: subprocess.run(["git", "-c", "user.name=SysKeel", "-c", "user.email=syskeel@localhost", *a], cwd=dst, capture_output=True, text=True)
+    g("init", "-q", "-b", "main"); g("config", "user.name", "SysKeel"); g("config", "user.email", "syskeel@localhost"); g("add", "-A"); g("commit", "-q", "--no-verify", "-m", "Scratch copy")
     return dst
 
 
@@ -980,11 +980,11 @@ def scratch_copy(src):
 PROJECT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
 def cmd_init(args):
-    """Copy the templates and doc-kit's tools into a project. Asks only for the project name."""
+    """Copy the templates and SysKeel's tools into a project. Asks only for the project name."""
     kit = os.path.dirname(os.path.abspath(__file__))
     template = os.path.join(kit, "template")
     if not os.path.isdir(template):
-        sys.exit("init must be run from the doc-kit folder (template/ not found next to doc.py).")
+        sys.exit("init must be run from the syskeel folder (template/ not found next to keel.py).")
     rest = [a for a in args if not a.startswith("--")]
     target = os.path.abspath(os.path.expanduser(rest[0] if rest else "."))
     if not os.path.isdir(target):
@@ -1023,18 +1023,21 @@ def cmd_init(args):
     if not os.path.exists(cfg):
         os.makedirs(os.path.dirname(cfg), exist_ok=True)
         with open(cfg, "w", encoding="utf-8") as fh:
-            fh.write("# doc-kit model settings. Edited from the page (Setup). Hand edits are fine,\n"
+            fh.write("# SysKeel model settings. Edited from the page (Setup). Hand edits are fine,\n"
                      "# but the page rewrites this file in this layout.\n\n"
                      f'[project]\nname = "{name}"\n\n[ros]\npaths = []\n')
         created.append("docs/model/model.toml")
 
-    home = os.path.join(target, "tools", "doc-kit")  # everything doc-kit installs lives in this one folder
-    tool = os.path.join(home, "doc.py")
-    existed = os.path.exists(tool) or os.path.exists(os.path.join(target, "tools", "doc.py"))
+    home = os.path.join(target, "tools", "syskeel")  # everything SysKeel installs lives in this one folder
+    tool = os.path.join(home, "keel.py")
+    renamed = _move_from_doc_kit(target)
+    existed = renamed or os.path.exists(tool) or os.path.exists(os.path.join(target, "tools", "doc.py"))
     os.makedirs(home, exist_ok=True)
     shutil.copy2(os.path.abspath(__file__), tool)
     os.chmod(tool, 0o755)
-    created.append("tools/doc-kit/doc.py (updated to " + __version__ + ")" if existed else "tools/doc-kit/doc.py")
+    created.append("tools/syskeel/keel.py (updated to " + __version__ + ")" if existed else "tools/syskeel/keel.py")
+    if renamed:
+        created.append("tools/doc-kit/ renamed to tools/syskeel/ (doc-kit is now SysKeel; hooks and the Pages workflow follow)")
     for extra in ("docmodel.py", "docmodel_page.html", "docserve.py", "docedit.py", "dockicad.py", os.path.join("vendor", "elk.bundled.js"),
                   os.path.join("vendor", "LICENSE-elkjs.md"), "README.md", os.path.join("docs", "PAGE.md"),
                   os.path.join("docs", "TERMINAL.md"), os.path.join("docs", "HANDBOOK.md")):
@@ -1044,7 +1047,7 @@ def cmd_init(args):
                 else os.path.join(home, extra)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(src, dst)
-    created.append("tools/doc-kit/ (docmodel.py, docserve.py, docedit.py, docmodel_page.html, vendor/, guides/)")
+    created.append("tools/syskeel/ (docmodel.py, docserve.py, docedit.py, docmodel_page.html, vendor/, guides/)")
     gi = os.path.join(home, ".gitignore")
     if not os.path.exists(gi):
         with open(gi, "w") as fh:
@@ -1060,10 +1063,10 @@ def cmd_init(args):
         info(f"  = {f} (already exists, left unchanged)")
     print(c("\nNext steps:", "1"))
     print("  1. Once per computer, add the shortcut to ~/.zshrc or ~/.bashrc:")
-    print("""       alias doc='python3 "$(git rev-parse --show-toplevel)/tools/doc-kit/doc.py"'""")
-    print("     (an older alias pointing at tools/doc.py must be changed to tools/doc-kit/doc.py)")
-    print("  2. Commit what init created, then inside the project:  doc install-hook")
-    print("  3. doc serve    and open http://127.0.0.1:8765")
+    print("""       alias keel='python3 "$(git rev-parse --show-toplevel)/tools/syskeel/keel.py"'""")
+    print("     (an older doc alias pointing at tools/doc-kit/doc.py or tools/doc.py can be removed)")
+    print("  2. Commit what init created, then inside the project:  keel install-hook")
+    print("  3. keel serve    and open http://127.0.0.1:8765")
     print("  4. On the page, open Setup: add your subsystems, boards (.ioc files) and ROS2 code folders.")
     print("     Then build the wiring in the System views with Edit.")
     print("  Optional: brew install gh && gh auth login   (issues on the page, idea and bug forms)")
@@ -1086,7 +1089,7 @@ def _drop_old_defaults(target):
     edited, clear it, so Setup on the page starts empty (no defaults)."""
     readme = os.path.join(target, "docs", "README.md")
     if os.path.exists(readme) and OLD_TABLE in read(readme):
-        write(readme, read(readme).replace(OLD_TABLE, "<!-- doc-kit:subsystems (edit on the page: Setup) -->\n| Prefix | Subsystem |\n|---|---|\n<!-- /doc-kit:subsystems -->"))
+        write(readme, read(readme).replace(OLD_TABLE, "<!-- syskeel:subsystems (edit on the page: Setup) -->\n| Prefix | Subsystem |\n|---|---|\n<!-- /syskeel:subsystems -->"))
     for f in ("idea.yml", "bug.yml"):
         path = os.path.join(target, ".github", "ISSUE_TEMPLATE", f)
         if os.path.exists(path) and OLD_OPTIONS in read(path):
@@ -1095,6 +1098,31 @@ def _drop_old_defaults(target):
 
 OLD_FILES = ["doc.py", "docmodel.py", "docserve.py", "docedit.py", "docmodel_page.html",
              os.path.join("vendor", "elk.bundled.js"), os.path.join("vendor", "LICENSE-elkjs.md")]
+
+def _move_from_doc_kit(target):
+    """doc-kit was renamed to SysKeel (0.9). Move a project's tools/doc-kit/ out of the way (init copies a
+    fresh tools/syskeel/), point the git hooks and the Pages workflow at keel.py, and update the README
+    markers. Returns True when there was something to move."""
+    old = os.path.join(target, "tools", "doc-kit")
+    if not os.path.isdir(old):
+        return False
+    shutil.rmtree(old)
+    for f in ("pre-commit", "post-commit"):
+        pth = os.path.join(target, ".git", "hooks", f)
+        if os.path.exists(pth) and "tools/doc-kit/doc.py" in read(pth):
+            text = read(pth).replace("tools/doc-kit/doc.py", "tools/syskeel/keel.py").replace("Installed by doc-kit", "Installed by SysKeel")
+            with open(pth, "w") as fh:
+                fh.write(text)
+    wf_old = os.path.join(target, ".github", "workflows", "doc-kit-pages.yml")
+    if os.path.exists(wf_old):
+        text = read(wf_old).replace("tools/doc-kit/doc.py", "tools/syskeel/keel.py").replace("doc-kit page", "SysKeel page")
+        write(os.path.join(target, ".github", "workflows", "syskeel-pages.yml"), text)
+        os.remove(wf_old)
+    readme = os.path.join(target, "docs", "README.md")
+    if os.path.exists(readme) and "doc-kit:subsystems" in read(readme):
+        write(readme, read(readme).replace("doc-kit:subsystems", "syskeel:subsystems"))
+    return True
+
 
 def _move_old_layout(target):
     """doc-kit up to 0.4 put its files straight into tools/. Remove those copies (they are now in
@@ -1121,12 +1149,12 @@ def _move_old_layout(target):
     for f in ("pre-commit", "post-commit"):
         pth = os.path.join(hooks, f)
         if os.path.exists(pth) and "tools/doc.py" in read(pth):
-            text = read(pth).replace("tools/doc.py", "tools/doc-kit/doc.py")
+            text = read(pth).replace("tools/doc.py", "tools/syskeel/keel.py")
             with open(pth, "w") as fh:
                 fh.write(text)
-    wf = os.path.join(target, ".github", "workflows", "doc-kit-pages.yml")
+    wf = os.path.join(target, ".github", "workflows", "syskeel-pages.yml")
     if os.path.exists(wf) and "tools/doc.py" in read(wf):
-        text = read(wf).replace("tools/doc.py", "tools/doc-kit/doc.py")
+        text = read(wf).replace("tools/doc.py", "tools/syskeel/keel.py")
         with open(wf, "w") as fh:
             fh.write(text)
     return gone
@@ -1143,7 +1171,7 @@ def main():
             print("\nCancelled.")
             sys.exit(1)
     if args and args[0] in ("--version", "version"):
-        return print(f"doc.py {__version__}")
+        return print(f"SysKeel {__version__}")
     if not args or args[0] in ("-h", "--help", "help"):
         return print(__doc__)
     ROOT = find_root()
@@ -1160,7 +1188,7 @@ def main():
         elif cmd == "install-hook":
             cmd_install_hook()
         elif cmd in MOVED:
-            sys.exit(f"'doc {cmd}' is now a form on the page: run  doc serve  and use + New (or the buttons on each record).")
+            sys.exit(f"'keel {cmd}' is now a form on the page: run  keel serve  and use + New (or the buttons on each record).")
         else:
             sys.exit(f"Unknown command '{cmd}'. Try: doc help")
     except (KeyboardInterrupt, EOFError):

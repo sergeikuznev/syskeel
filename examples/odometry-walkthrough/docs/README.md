@@ -1,9 +1,9 @@
 # Odometry example documentation
 
 Records are written **when something happens**, not filled in upfront.
-Run `doc serve` and open the page: every record below has a form there (**+ New**, or the
+Run `keel serve` and open the page: every record below has a form there (**+ New**, or the
 buttons on each card), and the page commits and pushes what you write.
-New to this? The page has the guides under **Docs › How to use doc-kit**.
+New to this? The page has the guides under **Docs › How to use SysKeel**.
 
 | When this happens | Write | On the page | File |
 |---|---|---|---|
@@ -25,14 +25,14 @@ Subsystems are the boxes of the system diagram and the prefixes of requirement I
 (`CTRL-001` belongs to `CTRL`). Add and rename them on the page under **Setup**;
 this table is written from there.
 
-<!-- doc-kit:subsystems (edit on the page: Setup) -->
+<!-- syskeel:subsystems (edit on the page: Setup) -->
 | Prefix | Subsystem |
 |---|---|
 | SYS | Whole system (requirements only) |
 | NAV | Navigation and localisation |
 | SENS | Sensors and perception |
 | MOT | Motors and actuators |
-<!-- /doc-kit:subsystems -->
+<!-- /syskeel:subsystems -->
 
 Fault table rows use `FM-001`, `FM-002`, ... (failure mode).
 

@@ -1,4 +1,4 @@
-"""KiCad netlist import: components and nets -> doc-kit parts, ports and wires.
+"""KiCad netlist import: components and nets -> SysKeel parts, ports and wires.
 
 Reads a KiCad netlist (.net, "KiCad" format; KiCad 5 to 9). A .kicad_sch is exported to a netlist
 first with kicad-cli when that is installed. Python standard library only.

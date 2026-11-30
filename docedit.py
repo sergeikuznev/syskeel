@@ -1,11 +1,11 @@
 """
-docedit.py - the page's editor for the system model (doc serve only).
+docedit.py - the page's editor for the system model (keel serve only).
 
 Keeps these files in step, so nobody has to write SysML or TOML by hand:
     docs/model/model.toml            project name, subsystems, boards, ROS2 code folders
     docs/model/<name>_arch.sysml     parts, ports, connections, which computer runs which node,
                                      which part a requirement belongs to (rewritten in one fixed layout)
-    docs/README.md                   the subsystem table (between doc-kit markers)
+    docs/README.md                   the subsystem table (between SysKeel markers)
     .github/ISSUE_TEMPLATE/*.yml     the subsystem list of the idea and bug forms
 
 Each operation changes an in-memory copy and returns the new file texts.
@@ -15,6 +15,7 @@ before anything is written or committed.
 
 import json
 import os
+import shutil
 import re
 
 import docmodel as dm
@@ -49,7 +50,7 @@ def _tq(s):
 
 
 def cfg_text(cfg):
-    out = ["# doc-kit model settings. Edited from the page (Setup). Hand edits are fine,",
+    out = ["# SysKeel model settings. Edited from the page (Setup). Hand edits are fine,",
            "# but the page rewrites this file in this layout.", "", "[project]", f"name = {_tq(cfg['project']['name'])}"]
     for s in cfg["subsystem"]:
         out += ["", "[[subsystem]]", f"prefix = {_tq(s['prefix'])}", f"name = {_tq(s.get('name', s['prefix']))}"]
@@ -163,7 +164,7 @@ def arch_text(A, cfg):
     name = cfg["project"]["name"]
     top = A["top"]
     path = lambda segs: ".".join(q(x) for x in segs)
-    o = [f"// {name} architecture. Edited from the doc-kit page (System, Electrical and Power views). Hand edits are fine,",
+    o = [f"// {name} architecture. Edited from the SysKeel page (System, Electrical and Power views). Hand edits are fine,",
          f"// but the page rewrites this file in this layout. Boards and their ports come from {name}_facts.sysml.",
          f"package {q(name + '_arch')} {{", f"    private import {q(name + '_facts')}::*;"]
     if A["port_defs"]:
@@ -305,13 +306,14 @@ def ensure_boxes(cfg, A):
 
 # ================================================================ generated parts of README and issue forms
 
-MARK_A, MARK_B = "<!-- doc-kit:subsystems (edit on the page: Setup) -->", "<!-- /doc-kit:subsystems -->"
+MARK_A, MARK_B = "<!-- syskeel:subsystems (edit on the page: Setup) -->", "<!-- /syskeel:subsystems -->"
 
 
 def readme_text(text, cfg):
     rows = ["| Prefix | Subsystem |", "|---|---|"] + [f"| {s['prefix']} | {s.get('name', '')}{'' if s.get('box', True) else ' (requirements only)'} |"
                                                     for s in active(cfg)]
     block = "\n".join([MARK_A] + rows + [MARK_B])
+    text = text.replace("doc-kit:subsystems", "syskeel:subsystems")  # projects set up before the rename
     if MARK_A in text and MARK_B in text:
         return re.sub(re.escape(MARK_A) + r".*?" + re.escape(MARK_B), lambda m: block, text, count=1, flags=re.S)
     lines = text.splitlines()
@@ -386,7 +388,7 @@ def setup_info(root, model):
     for b in cfg["board"]:
         where = [k for k, p in parts.items() if p.get("type") == board_def(b)]
         boards.append({"name": b["name"], "ioc": b["ioc"], "def": board_def(b), "placed": where})
-    pages = os.path.exists(os.path.join(root, ".github", "workflows", "doc-kit-pages.yml"))
+    pages = any(os.path.exists(os.path.join(root, ".github", "workflows", f)) for f in ("syskeel-pages.yml", "doc-kit-pages.yml"))
     return {"project": cfg["project"]["name"], "subsystems": subs, "boards": boards, "ros_paths": cfg["ros"]["paths"],
             "ioc_candidates": iocs, "ros_candidates": ros, "port_types": port_types(A), "library": library_info(root),
             "pages": pages, "bom_items": cfg.get("bom_item", [])}
@@ -914,9 +916,9 @@ def op_bom_item(cfg, A, f, ctx):
     return f"add BOM item {item}", []
 
 
-PAGES_WORKFLOW = """# Publishes the doc-kit page (read-only) to GitHub Pages on every push.
-# Written by doc-kit (Setup > Publish). Enable once: repo Settings > Pages > Source: GitHub Actions.
-name: doc-kit page
+PAGES_WORKFLOW = """# Publishes the SysKeel page (read-only) to GitHub Pages on every push.
+# Written by SysKeel (Setup > Publish). Enable once: repo Settings > Pages > Source: GitHub Actions.
+name: SysKeel page
 on:
   push:
     branches: [main, master]
@@ -938,7 +940,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build the page (it is published even when the model has problems; they show on it)
-        run: python3 tools/doc-kit/doc.py model --no-open || true
+        run: python3 tools/syskeel/keel.py model --no-open || true
         env:
           GH_TOKEN: ${{ github.token }}
       - run: |
@@ -961,7 +963,7 @@ jobs:
 
 
 def op_pages(cfg, A, f, ctx):
-    path = os.path.join(ctx["root"], ".github", "workflows", "doc-kit-pages.yml")
+    path = os.path.join(ctx["root"], ".github", "workflows", "syskeel-pages.yml")
     if f.get("disable"):
         if not os.path.exists(path):
             raise EditError("publishing is not set up")
@@ -1399,12 +1401,16 @@ def run(op, root, f, model):
 
 
 # ================================================================ part library (templates shared between projects)
-# Folders are listed per computer in ~/.config/doc-kit/settings.json, so one library can serve
+# Folders are listed per computer in ~/.config/syskeel/settings.json, so one library can serve
 # every project. A folder inside the project is committed with it (shared with the team);
 # a folder outside is only written.
 
 def settings_path():
-    return os.path.join(os.path.expanduser("~"), ".config", "doc-kit", "settings.json")
+    new = os.path.join(os.path.expanduser("~"), ".config", "syskeel", "settings.json")
+    old = new.replace("syskeel", "doc-kit")
+    if not os.path.exists(new) and os.path.exists(old):  # saved before the rename
+        os.makedirs(os.path.dirname(new), exist_ok=True); shutil.copy2(old, new)
+    return new
 
 
 def load_settings():

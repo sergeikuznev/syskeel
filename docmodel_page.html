@@ -563,7 +563,7 @@ const bpin = x => /^P[A-K]\d{1,2}$/.test(x) ? x.slice(1) : x;
 const pinTag = q => (q.pins || []).map(x => bpin(x[0])).join(" ");
 const pinTip = x => /^P[A-K]\d{1,2}$/.test(x[0]) ? ` title="${H(x[0])} on the chip, ${H(bpin(x[0]))} on the board"` : "";
 // Pins mode (Electrical): a bus port is split into one port per signal, each wired to the matching signal at the far end.
-let PINS = false; try { PINS = localStorage.getItem("doc-kit-pins") === "1"; } catch (e) {}
+let PINS = false; try { PINS = (localStorage.getItem("syskeel-pins") ?? localStorage.getItem("doc-kit-pins")) === "1"; } catch (e) {}
 const SPLIT = new Set(["SpiBus", "I2cBus", "UartLink", "CanBus", "EncoderIn", "PwmOut"]);
 const DEF_SIGS = {SpiBus: ["SCK", "MISO", "MOSI"], I2cBus: ["SDA", "SCL"], UartLink: ["TX", "RX"], CanBus: ["CANH", "CANL"], EncoderIn: ["A", "B"]};
 const FAR = {UartLink: {TX: "RX", RX: "TX"}, EncoderIn: {CH1: "A", CH2: "B"}};  // what the far end calls a board's signal
@@ -669,12 +669,12 @@ function buildSystem() {
   return {graph: {id: "root", layoutOptions: {"elk.algorithm": "layered", "elk.direction": "RIGHT", "elk.edgeRouting": "ORTHOGONAL", "elk.layered.spacing.nodeNodeBetweenLayers": "120",
     "elk.spacing.nodeNode": "40", "elk.spacing.edgeLabel": "4", "elk.edgeLabels.inline": "true", "elk.layered.spacing.edgeEdgeBetweenLayers": "16"}, children: nodes, edges}};
 }
-let LAYOUT = {}; try { LAYOUT = SERVED ? JSON.parse(JSON.stringify(M.layout || {})) : JSON.parse(localStorage.getItem("doc-kit-layout:" + M.name) || "{}"); } catch (e) {}
+let LAYOUT = {}; try { LAYOUT = SERVED ? JSON.parse(JSON.stringify(M.layout || {})) : JSON.parse((localStorage.getItem("syskeel-layout:" + M.name) || localStorage.getItem("doc-kit-layout:" + M.name)) || "{}"); } catch (e) {}
 const lkey = () => view + (focus ? ":" + focus : "");
 const curOff = () => (LAYOUT[lkey()] ||= {});
 let layoutTimer = null, layoutDirty = new Set();
 const saveLayout = () => {
-  if (!SERVED) { try { localStorage.setItem("doc-kit-layout:" + M.name, JSON.stringify(LAYOUT)); } catch (e) {} return; }
+  if (!SERVED) { try { localStorage.setItem("syskeel-layout:" + M.name, JSON.stringify(LAYOUT)); } catch (e) {} return; }
   layoutDirty.add(lkey()); clearTimeout(layoutTimer);
   layoutTimer = setTimeout(async () => { const keys = [...layoutDirty]; layoutDirty.clear(); layoutTimer = null;
     for (const k of keys) { try { await post("api/apply/layout", {view: k, pos: LAYOUT[k] || {}}); } catch (e) { if (!/No change/.test(e.message)) toast(e.message, true); } }
@@ -742,7 +742,7 @@ function canvasShell(title, lead, extra = "", edit = null) {
     [...tb.children].slice(1).forEach(x => { if (x !== leg && !x.classList.contains("sp")) row.appendChild(x); else if (x.classList.contains("sp")) x.remove(); });
     tb.appendChild(row); if (leg) { const lr = document.createElement("div"); lr.className = "dleg"; lr.appendChild(leg); tb.after(lr); } }
   wire($("#main"));
-  document.querySelectorAll("#main [data-pins]").forEach(b => b.onclick = () => { PINS = b.dataset.pins === "1"; try { localStorage.setItem("doc-kit-pins", PINS ? "1" : "0"); } catch (e) {} render(); });
+  document.querySelectorAll("#main [data-pins]").forEach(b => b.onclick = () => { PINS = b.dataset.pins === "1"; try { localStorage.setItem("syskeel-pins", PINS ? "1" : "0"); } catch (e) {} render(); });
   return $("#cv");
 }
 const EDIT_HINT = "Click a port, then the port at the other end (or a part, to give it a new port). Click a wire for its details or to remove it. Click a part to edit it.";
@@ -940,7 +940,7 @@ async function drawSoftware() {
     `<div class="legend"><span><i class="box" style="background:var(--sunk);border:1px solid var(--faint);border-radius:6px;width:16px"></i>topic</span><span><i class="box" style="background:var(--surface);border:1px solid var(--faint)"></i>node</span><span><i class="box" style="background:var(--arch)"></i>micro-ROS</span><span><i style="border-color:var(--muted)"></i>publish → subscribe</span><span><i style="border-color:var(--muted);border-top-style:dashed"></i>planned, not in the code</span><span><i style="border-color:var(--facts);border-top-width:3px"></i>ROS link (wire)</span></div>` +
     (SERVED ? G(`<button class="act addbtn" data-form="ros_topic">+ Topic</button><button class="act addbtn" data-form="ros_node">+ Node</button>`) : ""),
     SERVED ? "Drag boards, computers and topics to move them; drag a node into another board or computer to allocate it there. Connect from the ● on a block's right edge: node → topic publishes, topic → node subscribes, node → node makes a new topic. Click a node, topic or arrow and press Delete to remove it. The wire that carries ROS is marked in Electrical (wire details: ros)." : null);
-  if (!M.nodes.length && !SERVED) { cv.innerHTML = `<div class="empty">No ROS2 code found. Add ROS2 code folders in Setup (doc serve).</div>`; return; }
+  if (!M.nodes.length && !SERVED) { cv.innerHTML = `<div class="empty">No ROS2 code found. Add ROS2 code folders in Setup (keel serve).</div>`; return; }
   const {graph} = buildSoftware(); const out = await lay(graph); const abs = absMap(out);
   const svg = el("svg", {}, cv), root = el("g", {}, svg);
   out.children.filter(c => c.id.startsWith("h:")).forEach(c => { const src = graph.children.find(x => x.id === c.id);
@@ -1140,7 +1140,7 @@ function lightbox(f) {
   closeOnBackdrop(d);
   document.body.appendChild(d); wire(d);
   d.querySelectorAll("[data-req]").forEach(e => e.addEventListener("click", () => d.remove()));
-  if ($("#lbtext")) fetch(u).then(r => r.text()).then(t => $("#lbtext").textContent = t.slice(0, 20000)).catch(() => $("#lbtext").textContent = "Preview needs doc serve (browsers block reading local files). Use Open file.");
+  if ($("#lbtext")) fetch(u).then(r => r.text()).then(t => $("#lbtext").textContent = t.slice(0, 20000)).catch(() => $("#lbtext").textContent = "Preview needs keel serve (browsers block reading local files). Use Open file.");
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") { document.querySelector(".lightbox")?.remove(); document.querySelector(".modal")?.remove(); } });
 
@@ -1432,7 +1432,7 @@ function startPolling() {
   window.syncNow = () => { clearTimeout(timer); pendingSync = pendingSync || 1; timer = setTimeout(check, 250); };
   check();
 }
-const NOREACH = "Cannot reach doc serve: it is restarting or stopped. Start it again (python3 tools/doc-kit/doc.py serve), then try once more.";
+const NOREACH = "Cannot reach keel serve: it is restarting or stopped. Start it again (python3 tools/syskeel/keel.py serve), then try once more.";
 async function post(url, body) {
   let r;
   try { r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json", "X-Doc": "1"}, body: JSON.stringify(body)}); }
@@ -1586,7 +1586,7 @@ function formSpec(kind, d) {
       fld("a", "From", "", sel("a", ports, d.a)) + `<div class="two">${fld("b_part", "To part", "", sel("b_part", leafParts().map(p => [p.path, short(p.path)]), d.bpart, "pick…"))}${fld("b_port", "Port", "", `<select name="b_port"></select>`)}</div>` +
       `<div id="bnew" style="display:none">${fld("b_new", "Name of the new port", "", inp("b_new"))}</div>` +
       fld("wcolor", "Wire colour", "", wireSel("")) + `<details class="fld"><summary class="dsub">Wire details (optional): gauge, length, connector</summary>${kvBox({}, SUGGEST.wire, "pattr")}</details>`}; }
-    case "pages": return {title: "Publish the page on GitHub Pages", sub: "Adds .github/workflows/doc-kit-pages.yml. GitHub then rebuilds the page on every push. The published page is public.", html: ""};
+    case "pages": return {title: "Publish the page on GitHub Pages", sub: "Adds .github/workflows/syskeel-pages.yml. GitHub then rebuilds the page on every push. The published page is public.", html: ""};
     case "pages_off": return {title: "Stop publishing", sub: "Removes the workflow. Also unpublish it in the repo's Settings › Pages.", html: "", op: "pages", extra: {disable: true}};
     case "issue_delete": { const i = (M.issues || []).find(x => x.number === +d.number);
       return {title: `Delete issue #${i.number}?`, sub: `<b>${H(i.title)}</b><br>This deletes it on GitHub for good: it cannot be undone, and needs admin rights on the repo. To keep the history, close it as <i>Not planned</i> instead.`, html: "", op: "issue_delete", extra: {number: i.number}}; }
@@ -1608,7 +1608,7 @@ function formSpec(kind, d) {
     case "disconnect": return {title: "Remove connection", sub: "", html: `<div class="pv">${H(short(d.a))}  ↔  ${H(short(d.b))}</div>`, extra: {a: d.a, b: d.b}};
     case "ros_node": { const n = d.orig ? M.nodes.find(x => x.name === d.orig) : null;
       const outs = n ? n.pub.filter(e => !e.unplanned || !n.planned) : [], ins = n ? n.sub.filter(e => !e.unplanned || !n.planned) : [];
-      return {title: n ? `Plan for ${n.name}` : "New ROS node", sub: "A node you plan: what it publishes and subscribes to. Planned items are dashed until doc-kit finds them in the code.", html:
+      return {title: n ? `Plan for ${n.name}` : "New ROS node", sub: "A node you plan: what it publishes and subscribes to. Planned items are dashed until SysKeel finds them in the code.", html:
       rosLists() + fld("name", "Name", n && n.lang !== "plan" ? "In the code: rename it there." : "As in the code, e.g. planner", inp("name", n ? n.name : "", "planner") ) +
       fld("doc", "What it does", "", inp("doc", n ? n.doc || "" : "", "plans a path to the goal")) +
       fld("to", "Runs on", "", sel("to", leafParts().map(p => [p.path, short(p.path)]), n ? n.host || "" : "", "not allocated yet")) +
@@ -1797,7 +1797,7 @@ function refreshTypeSelects(root) { root.querySelectorAll("select[data-pt]").for
 new MutationObserver(() => { if (parked && !document.querySelector(".modal")) { const p = parked, back = parkBack; parked = null; parkBack = null; document.body.appendChild(p);
   refreshTypeSelects(p); setTimeout(() => refreshTypeSelects(p), 1500); if (back) { back(p); setTimeout(() => back(p), 1500); } } }).observe(document.body, {childList: true});
 function openForm(kind, data = {}) {
-  if (!SERVED) return toast("Forms need doc serve", true);
+  if (!SERVED) return toast("Forms need keel serve", true);
   const spec = formSpec(kind, data);
   const op = spec.op || kind;
   const m = document.createElement("div"); m.className = "modal";
@@ -1981,7 +1981,7 @@ function bomPage() {
     : k === "where" && r.parts.length ? r.parts.map(q => `<span class="xref mono" data-part="${H(q)}">${H(short(q))}</span>`).join(", ")
     : k === "unit_cost" && (r.values || {}).unit_cost ? `<span title="${H(rows.find(x => x.r === r)?.src || "")}">${H(c)}</span>` : H(c);
   const rateNote = LIVE ? `Live market rates${LIVE.stale ? " (offline: last known)" : ""}, ${H(LIVE.source || "")}${LIVE.updated ? `, updated ${H(LIVE.updated.replace(/ \+0000$/, " UTC"))}` : ""}`
-    : SERVED ? "Rates not loaded yet: rough defaults" : "Rough default rates (live rates need doc serve)";
+    : SERVED ? "Rates not loaded yet: rough defaults" : "Rough default rates (live rates need keel serve)";
   page(`<h2>Bill of materials<span class="h2acts">
     ${SERVED ? bomEdit ? G(`<button class="act" id="bcancel">Cancel</button><button class="newbtn" id="bsave">Save changes</button>`) : G(`<button class="act addb" data-form="bom_item">+ Item</button><button class="act addb" data-form="bom_columns">+ Column</button><button class="act" id="bedit">Edit</button>`) : ""}
     <span class="seg" title="Currency for unit cost and total">${Object.entries(CUR).map(([k, c]) => `<button class="${k === show ? "on" : ""}" data-cur="${k}">${c.sym.trim()}</button>`).join("")}</span>
@@ -2048,7 +2048,7 @@ function reviewPack() {
   const rs = M.requirements.filter(r => r.status !== "Deleted"), st = s => rs.filter(r => r.status === s).length;
   const sec = (t, h) => `<h2>${H(t)}</h2>${h}`;
   const b = bomTable();
-  printDoc(`${M.name} design review`, `<div class="cover"><h1>${H(M.name)}: design review pack</h1><div class="m">${new Date().toISOString().slice(0, 10)} · commit ${H(S_.commit || M.version || "")} · generated by doc-kit from the project files</div>
+  printDoc(`${M.name} design review`, `<div class="cover"><h1>${H(M.name)}: design review pack</h1><div class="m">${new Date().toISOString().slice(0, 10)} · commit ${H(S_.commit || M.version || "")} · generated by SysKeel from the project files</div>
     <p>${M.subsystems.length} subsystems, ${Object.values(M.parts).filter(p => p.depth >= 2).length} parts, ${conns.length} connections, ${M.nodes.length} ROS2 nodes. Requirements: ${st("Verified")} verified, ${st("Failed")} failed, ${st("Approved")} approved, ${st("Draft")} draft (${rs.length} live). ${M.faults.length} faults analysed. Model problems: ${M.problems.length}.</p></div>` +
     sec("Subsystems", printTable([["Subsystem", "Name", "Parts"], ...M.subsystems.map(s => [s, (M.prefix_names || {})[s] || "", M.parts[`${M.top}.${s}`].children.map(k => M.parts[k].name).join(", ")])])) +
     sec("Architecture coverage", (c => printTable([c.head, ...c.rows.map(r => r.map(x => x === 0 ? "–" : x))]))(coverage())) +

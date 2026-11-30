@@ -1,6 +1,6 @@
 # Using the page
 
-The page is how you use doc-kit. It shows the whole robot in one place (wiring,
+The page is how you use SysKeel. It shows the whole robot in one place (wiring,
 software, requirements, faults, decisions, issues, docs, photos), and it is
 where you change it: subsystems and boards, parts and wires, test results with
 a photo, ideas, decisions, procedures. **Save** writes the change to plain
@@ -74,10 +74,10 @@ numbered boxes on a screenshot match the numbered list under it.
 
 ## 1. Opening the page
 
-In your project (after `doc init`, see the [README](../README.md#quick-start)):
+In your project (after `keel init`, see the [README](../README.md#quick-start)):
 
 ```bash
-doc serve
+keel serve
 ```
 
 It opens `http://127.0.0.1:8765` in your browser. Leave that terminal window open; Ctrl+C stops
@@ -99,7 +99,7 @@ It prints an address like `https://your-mac.tailXXXX.ts.net/`. Open that on any
 device signed into your tailnet: your tailnet is the login.
 `tailscale serve --https=443 off` stops sharing.
 
-**Without a server**, `doc model` writes the same page to `docs/system.html`:
+**Without a server**, `keel model` writes the same page to `docs/system.html`:
 read-only, a snapshot of when you ran it.
 
 ---
@@ -207,13 +207,13 @@ details and ports, so you describe each module once and use it in every project.
 
 - **+ Folder** adds a parts folder: type a path, pick one of your recent
   folders from the list, or **Browse…** to choose it in Finder (Explorer on
-  Windows). The dialog opens on the computer running `doc serve`. The folder
+  Windows). The dialog opens on the computer running `keel serve`. The folder
   is created if it does not exist. A folder **inside the project** (e.g. `docs/model/parts`)
   is committed and shared with the team. A folder **outside** (e.g.
   `~/robotics/parts`, or its own git repo) serves all your projects on this
   computer; it is written but never committed. The folder list and the
   **default** folder are remembered per computer, in
-  `~/.config/doc-kit/settings.json`.
+  `~/.config/syskeel/settings.json`.
 - **Save to parts library** in a part's panel, or **+ Part** here, stores a
   part. Its **Folder** field takes any folder, typed or picked; a new one is
   created and remembered. **Edit** and **Delete** manage them here.
@@ -280,7 +280,7 @@ port of the view's kind is drawn, connected or not.
 
 Click empty space or press Esc to drop a picked port. A part cannot be wired to itself.
 
-You never deal with port direction: doc-kit marks one end as the mirror of the
+You never deal with port direction: SysKeel marks one end as the mirror of the
 other (`~SpiBus` in the file) by itself. Several devices on one SPI bus are fine:
 connect the same MCU port to each.
 
@@ -306,7 +306,7 @@ that belong to the part.
 **Settings come from two places.** The `.ioc` keeps only the values you
 changed in CubeMX. The code CubeMX generates (`MX_SPI1_Init` and the like in
 `Core/Src/main.c`, `spi.c`, `usart.c`…, next to the `.ioc`) writes every field,
-defaults included, so doc-kit reads it too: clock polarity and phase, data
+defaults included, so SysKeel reads it too: clock polarity and phase, data
 size, first bit, chip select, frame format, timer counting, channel pulses. A
 value read from the code is tagged with its file (`main.c`); a speed worked
 out from the APB clock and the prescaler is tagged *computed*. When neither
@@ -373,7 +373,7 @@ Step by step:
 1. **Pick the file.** A netlist exported from KiCad (Schematic Editor › File ›
    Export › Netlist…, *KiCad* format, saved in the repo), or the `.kicad_sch`
    itself when `kicad-cli` (KiCad 7+) is installed on the computer running
-   `doc serve`.
+   `keel serve`.
 2. **Check the components.** Each row is one symbol: tick it to import it,
    pick what it **becomes** (a new part in a subsystem, with a name and kind,
    or a part already on the page; a part whose part number matches is
@@ -430,7 +430,7 @@ under *Not allocated to hardware*. A micro-ROS node whose source file sits
 inside a board's folder (the folder of its `.ioc`) is placed on that board's
 part by itself.
 
-doc-kit also reads your **launch files** (`.launch.py`, `.launch.xml`) in the
+SysKeel also reads your **launch files** (`.launch.py`, `.launch.xml`) in the
 ROS2 code folders. A node's panel shows which launch file starts it, with its
 package, executable, remappings and parameters. A launch file runs on one
 computer, so *Apply to: every node started by …* places all its nodes at once.
@@ -607,7 +607,7 @@ for certain, so it is listed as a gap instead of guessed.
 
 **+ Node** plans a node that does not exist yet: its name, what it does, where
 it runs, and the topics it publishes and subscribes to. Planned nodes, topics
-and arrows are **dashed** until doc-kit finds them in the code, then they turn
+and arrows are **dashed** until SysKeel finds them in the code, then they turn
 solid by themselves. In a node's panel, **Plan node** / **Edit plan** changes
 the plan and **✕** drops one planned topic.
 
@@ -748,7 +748,7 @@ load and efficiency).
    Hover a converted price to see it as typed.
 6. **Category**, from the part's kind; rows are ordered by group.
 7. **Where** each part is in the model; each name opens that part.
-8. **The rates**: live market rates (open.er-api.com), fetched by `doc serve`
+8. **The rates**: live market rates (open.er-api.com), fetched by `keel serve`
    when the page opens and every hour after, and kept for offline use (then
    marked *last known*). **Currency of unmarked prices…** sets the currency
    of prices typed without a sign (ringgit unless you change it).
@@ -780,9 +780,9 @@ budget, decisions, BOM, and the open problems and gaps. Use it for a design
 review, a report or URC documentation.
 
 PDFs (the review pack and the BOM) are made by the computer running
-`doc serve`, with a headless Chrome, Chromium, Edge or Brave it finds there.
+`keel serve`, with a headless Chrome, Chromium, Edge or Brave it finds there.
 Another browser can be named with the `DOC_PDF_BROWSER` environment variable.
-With none of them installed, or on a page opened without `doc serve`, the
+With none of them installed, or on a page opened without `keel serve`, the
 print window opens instead: choose **Save as PDF** there.
 
 ---
@@ -828,7 +828,7 @@ every 30 seconds.
 Below: **Comment**, **Mark as Done** (▾ for not planned or duplicate) or
 **Reopen**, and **Delete issue…**. Closing as *Not planned* keeps the history.
 
-Issues need the GitHub CLI (`gh auth login`) on the machine running `doc serve`.
+Issues need the GitHub CLI (`gh auth login`) on the machine running `keel serve`.
 
 ### Docs
 
@@ -836,7 +836,7 @@ Issues need the GitHub CLI (`gh auth login`) on the machine running `doc serve`.
 
 1. **Your docs**: project notes, requirements, faults, devlog, procedures,
    checklist, interface notes.
-2. **How to use doc-kit**: the README and these guides, inside the page.
+2. **How to use SysKeel**: the README and these guides, inside the page.
 3. **The doc.** Requirement and fault IDs in the text are links.
 
 Links between docs open inside the page; links to anything else open in a new tab.
@@ -985,7 +985,7 @@ with two message types.
 
 ### A. First setup on a project
 
-1. In the terminal, once: `doc init`, `doc install-hook`, `doc serve`
+1. In the terminal, once: `keel init`, `keel install-hook`, `keel serve`
    (see the [README](../README.md#quick-start)).
 2. **Setup → + Subsystem** for each subsystem (section 3).
 3. **Setup → + Board** for each microcontroller: pick its `.ioc`, name it, pick its subsystem.
@@ -1053,7 +1053,7 @@ message; commit with the fix from the page, or `git commit --no-verify` and fix 
 
 ### H. Showing the project to someone
 
-1. In the Tailscale admin console, share the machine running `doc serve` with them (Machines → ⋯ → Share).
+1. In the Tailscale admin console, share the machine running `keel serve` with them (Machines → ⋯ → Share).
 2. Send the `https://…ts.net/` address. Start them on **System**, then a subsystem panel, then **Requirements**.
 3. Anyone you share with can also use the forms; share only with people who should be able to write.
 
@@ -1100,10 +1100,10 @@ The server is one command in a clone of the project, so moving it is easy:
 
 1. On the always-on machine (a lab PC), clone the project, install Python 3.11+
    and git, run `gh auth login`, and make sure it can push.
-2. Run `doc serve` in that clone, and `tailscale serve --bg 8765` there.
+2. Run `keel serve` in that clone, and `tailscale serve --bg 8765` there.
 3. Use that machine's `.ts.net` address from now on.
 
 Use a dedicated clone for the server, not the one you edit in: then the
 uncommitted-changes guard never gets in your way. Everyone without access to
-that machine can still run `doc serve` in their own clone: the page works the
+that machine can still run `keel serve` in their own clone: the page works the
 same anywhere, and pushes like everyone else.

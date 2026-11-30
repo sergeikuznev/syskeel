@@ -1,4 +1,6 @@
-# doc-kit
+# SysKeel
+
+*Formerly doc-kit. Projects set up with doc-kit move over when you run `init` again ([details](docs/TERMINAL.md#7-updating-syskeel-in-a-project)).*
 
 **One live page for your robot: how it is built, what it must do, how it can
 fail and what is proven. Built from the files you already keep, for hardware
@@ -6,7 +8,7 @@ and robotics projects.**
 
 ![System view](docs/images/system.png)
 
-doc-kit reads your CubeMX `.ioc` files, your ROS2 and micro-ROS code, and a
+SysKeel reads your CubeMX `.ioc` files, your ROS2 and micro-ROS code, and a
 plain-text record of requirements, faults and decisions in your repo, and turns
 them into one interactive page. The page is also where you work: you set up
 subsystems and boards, draw the wiring, and record tests, decisions and ideas
@@ -62,29 +64,29 @@ only shows what your files say, and only writes what you typed.
 ## Quick start
 
 ```bash
-git clone https://github.com/sergeikuznev/doc-kit.git
-python3 doc-kit/doc.py init /path/to/your/project
+git clone https://github.com/sergeikuznev/syskeel.git
+python3 syskeel/keel.py init /path/to/your/project
 cd /path/to/your/project
-alias doc='python3 "$(git rev-parse --show-toplevel)/tools/doc-kit/doc.py"'   # add to ~/.zshrc once
-git add -A && git commit -m "docs: doc-kit"
-doc install-hook        # checks the wiring before each commit
-doc serve               # the page, live, at http://127.0.0.1:8765
+alias keel='python3 "$(git rev-parse --show-toplevel)/tools/syskeel/keel.py"'   # add to ~/.zshrc once
+git add -A && git commit -m "docs: SysKeel"
+keel install-hook        # checks the wiring before each commit
+keel serve               # the page, live, at http://127.0.0.1:8765
 ```
 
 `init` asks only for the project name; there are no default subsystems. On the
 page, open **Setup** and add your subsystems, boards (each with its `.ioc`) and
 ROS2 code folders, then add parts in the Electrical view and wire them there and in Power ([step by step](docs/PAGE.md#a-first-setup-on-a-project)).
 
-**On your phone:** `doc serve` listens on this machine only. Share it with your
+**On your phone:** `keel serve` listens on this machine only. Share it with your
 own devices through [Tailscale](https://tailscale.com): `tailscale serve --bg 8765`.
 **For GitHub issues** on the page and the idea and bug forms: install the
 [GitHub CLI](https://cli.github.com) and run `gh auth login`.
-**No server?** `doc model` writes the same page as a file, `docs/system.html`, without the forms.
+**No server?** `keel model` writes the same page as a file, `docs/system.html`, without the forms.
 
 ## The loop: Decide, Verify, Learn
 
 Like FDIR (Fault Detection, Isolation and Recovery) names a loop of functions,
-doc-kit implements a loop. Each stage has a trigger in your work:
+SysKeel implements a loop. Each stage has a trigger in your work:
 
 | Stage | What it does | Trigger | On the page |
 |---|---|---|---|
@@ -111,7 +113,7 @@ and mistakes turn into rules. That is what separates it from a notes folder.
 | `docs/requirements.md`, `fdir.md`, `decisions/`, ... | requirements, faults, decisions, procedures | the page's forms |
 | `docs/model/model.toml`, `<name>_arch.sysml` | subsystems, boards, parts, wiring, which computer runs which node | the page's Setup and Edit |
 
-The first three are facts: doc-kit regenerates `<name>_facts.sysml` from them
+The first three are facts: SysKeel regenerates `<name>_facts.sysml` from them
 and nobody edits it. The architecture is what only you know (what is plugged
 into SPI1); you enter it on the page, it is stored as SysML v2 text, and every
 line of it is checked against the facts. Anything a scanner cannot read
@@ -122,7 +124,7 @@ guessed. Layout is automatic: you never arrange a diagram.
 
 Documentation written upfront becomes fiction; documentation written at the end
 forgets *why* things were done. The habit that works is writing a little at the
-moment something happens: a decision, a test, a near miss. doc-kit makes that a
+moment something happens: a decision, a test, a near miss. SysKeel makes that a
 30-second job, so it actually happens, and keeps a picture of the whole robot
 that is never out of date. It builds on docs-as-code (plain text in git),
 requirements traceability, and lightweight MBSE (one SysML v2 model with
@@ -145,7 +147,7 @@ docs/
                             <name>_facts.sysml (generated)
   report.html, system.html  generated pages
 .github/ISSUE_TEMPLATE/     Idea and Bug forms for the GitHub website
-tools/doc-kit/              everything doc-kit installs, in one folder: doc.py, the page and its
+tools/syskeel/              everything SysKeel installs, in one folder: keel.py, the page and its
                             server (docmodel.py, docserve.py, docedit.py, docmodel_page.html, vendor/),
                             guides/ (shown in the page's Docs section)
 ```
@@ -163,23 +165,23 @@ Everything is plain text, so you can read and edit any file by hand and the tool
 ## Using it in a team
 
 The tool and templates live in the project repo, so teammates get them by
-cloning. Run `doc serve` on one always-on machine and share it over Tailscale:
+cloning. Run `keel serve` on one always-on machine and share it over Tailscale:
 everyone uses the same live page, and every form becomes a commit under that
 machine's git identity. Each person who also commits from their own clone runs
-`doc install-hook` once (git hooks are not shared through the repo).
+`keel install-hook` once (git hooks are not shared through the repo).
 
 ## Updating
 
-Pull the latest doc-kit and run `python3 doc.py init /path/to/your/project` again.
-It replaces everything in `tools/doc-kit/` and leaves all your existing docs untouched.
-Then run `doc install-hook` once more and restart `doc serve`
-([details](docs/TERMINAL.md#7-updating-doc-kit-in-a-project)).
+Pull the latest SysKeel and run `python3 keel.py init /path/to/your/project` again.
+It replaces everything in `tools/syskeel/` and leaves all your existing docs untouched.
+Then run `keel install-hook` once more and restart `keel serve`
+([details](docs/TERMINAL.md#7-updating-syskeel-in-a-project)).
 
 ## Requirements
 
 - Python 3.11 or newer, git
 - Optional: [GitHub CLI](https://cli.github.com) for issues on the page and the idea and bug forms
-- Optional: [Tailscale](https://tailscale.com) to open `doc serve` from your phone and other devices
+- Optional: [Tailscale](https://tailscale.com) to open `keel serve` from your phone and other devices
 - macOS and Linux. Windows is untested (the commit hook needs a Unix shell).
 
 ## License

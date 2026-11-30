@@ -5,7 +5,7 @@
 
 The other two are small projects. Every word in them was typed into the record forms; the tool only
 added the structure, IDs, dates and links. (They were made with the terminal
-forms of doc-kit 0.2; the page writes the same files.)
+forms of SysKeel 0.2; the page writes the same files.)
 The [handbook](../docs/HANDBOOK.md) walks through them.
 
 ## power-system
@@ -25,7 +25,7 @@ checklist line, a corrected requirement in the change log, and the status page.
 | Retest, and test the cutoff | Record test | Both Verified; the failure stays in the record |
 | Save the charging know-how | + New → Procedure | [charging_a_lipo_pack.md](power-system/docs/procedures/charging_a_lipo_pack.md) |
 | End of the week | + New → Devlog | [devlog.md](power-system/docs/devlog.md) |
-| The big picture | Overview (or `doc report` for a file) | [report.html](power-system/docs/report.html) (download and open in a browser) |
+| The big picture | Overview (or `keel report` for a file) | [report.html](power-system/docs/report.html) (download and open in a browser) |
 
 ## odometry-walkthrough
 

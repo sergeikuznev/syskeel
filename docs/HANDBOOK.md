@@ -1,6 +1,6 @@
 # The engineering record handbook
 
-[Using the page](PAGE.md) explains how to use doc-kit (and
+[Using the page](PAGE.md) explains how to use SysKeel (and
 [TERMINAL.md](TERMINAL.md) the few setup commands). This handbook explains the thinking behind each record: what it is for, when to write one, what a good one
 looks like, and how the records connect into one picture of your project.
 
@@ -513,7 +513,7 @@ record is the material:
 | Why this design? | Decisions with their options and deciding factors |
 | What happens when it fails? | The fault table and which requirements cover it |
 | How do you know it works? | Verified requirements and their evidence |
-| What is still open? | The *Gaps* on the page, or *Needs attention* in `doc report` |
+| What is still open? | The *Gaps* on the page, or *Needs attention* in `keel report` |
 
 ### When you start the next robot: reuse
 
@@ -560,7 +560,7 @@ Two kinds of information, kept apart on purpose:
 
 - **Facts** are already written down somewhere else: pins and peripheral
   settings in the `.ioc`, topics in the ROS2 code, requirements and faults in
-  `docs/`. doc-kit reads them on every build and writes
+  `docs/`. SysKeel reads them on every build and writes
   `docs/model/<name>_facts.sysml`. Nobody edits that file; change the source instead.
 - **Architecture** is what only you know: that the nRF24 sits on SPI1, that the
   radio belongs to COMM, that the EKF runs on the Pi. You enter it on the page
@@ -654,12 +654,12 @@ package ROVER_arch {
 
 The page rewrites this file in one fixed layout on every change. Hand edits
 are allowed and checked the same way, but `//` comments do not survive the next
-page edit. Files written by earlier doc-kit versions, with `part def` types of
+page edit. Files written by earlier SysKeel versions, with `part def` types of
 their own, keep working: such parts get their ports from their type.
 
 ### What the check catches
 
-The page, `doc model --check` and the pre-commit hook stop on: a wire to a port
+The page, `keel model --check` and the pre-commit hook stop on: a wire to a port
 that is not in the facts (pin renamed or removed in CubeMX), mismatched types
 (an SPI bus wired to a GPIO), an unknown part type, a node allocated to a part
 that does not exist, a pin for a requirement that does not exist, one topic used
@@ -701,7 +701,7 @@ parts and wiring in [section 4](PAGE.md#4-building-the-robot-parts-and-wiring).
 ### Habits
 
 - **Close the loop:** when you close an issue, ask whether it created a decision,
-  requirement or procedure. After `doc install-hook`, a commit with `fixes #N` reminds you.
+  requirement or procedure. After `keel install-hook`, a commit with `fixes #N` reminds you.
 - **Commit messages:** `type(area): what changed (#issue)`, with types
   `feat`, `fix`, `docs`, `refactor`, `chore`.
 - **Names:** lowercase, underscores, no spaces. Media starts with the date.

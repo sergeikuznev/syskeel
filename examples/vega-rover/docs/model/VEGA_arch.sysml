@@ -1,4 +1,4 @@
-// VEGA architecture. Edited from the doc-kit page (System, Electrical and Power views). Hand edits are fine,
+// VEGA architecture. Edited from the SysKeel page (System, Electrical and Power views). Hand edits are fine,
 // but the page rewrites this file in this layout. Boards and their ports come from VEGA_facts.sysml.
 package VEGA_arch {
     private import VEGA_facts::*;

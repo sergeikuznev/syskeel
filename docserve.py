@@ -1,7 +1,7 @@
 """
 docserve.py - serve the system map and accept edits from it.
 
-    python3 tools/doc-kit/doc.py serve [--port 8765] [--no-push] [--interval 60] [--no-open]
+    python3 tools/syskeel/keel.py serve [--port 8765] [--no-push] [--interval 60] [--no-open]
 
 Binds to 127.0.0.1 only. Share it with your own devices through Tailscale:
     tailscale serve --bg 8765
@@ -11,7 +11,7 @@ What it does while running:
     model when any input changed, refreshes GitHub issues every 5 minutes;
   - serves the page, docs/media files, and /api/version (the page polls it and
     offers a reload when something changed);
-  - accepts the forms on the page: records (doc.py op_* functions) and the model
+  - accepts the forms on the page: records (keel.py op_* functions) and the model
     editor (docedit.py: Setup, parts, wiring), then commits and pushes.
 
 It refuses to write a file that has uncommitted changes in this working copy,
@@ -45,9 +45,11 @@ _rates_lock = threading.Lock()
 
 def live_rates(force=False):
     """1 USD and 1 CNY in ringgit from open.er-api.com (free, no key). Cached in memory and in
-    ~/.config/doc-kit/rates.json, so an offline start still has the last known rates (marked stale)."""
+    ~/.config/syskeel/rates.json, so an offline start still has the last known rates (marked stale)."""
     import urllib.request
-    path = os.path.join(os.path.expanduser("~"), ".config", "doc-kit", "rates.json")
+    path = os.path.join(os.path.expanduser("~"), ".config", "syskeel", "rates.json")
+    if not os.path.exists(path) and os.path.exists(path.replace("syskeel", "doc-kit")):  # cached before the rename
+        os.makedirs(os.path.dirname(path), exist_ok=True); shutil.copy2(path.replace("syskeel", "doc-kit"), path)
     with _rates_lock:
         cached = None
         try:
@@ -67,7 +69,7 @@ def live_rates(force=False):
         except Exception:
             return cached | {"stale": True} if cached else None
 
-  # doc.py, which imports this module
+  # keel.py, which imports this module
 
 
 class Server:
@@ -841,7 +843,7 @@ def make_handler(S):
                     S.pulled_at = time.time()
                     threading.Thread(target=lambda: (S.pull(), S.rebuild()), daemon=True).start()
                 if not S.page:
-                    return self.send(500, f"<pre>doc model failed:\n{S.error}</pre>", "text/html")
+                    return self.send(500, f"<pre>keel model failed:\n{S.error}</pre>", "text/html")
                 return self.send(200, S.page, "text/html; charset=utf-8")
             m_ = re.match(r"^/api/issue/(\d+)$", path)
             if m_:
@@ -928,7 +930,7 @@ ISSUE_EVERY = 30  # seconds between GitHub issue refreshes (about 360 API calls 
 
 
 def pick_folder():
-    """The system's own folder dialog (Finder, Explorer, zenity), on the computer running doc serve."""
+    """The system's own folder dialog (Finder, Explorer, zenity), on the computer running keel serve."""
     if sys.platform == "darwin":
         cmd = ["osascript", "-e", 'POSIX path of (choose folder with prompt "Folder for library parts")']
     elif os.name == "nt":
@@ -973,7 +975,7 @@ def html_pdf(html):
 
 def serve(root, port=8765, push=True, interval=60, open_browser=True):
     S = Server(root, push=push, interval=interval)
-    print(f"doc serve: building the model for {root}", flush=True)
+    print(f"keel serve: building the model for {root}", flush=True)
     S.rebuild(force=True)
     threading.Thread(target=S.loop, daemon=True).start()
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(S))
