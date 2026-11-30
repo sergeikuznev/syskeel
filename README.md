@@ -2,9 +2,10 @@
 
 *Formerly doc-kit. Projects set up with doc-kit move over when you run `init` again ([details](docs/TERMINAL.md#7-updating-syskeel-in-a-project)).*
 
-**One live page for your robot: how it is built, what it must do, how it can
-fail and what is proven. Built from the files you already keep, for hardware
-and robotics projects.**
+**A systems-engineering tool for hardware projects.** SysKeel keeps one live
+model of your system: how it is built, what it must do, how it can fail and what
+is proven. It is built from the files you already keep, and you work on it in an
+interactive page in the browser.
 
 ![System view](docs/images/system.png)
 
@@ -14,7 +15,7 @@ them into one interactive page. The page is also where you work: you set up
 subsystems and boards, draw the wiring, and record tests, decisions and ideas
 on it. Every change becomes a git commit.
 
-- **See the whole robot.** Subsystems, wiring port to port, every pin and
+- **See the whole system.** Subsystems, wiring port to port, every pin and
   peripheral setting, the ROS2 graph, the interfaces between subsystems,
   requirements, faults, decisions, GitHub issues, docs and photos, all linked.
 - **Build it by clicking.** Add your subsystems and point each board at its
@@ -109,7 +110,7 @@ and mistakes turn into rules. That is what separates it from a notes folder.
 | Comes from | What | Written by |
 |---|---|---|
 | `.ioc` files | boards, peripherals, pins, settings, FreeRTOS tasks, clocks | CubeMX |
-| ROS2 / micro-ROS code | nodes, topics, message types (the robot can be off) | you, in code |
+| ROS2 / micro-ROS code | nodes, topics, message types (the hardware can be off) | you, in code |
 | `docs/requirements.md`, `fdir.md`, `decisions/`, ... | requirements, faults, decisions, procedures | the page's forms |
 | `docs/model/model.toml`, `<name>_arch.sysml` | subsystems, boards, parts, wiring, which computer runs which node | the page's Setup and Edit |
 
@@ -125,7 +126,7 @@ guessed. Layout is automatic: you never arrange a diagram.
 Documentation written upfront becomes fiction; documentation written at the end
 forgets *why* things were done. The habit that works is writing a little at the
 moment something happens: a decision, a test, a near miss. SysKeel makes that a
-30-second job, so it actually happens, and keeps a picture of the whole robot
+30-second job, so it actually happens, and keeps a picture of the whole system
 that is never out of date. It builds on docs-as-code (plain text in git),
 requirements traceability, and lightweight MBSE (one SysML v2 model with
 generated views and interfaces, without the heavyweight tools).
