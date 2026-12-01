@@ -10,7 +10,9 @@ import subprocess
 import tempfile
 
 PASSIVE = re.compile(r"^(R|C|L|FB|TP|H|MH|NT|JP|RN|CN|F)\d", re.I)  # resistors, capacitors, test points, holes…
-POWER = re.compile(r"^(GND\w*|AGND|DGND|PGND|VSS\w*|VCC\w*|VDD\w*|VBAT\w*|VBUS|VIN|VSYS|\+?\d+V\d*|\+?\d+V|\+?\d+\.\d+V)$", re.I)
+POWER = re.compile(r"^(GND\w*|AGND|DGND|PGND|VSS\w*|VCC\w*|VDD\w*|VBAT\w*|VBUS|VIN|VSYS|VMOT\w*|VM|VSERVO\w*|VLOGIC\w*|PWR\w*|"
+                   r"\+?\d+V\d*|\+?\d+V|\+?\d+\.\d+V|\w+_\+?\d+V\d*)$", re.I)
+SUPPLY_IN = re.compile(r"BAT|VIN|VBUS|VSYS|SUPPLY|^PWR", re.I)  # a rail that feeds a converter rather than comes out of one
 KICAD_CLI = ["kicad-cli", "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli",
              r"C:\Program Files\KiCad\9.0\bin\kicad-cli.exe", r"C:\Program Files\KiCad\8.0\bin\kicad-cli.exe"]
 
@@ -120,7 +122,7 @@ def ident(s, fallback="pin"):
 
 
 def voltage(name):
-    n = short_net(name).upper().lstrip("+")
+    n = re.sub(r"^\w+_(?=\+?\d+V)", "", short_net(name).upper()).lstrip("+")
     if n.startswith(("GND", "VSS")) or n in ("AGND", "DGND", "PGND"):
         return "0 V"
     m = re.match(r"^(\d+)V(\d+)$", n) or re.match(r"^(\d+(?:\.\d+)?)V$", n)
@@ -143,8 +145,12 @@ def is_ground(name):
 
 
 def preview(root, rel, model):
-    """Components with suggestions, for the import form."""
+    """Components with suggestions, for the import form. After an import, the form opens the way it was saved:
+    what was imported is ticked and points at its part, what was left out stays unticked."""
     comps, nets = read(root, rel)
+    last = (model or {}).get("kicad") or {}
+    skip = set(last.get("skip") or []) if last.get("file") == rel else set()
+    done = {(p.get("attrs") or {}).get("kicad_ref") for p in ((model or {}).get("parts") or {}).values()} - {None}
     parts = (model or {}).get("parts", {})
     subs = (model or {}).get("subsystems", [])
     boards = [p for p in parts.values() if p.get("board")]
@@ -183,6 +189,8 @@ def preview(root, rel, model):
                                        (model or {}).get("kinds"))
         if not sub and kind_home.get(kind):  # where the project already keeps parts of this kind
             sub = kind_home[kind]
-        out.append({**c, "kind": kind, "why": why, "include": not PASSIVE.match(c["ref"]) and used.get(c["ref"], 0) > 0, "target": target,
+        include = c["ref"] in done or (c["ref"] not in skip and not PASSIVE.match(c["ref"]) and used.get(c["ref"], 0) > 0)
+        out.append({**c, "kind": kind, "why": why, "include": include, "target": target,
                     "subsystem": sub, "name": name, "pins": used.get(c["ref"], 0)})
-    return {"file": rel, "components": out, "nets": len(nets), "power_nets": sum(1 for n in nets if is_power(n["name"]))}
+    return {"file": rel, "components": out, "nets": len(nets), "power_nets": sum(1 for n in nets if is_power(n["name"])),
+            "gnd": bool(last.get("gnd")) if last.get("file") == rel else False}

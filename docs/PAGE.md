@@ -409,12 +409,22 @@ Step by step:
    - nets that reach a **board** pin are wired to that board's port from its
      `.ioc` (`SPI1_SCK`, `SPI1_MISO` and `SPI1_MOSI` to the radio become one
      `SPI1` wire); a board pin not set up in the `.ioc` is listed and left out;
-   - **power nets** (`+5V`, `3V3`, `VBAT`, `VCC`…) become `PowerRail` ports with
+   - **power nets** (`+5V`, `3V3`, `VBAT`, `VMOT`, `VCC`…) become `PowerRail` ports with
      their voltage, shown in the Power view; **ground** is left out unless you
-     tick it;
+     tick it. Each rail is drawn from what feeds it to what draws from it: a
+     battery and a converter's output on the right of the part, inputs on the
+     left (a converter's input is its battery-side rail, e.g. `VBAT`);
    - every other net becomes a port named after the net on each part, and a
      wire between them;
-   - a connection you already drew by hand is kept and not doubled.
+   - a connection you already drew by hand is kept and not doubled;
+   - a component you **untick** that an earlier import brought in is removed
+     again, with its wires. If you added something to it by hand (a price, a
+     port of your own), the part stays and only loses what the import made.
+
+   The tick box in the table's header selects or unselects every row. The
+   form remembers the last import: next time it opens on the same file, with
+   what you imported ticked and what you left out unticked (saved in
+   `model.toml` under `[kicad]`, so it holds on every computer).
 
 Imported ports and wires are marked (`kicad` in their details). **Importing
 again** after the schematic changed replaces exactly those, so the page

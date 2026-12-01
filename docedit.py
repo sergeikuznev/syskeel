@@ -65,6 +65,12 @@ def cfg_text(cfg):
         if b.get("def"):
             out.append(f"def = {_tq(b['def'])}")
     out += ["", "[ros]", "paths = [" + ", ".join(_tq(x) for x in cfg["ros"]["paths"]) + "]"]
+    kc = cfg.get("kicad") or {}
+    if kc.get("file"):
+        out += ["", "[kicad]   # the last Import from KiCad: the file, and the components left out of it",
+                f"file = {_tq(kc['file'])}", "skip = [" + ", ".join(_tq(x) for x in kc.get("skip", [])) + "]"]
+        if kc.get("gnd"):
+            out.append("gnd = true")
     bc = cfg.get("bom", {})
     if bc.get("columns") or bc.get("currency") or bc.get("rates"):
         out += ["", "[bom]"]
@@ -1224,7 +1230,40 @@ def op_kicad_import(cfg, A, f, ctx):
             c[2]["kicad"] = ", ".join(sorted(set(c[2]["kicad"].split(", ")) | {net}))
         else:
             A["connects"].append([a, b, {"kicad": net}])
+    # parts an earlier import brought in that are now unticked, or gone from the schematic
+    def walk(p, segs):
+        for ch in p["parts"]:
+            yield segs + [ch["name"]], ch
+            yield from walk(ch, segs + [ch["name"]])
+    removed = []
+    for segs, p in list(walk(A["top"], [])):
+        if not (p.get("attrs") or {}).get("kicad_ref") or segs in path.values():
+            continue
+        p["ports"] = [q for q in p["ports"] if not (q.get("attrs") or {}).get("kicad")]
+        hand = set(p["attrs"]) - {"kicad_ref", "part_number", "footprint", "kind"}
+        if not (mparts.get(f"{tn}.{'.'.join(segs)}") or {}).get("board") and not p["ports"] and not p["parts"] and not p.get("type") and not hand:
+            drop_refs(A, segs)
+            _remove_part(A, segs)
+            removed.append(segs[-1])
+        else:  # a board, or something you added to by hand: it stays, without what the import made
+            p["attrs"].pop("kicad_ref", None)
+    if removed:
+        notes.append(f"Removed {len(removed)} part(s) left out of this import: {', '.join(removed[:8])}{'…' if len(removed) > 8 else ''}")
+    # which end of a power rail feeds it: a power_out pin, a battery, or a converter's output (its other rail is its input)
+    kind_of = {r: (sel[r].get("kind") or (node(A, path[r]).get("attrs") or {}).get("kind") or "") for r in path}
+    rails = {}
+    for n in nets:
+        if K.is_power(n["name"]) and not K.is_ground(n["name"]):
+            for x in n["nodes"]:
+                rails.setdefault(x["ref"], set()).add(n["name"])
+    rank = lambda nm: 1000 if K.SUPPLY_IN.search(K.short_net(nm)) else float((K.voltage(nm) or "0").split()[0])
+    conv_in = {r: max(rs, key=rank) for r, rs in rails.items() if kind_of.get(r) == "power_conversion" and len(rs) > 1}
+
+    def feeds(r, n):
+        return any(x["ref"] == r and x["type"] == "power_out" for x in n["nodes"]) or kind_of.get(r) == "power_source" or \
+            (kind_of.get(r) == "power_conversion" and conv_in.get(r) != n["name"])
     gnd, skipped = bool(f.get("gnd")), []
+    cfg["kicad"] = {"file": str(f.get("file") or ""), "skip": sorted(r for r in info if r not in sel), "gnd": gnd}
     for n in nets:
         nodes = [x for x in n["nodes"] if x["ref"] in path]
         refs = list(dict.fromkeys(x["ref"] for x in nodes))
@@ -1235,7 +1274,8 @@ def op_kicad_import(cfg, A, f, ctx):
             if K.is_ground(n["name"]) and not gnd:
                 continue
             v = K.voltage(n["name"])
-            ends = [port(path[r], K.ident(K.power_port(nm)), "PowerRail", False, {"voltage": v} if v else {}) for r in refs if not is_board(path[r])]
+            ends = [port(path[r], K.ident(K.power_port(nm)), "PowerRail", not feeds(r, n), {"voltage": v} if v else {}) for r in refs if not is_board(path[r])]
+            ends.sort(key=lambda e: e[-1] in [q["name"] for q in node(A, e[:-1])["ports"] if q.get("conj")])  # wire from a source
             for e2 in ends[1:]:
                 connect(ends[0], e2, nm)
             continue
