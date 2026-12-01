@@ -387,10 +387,25 @@ Step by step:
    you are back in the import with the new one picked in that row (the rest of
    the table keeps what you set).
 
-   A connector that stands for something off the board (a motor plugged into
-   `J1`, a battery into `J3`) can take that thing's kind (*actuator*,
-   *power source*), so the architecture shows what is really there. Use one
-   rule for all of them.
+   **How the kind is picked.** The words in the component's name decide first,
+   so `J1` named *Motor A* becomes an *actuator* and `BT1` named *3S Li-ion battery*
+   a *power source*: the architecture shows what is really there, not the
+   connector it plugs into. Words that say *this is where something plugs in*
+   (*port*, *terminal*, *supply*, *in*, *header*, *cable*…) keep a `J`/`P`
+   connector a *connector*: *Motor supply (VM)*, *I2C port 1*. Notes in brackets
+   only count when nothing else matched, so *Buck 12.6 V → 9 V (motors)* is
+   *power conversion*, not a motor. Then the part number, library and footprint;
+   the reference prefix (`JP` jumpers, `BT`, `M`) last. Under each kind, *from “…”*
+   shows the word that picked it.
+
+   **Your own words.** Give a kind **Keywords** in its form (Setup › Kinds), e.g.
+   *thruster, T200* for a *thruster* kind: a name containing one gets that kind,
+   ahead of the built-in list. A kind of your own with no keywords is matched by
+   its key (*power_monitor* by *power monitor*).
+
+   **Subsystem.** When the sheet name does not say it, the subsystem is the one
+   where the project already keeps parts of that kind (motors go where the other
+   motors are). Change any of it before you save.
 3. **Save.** What you get:
    - nets that reach a **board** pin are wired to that board's port from its
      `.ioc` (`SPI1_SCK`, `SPI1_MISO` and `SPI1_MOSI` to the radio become one

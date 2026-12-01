@@ -81,6 +81,8 @@ def cfg_text(cfg):
     for k in cfg.get("kind", []):
         out += ["", "[[kind]]", f"key = {_tq(k['key'])}", f"label = {_tq(k.get('label', k['key']))}", f"group = {_tq(k.get('group', 'structure'))}",
                 f"color = {_tq(k.get('color', 'grey'))}"]
+        if k.get("words"):
+            out.append("words = [" + ", ".join(_tq(w) for w in k["words"]) + "]   # names containing these get this kind on import")
     return "\n".join(out) + "\n"
 
 
@@ -1286,6 +1288,7 @@ def op_kind(cfg, A, f, ctx):
     label = str(f.get("label") or "").strip() or key
     color = str(f.get("color") or "grey")
     group = str(f.get("group") or "structure")
+    words = [w.strip() for w in str(f.get("words") or "").split(",") if w.strip()]
     if group not in dict(dm.KIND_GROUPS):
         raise EditError(f"unknown group {group}")
     cur = next((k for k in ks if k["key"] == orig), None) if orig else None
@@ -1300,8 +1303,10 @@ def op_kind(cfg, A, f, ctx):
                     walk(ch)
             walk(A["top"])
         cur.update(key=key, label=label, color=color, group=group)
+        if words: cur["words"] = words
+        else: cur.pop("words", None)
         return f"part kind {orig}" + (f" → {key}" if key != orig else ""), []
-    ks.insert(len(ks) - 1 if ks and ks[-1]["key"] == "other" else len(ks), {"key": key, "label": label, "group": group, "color": color})
+    ks.insert(len(ks) - 1 if ks and ks[-1]["key"] == "other" else len(ks), {"key": key, "label": label, "group": group, "color": color} | ({"words": words} if words else {}))
     return f"part kind {key}", []
 
 

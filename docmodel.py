@@ -832,20 +832,63 @@ def kinds_of(cfg):
         k.setdefault("group", dg.get(k["key"], "structure"))
     if own:
         return [{"key": str(k["key"]), "label": str(k.get("label") or k["key"]), "group": str(k.get("group") or "structure"),
-                 "color": str(k.get("color") or "grey")} for k in own]
+                 "color": str(k.get("color") or "grey"), "words": [str(w) for w in (k.get("words") or [])]} for k in own]
     return [{"key": k, "label": l, "group": g, "color": c} for k, l, g, c in DEFAULT_KINDS]
 
 
-def guess_kind(p):
-    """A kind from what a part is called, its type, description and part number (the board of an .ioc is an MCU)."""
+# Words in a name that say "this is where something plugs in", not the thing itself:
+# "Motor supply (VM)", "I2C port 1", "3.3 V in (2-pin terminal)" are connectors; "Motor A" is a motor.
+PLUG_WORDS = r"\b(port|terminal|header|socket|plug|jack|connector|conn|supply|input|output|in|out|jumper|harness|cable|pins?)\b"
+REF_HINTS = [(r"^jp\d+$", "connector", 5), (r"^(j|p|cn|x)\d+$", "connector", 1), (r"^bt\d+$", "power_source", 2),
+             (r"^m\d+$", "actuator", 2), (r"^(f|fu)\d+$", "power_conversion", 2)]
+
+
+def kind_rules(kinds=None):
+    """(key, regex) in priority order: a kind's own keywords first (from model.toml, `words`), then the built-in list.
+    A custom kind with no keywords is matched by its key, e.g. power_monitor by "power monitor"."""
+    rules = []
+    for k in kinds or []:
+        words = [w.strip() for w in (k.get("words") or []) if str(w).strip()]
+        if not words and k.get("key") not in dict(GUESS) and k.get("key") not in ("other",):
+            words = [str(k["key"]).replace("_", " ")]
+        if words:
+            rules.append((k["key"], "|".join(r"\b" + re.escape(w.lower()).replace(r"\ ", r"[\s_-]?") + r"\b" for w in words)))
+    keys = {k["key"] for k in kinds} if kinds else None
+    return rules + [(k, rx) for k, rx in GUESS if keys is None or k in keys]
+
+
+def guess_kind_why(p, kinds=None):
+    """(kind, the word that decided it). The name decides first, without its (bracketed) notes; then the part number,
+    library and footprint; then the brackets; the reference prefix (J1, BT1) only when nothing else matched,
+    except when the name itself says it is a plug (port, terminal, supply…)."""
     if p.get("board"):
-        return "mcu"
+        return "mcu", "board"
     a = p.get("attrs") or {}
     ref = str(a.get("kicad_ref", "")).lower()
-    if re.match(r"^(j|p|cn|x)\d+$", ref):
-        return "connector"
-    text = " ".join(str(x) for x in (p.get("name"), p.get("type"), p.get("doc"), a.get("part_number"), a.get("footprint")) if x).lower()
-    return next((k for k, rx in GUESS if re.search(rx, text)), "other")
+    name = str(p.get("name") or "").lower()
+    main, notes = re.sub(r"\([^)]*\)", " ", name), " ".join(re.findall(r"\(([^)]*)\)", name))
+    rules = kind_rules(kinds)
+    n_own = len(rules) - sum(1 for k, _ in GUESS if not kinds or k in {x["key"] for x in kinds})  # the project's own keywords come first
+    known = {k for k, _ in rules} | {"connector"}
+    hint = next(((k, w) for rx, k, w in REF_HINTS if re.match(rx, ref)), None)
+    if hint and hint[1] >= 5:
+        return hint[0], ref.upper()
+    if hint and hint[0] == "connector" and re.search(PLUG_WORDS, main):
+        return "connector", re.search(PLUG_WORDS, main).group(0)
+    for text in (main, " ".join(str(x) for x in (p.get("type"), p.get("doc"), a.get("part_number"), a.get("footprint")) if x).lower(), notes):
+        hits = [(m.start(), i, k, m.group(0)) for i, (k, rx) in enumerate(rules) for m in [re.search(rx, text)] if m]
+        hits = [h for h in hits if h[1] < n_own] or hits  # a word you gave a kind beats the built-in list
+        if hits:
+            _, _, k, w = min(hits)  # the word that comes first in the text, then the rule order
+            return k, w.strip()
+    if hint and hint[0] in known:
+        return hint[0], ref.upper()
+    return "other", ""
+
+
+def guess_kind(p, kinds=None):
+    """A kind from what a part is called, its type, description and part number (the board of an .ioc is an MCU)."""
+    return guess_kind_why(p, kinds)[0]
 
 
 def assign_kinds(parts, kinds):
@@ -856,7 +899,7 @@ def assign_kinds(parts, kinds):
             continue
         k = (p.get("attrs") or {}).get("kind", "")
         if k not in keys:
-            g = guess_kind(p)
+            g = guess_kind(p, kinds)
             if k == "sensor" and g == "other":
                 g = "perception"
             if k == "power" and g == "other":

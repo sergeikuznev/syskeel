@@ -451,9 +451,9 @@ function faultList(fs) {
 const KNDCOL = {cyan: "#5ac8f5", "cyan dark": "#3d8fd1", teal: "#2dd4bf", green: "#4ade80", lime: "#a3e635", "green dark": "#16a34a",
   orange: "#fb923c", "orange light": "#fdba74", red: "#ef4444", "red light": "#fca5a5", violet: "#a78bfa", "violet light": "#c4b5fd", slate: "#94a3b8",
   pink: "#f472b6", stone: "#a8a29e", grey: "#6b7280", amber: "#f5b81c", blue: "#6ea8fe", "light grey": "#9ca3af"};
-let PKINDS = [];  // [key, label, colour, colour name, group]
+let PKINDS = [];  // [key, label, colour, colour name, group, keywords]
 const setKinds = () => { const ks = (M.kinds && M.kinds.length) ? M.kinds : [{key: "other", label: "Other", group: "structure", color: "grey"}];
-  PKINDS = ks.map(k => [k.key, k.label || k.key, KNDCOL[k.color] || k.color, k.color, k.group || "structure"]); };
+  PKINDS = ks.map(k => [k.key, k.label || k.key, KNDCOL[k.color] || k.color, k.color, k.group || "structure", k.words || []]); };
 const KGROUPS = () => M.kind_groups || [["structure", "Structure & other"]];
 setKinds();
 const partKind = p => p.pkind || (p.attrs || {}).kind || "other";
@@ -1626,7 +1626,8 @@ function formSpec(kind, d) {
       fld("key", "Key", k && k[0] === "other" ? "The fallback kind; its key stays." : "Short, lower case, e.g. camera. Parts store it as their kind.", inp("key", k ? k[0] : "", "camera")) +
       fld("label", "Name", "", inp("label", k ? k[1] : "", "Camera")) +
       fld("group", "Group", "Kinds of one group share a colour family.", sel("group", KGROUPS(), k ? k[4] : "sensing")) +
-      fld("color", "Colour", "", sel("color", Object.keys(KNDCOL).map(c => [c, c]), k ? k[3] : "teal")), extra: k ? {orig: k[0]} : {}}; }
+      fld("color", "Colour", "", sel("color", Object.keys(KNDCOL).map(c => [c, c]), k ? k[3] : "teal")) +
+      fld("words", "Keywords", "Comma-separated. A KiCad component whose name contains one gets this kind on import, e.g. thruster, pump, ESC.", inp("words", k ? (k[5] || []).join(", ") : "", "thruster, pump")), extra: k ? {orig: k[0]} : {}}; }
     case "kinds_standard": return {title: "Use the standard list of kinds?", sub: "Replaces this project's kinds with the systems-engineering list. Parts whose kind is not in it are sorted by their name and part number (the message lists them); ↶ undoes it.", html: ""};
     case "kind_delete": { const n = Object.values(M.parts).filter(p => p.depth >= 2 && partKind(p) === d.key).length;
       return {title: `Delete kind ${d.key}?`, sub: n ? `${n} part(s) of this kind become “other”.` : "No part uses it.", html: "", extra: {key: d.key}}; }
@@ -1858,7 +1859,7 @@ function openForm(kind, data = {}) {
           <td><input type="checkbox" data-k="include" ${c.include ? "checked" : ""}></td><td class="mono">${H(c.ref)}</td><td>${H(c.value)}<div class="dsub">${H(c.sheet || "")}</div></td>
           <td>${sel("", [["", "a new part"], ...parts], c.target).replace("<select", '<select data-k="target"')}</td>
           <td><div style="display:flex;gap:6px">${sel("", [...subs, NEWS], c.subsystem || "", "subsystem…").replace("<select", '<select data-k="subsystem"')}<input data-k="name" value="${H(c.name)}" style="width:130px"></div></td>
-          <td>${sel("", [...PKINDS.map(k => [k[0], k[0]]), NEWK], PKINDS.some(k => k[0] === c.kind) ? c.kind : "other").replace("<select", '<select data-k="kind"')}</td></tr>`).join("")}</table>`;
+          <td>${sel("", [...PKINDS.map(k => [k[0], k[0]]), NEWK], PKINDS.some(k => k[0] === c.kind) ? c.kind : "other").replace("<select", '<select data-k="kind"')}${c.why ? `<div class="dsub" title="The word in its name, part number or reference that picked this kind">from “${H(c.why)}”</div>` : ""}</td></tr>`).join("")}</table>`;
         $("#kprev").querySelectorAll('select[data-k="subsystem"], select[data-k="kind"]').forEach(x => { x.dataset.prev = x.value;
           x.addEventListener("change", () => { if (x.value === "+new") addNew(x, x.dataset.k === "subsystem" ? "subsystem" : "kind"); else x.dataset.prev = x.value; }); });
         const sync = tr => { const t = tr.querySelector('[data-k="target"]').value; tr.querySelectorAll('[data-k="subsystem"],[data-k="name"]').forEach(x => x.closest("div").style.opacity = t ? .35 : 1); };

@@ -149,6 +149,12 @@ def preview(root, rel, model):
     for n in nets:
         for x in n["nodes"]:
             used[x["ref"]] = used.get(x["ref"], 0) + 1
+    homes = {}
+    for k, p in parts.items():
+        if p.get("depth", 0) >= 2 and not p.get("board") and p.get("pkind") and len(k.split(".")) > 2:
+            homes.setdefault(p["pkind"], {}).setdefault(k.split(".")[1], 0)
+            homes[p["pkind"]][k.split(".")[1]] += 1
+    kind_home = {kd: max(c, key=c.get) for kd, c in homes.items()}
     out, taken = [], set()
     for c in comps:
         target = by_ref.get(c["ref"], "")
@@ -168,7 +174,10 @@ def preview(root, rel, model):
         name = name if name not in taken else f"{name}_{c['ref'].lower()}"
         taken.add(name)
         import docmodel as _dm
-        kind = _dm.guess_kind({"name": c["value"], "type": c["part"], "doc": c["lib"], "attrs": {"kicad_ref": c["ref"], "footprint": c["footprint"]}})
-        out.append({**c, "kind": kind, "include": not PASSIVE.match(c["ref"]) and used.get(c["ref"], 0) > 0, "target": target,
+        kind, why = _dm.guess_kind_why({"name": c["value"], "type": c["part"], "doc": c["lib"], "attrs": {"kicad_ref": c["ref"], "footprint": c["footprint"]}},
+                                       (model or {}).get("kinds"))
+        if not sub and kind_home.get(kind):  # where the project already keeps parts of this kind
+            sub = kind_home[kind]
+        out.append({**c, "kind": kind, "why": why, "include": not PASSIVE.match(c["ref"]) and used.get(c["ref"], 0) > 0, "target": target,
                     "subsystem": sub, "name": name, "pins": used.get(c["ref"], 0)})
     return {"file": rel, "components": out, "nets": len(nets), "power_nets": sum(1 for n in nets if is_power(n["name"]))}
