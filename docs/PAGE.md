@@ -413,7 +413,11 @@ Step by step:
      their voltage, shown in the Power view; **ground** is left out unless you
      tick it. Each rail is drawn from what feeds it to what draws from it: a
      battery and a converter's output on the right of the part, inputs on the
-     left (a converter's input is its battery-side rail, e.g. `VBAT`);
+     left (a converter's input is its battery-side rail, e.g. `VBAT`). A part
+     on two rails that converts nothing (a jumper, a switch, an e-stop) passes
+     power through, from the rail that is fed to the other one. A **board**
+     gets a power port too (its `.ioc` has none) and always draws from the
+     rail, so the Power view shows how the MCU is supplied;
    - every other net becomes a port named after the net on each part, and a
      wire between them;
    - a connection you already drew by hand is kept and not doubled;

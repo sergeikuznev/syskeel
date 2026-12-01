@@ -1259,9 +1259,22 @@ def op_kicad_import(cfg, A, f, ctx):
     rank = lambda nm: 1000 if K.SUPPLY_IN.search(K.short_net(nm)) else float((K.voltage(nm) or "0").split()[0])
     conv_in = {r: max(rs, key=rank) for r, rs in rails.items() if kind_of.get(r) == "power_conversion" and len(rs) > 1}
 
-    def feeds(r, n):
-        return any(x["ref"] == r and x["type"] == "power_out" for x in n["nodes"]) or kind_of.get(r) == "power_source" or \
+    def feeds0(r, n):
+        # a board draws from a rail (its own regulator pin is ignored: the rail is what you wire it to)
+        return (not is_board(path[r]) and any(x["ref"] == r and x["type"] == "power_out" for x in n["nodes"])) or kind_of.get(r) == "power_source" or \
             (kind_of.get(r) == "power_conversion" and conv_in.get(r) != n["name"])
+    byname = {n["name"]: n for n in nets}
+    # a part on two rails that is not a converter (a jumper, a switch, an e-stop) passes power through:
+    # the rail something else feeds is its input, the other one its output
+    through = {}
+    for r, rs in rails.items():
+        if r in path and len(rs) == 2 and kind_of.get(r) not in ("power_source", "power_conversion"):
+            fed = [nm for nm in rs if any(feeds0(x["ref"], byname[nm]) for x in byname[nm]["nodes"] if x["ref"] != r and x["ref"] in path)]
+            if len(fed) == 1:
+                through[r] = fed[0]
+
+    def feeds(r, n):
+        return feeds0(r, n) or (r in through and through[r] != n["name"])
     gnd, skipped = bool(f.get("gnd")), []
     cfg["kicad"] = {"file": str(f.get("file") or ""), "skip": sorted(r for r in info if r not in sel), "gnd": gnd}
     for n in nets:
@@ -1274,7 +1287,7 @@ def op_kicad_import(cfg, A, f, ctx):
             if K.is_ground(n["name"]) and not gnd:
                 continue
             v = K.voltage(n["name"])
-            ends = [port(path[r], K.ident(K.power_port(nm)), "PowerRail", not feeds(r, n), {"voltage": v} if v else {}) for r in refs if not is_board(path[r])]
+            ends = [port(path[r], K.ident(K.power_port(nm)), "PowerRail", not feeds(r, n), {"voltage": v} if v else {}) for r in refs]
             ends.sort(key=lambda e: e[-1] in [q["name"] for q in node(A, e[:-1])["ports"] if q.get("conj")])  # wire from a source
             for e2 in ends[1:]:
                 connect(ends[0], e2, nm)
