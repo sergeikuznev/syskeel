@@ -422,7 +422,7 @@ function backButton() {
   const [kind, ...rest] = panelHist[panelHist.length - 1].key.split(":"), id = rest.join(":"), last = kind === "Part" ? short(id) || id : kind === "Issue" ? "#" + id : id;
   b.title = `Back to ${last} (Alt ←)`;
 }
-function closeDrawer() { reopen = null; if ($("#drawer").classList.contains("open")) afterPanel(); $("#drawer").classList.remove("open"); const had = selected; selected = null; if (had) saveHash(); document.querySelectorAll(".sel").forEach(e => e.classList.remove("sel")); }
+function closeDrawer() { reopen = null; if ($("#drawer").classList.contains("open")) afterPanel(); $("#drawer").classList.remove("open"); const had = selected; selected = null; if (had) saveHash(); document.querySelectorAll(".sel").forEach(e => e.classList.remove("sel")); if (had && typeof hot === "function") hot(null); }
 function wire(root) {
   root.querySelectorAll("[data-part]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showPart(e.dataset.part); });
   root.querySelectorAll("[data-req]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showReq(e.dataset.req); });
