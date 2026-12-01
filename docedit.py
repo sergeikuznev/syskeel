@@ -1173,8 +1173,11 @@ def op_kicad_import(cfg, A, f, ctx):
     sel = {c["ref"]: c for c in f.get("comps") or [] if c.get("include") and c.get("ref") in info}
     if not sel:
         raise EditError("Pick at least one component to import")
-    A["port_defs"].setdefault("Net", {"super": "Signal", "doc": "a signal net from the KiCad schematic"})
-    A["port_defs"].setdefault("PowerRail", {"super": "Power", "doc": "a power rail"})
+    A["port_defs"].setdefault("Net", {"super": "Signal", "doc": "Signal net from the KiCad schematic"})
+    A["port_defs"].setdefault("PowerRail", {"super": "Power", "doc": "Power rail"})
+    for k, old, new in (("Net", "a signal net from the KiCad schematic", "Signal net from the KiCad schematic"), ("PowerRail", "a power rail", "Power rail")):
+        if A["port_defs"][k].get("doc") == old:  # wording of earlier imports
+            A["port_defs"][k]["doc"] = new
     path = {}
     for ref, c in sel.items():
         if c.get("target"):
