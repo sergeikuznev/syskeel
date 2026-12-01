@@ -62,6 +62,11 @@ def _cli():
     return None
 
 
+def _fn(fn, pin):
+    """The pin's name. KiCad 10 writes it with the pin number on the end ("PA1_27" for pin 27 named PA1)."""
+    return fn[: -len(pin) - 1] if pin and fn.endswith("_" + pin) and len(fn) > len(pin) + 1 else fn
+
+
 def read(root, rel):
     path = os.path.normpath(os.path.join(root, rel))
     if not path.startswith(os.path.realpath(root)) and not os.path.exists(path):
@@ -97,7 +102,7 @@ def read(root, rel):
     for n in (_get(exp, "nets") or [])[1:]:
         if not (isinstance(n, list) and n and n[0] == "net"):
             continue
-        nodes = [{"ref": _val(x, "ref"), "pin": _val(x, "pin"), "fn": _val(x, "pinfunction"), "type": _val(x, "pintype")}
+        nodes = [{"ref": _val(x, "ref"), "pin": _val(x, "pin"), "fn": _fn(_val(x, "pinfunction"), _val(x, "pin")), "type": _val(x, "pintype")}
                  for x in n if isinstance(x, list) and x and x[0] == "node"]
         nets.append({"name": _val(n, "name"), "nodes": nodes})
     return comps, nets
