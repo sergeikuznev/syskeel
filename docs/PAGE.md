@@ -395,8 +395,7 @@ Step by step:
    connector a *connector*: *Motor supply (VM)*, *I2C port 1*. Notes in brackets
    only count when nothing else matched, so *Buck 12.6 V → 9 V (motors)* is
    *power conversion*, not a motor. Then the part number, library and footprint;
-   the reference prefix (`JP` jumpers, `BT`, `M`) last. Hover a kind to see the
-   word that picked it.
+   the reference prefix (`JP` jumpers, `BT`, `M`) last.
 
    **Your own words.** Give a kind **Keywords** in its form (Setup › Kinds), e.g.
    *thruster, T200* for a *thruster* kind: a name containing one gets that kind,
