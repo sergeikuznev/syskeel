@@ -166,12 +166,13 @@ def preview(root, rel, model):
             homes.setdefault(p["pkind"], {}).setdefault(k.split(".")[1], 0)
             homes[p["pkind"]][k.split(".")[1]] += 1
     kind_home = {kd: max(c, key=c.get) for kd, c in homes.items()}
-    out, taken = [], set()
+    out, taken, claimed = [], set(), set(by_ref.values())
     for c in comps:
         target = by_ref.get(c["ref"], "")
         if not target and c["value"] and not PASSIVE.match(c["ref"]):  # a part already on the page with this part number
             v = c["value"].upper()
             target = next((k for k, p in parts.items() if p.get("depth", 0) >= 2 and not p.get("board") and not p.get("children")
+                           and k not in claimed and not (p.get("attrs") or {}).get("kicad_ref")  # not one that is already another component
                            and v in " ".join(str(x) for x in (p.get("type"), p.get("doc"), (p.get("attrs") or {}).get("part_number")) if x).upper()), "")
         if not target:
             for b in boards:
@@ -189,6 +190,12 @@ def preview(root, rel, model):
                                        (model or {}).get("kinds"))
         if not sub and kind_home.get(kind):  # where the project already keeps parts of this kind
             sub = kind_home[kind]
+        if target:
+            claimed.add(target)
+        if target:  # already on the page: show where it is; changing subsystem or name moves it there
+            segs = target.split(".")[1:]
+            sub, name = segs[0], segs[-1]
+            kind = (parts.get(target) or {}).get("pkind") or kind
         include = c["ref"] in done or (c["ref"] not in skip and not PASSIVE.match(c["ref"]) and used.get(c["ref"], 0) > 0)
         out.append({**c, "kind": kind, "why": why, "include": include, "target": target,
                     "subsystem": sub, "name": name, "pins": used.get(c["ref"], 0)})

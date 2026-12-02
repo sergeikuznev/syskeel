@@ -1182,16 +1182,26 @@ def op_kicad_import(cfg, A, f, ctx):
         if A["port_defs"][k].get("doc") == old:  # wording of earlier imports
             A["port_defs"][k]["doc"] = new
     path = {}
+
     for ref, c in sel.items():
-        if c.get("target"):
-            segs = split_path(tn, c["target"])
-            if node(A, segs) is None:
-                raise EditError(f"{ref}: no part {c['target']}")
+        sub = str(c.get("subsystem") or "")
+        if node(A, [sub]) is None:
+            raise EditError(f"{ref}: pick a subsystem for it")
+        name = check_name(c.get("name") or ref.lower(), f"{ref} name")
+        was = split_path(tn, c["target"]) if c.get("target") else None
+        was = was if was and node(A, was) is not None else None
+        if was and was[0] == sub and was[-1] == name:  # unchanged: stays where it is
+            segs = was
         else:
-            sub = str(c.get("subsystem") or "")
-            if node(A, [sub]) is None:
-                raise EditError(f"{ref}: pick a subsystem for it")
-            segs = [sub, check_name(c.get("name") or ref.lower(), f"{ref} name")]
+            segs = [sub, name]
+            if was and node(A, segs) is None and not under(segs, was):  # renamed or moved: the part goes with it, links follow
+                p = node(A, was)
+                _remove_part(A, was)
+                p["name"] = name
+                node(A, [sub])["parts"].append(p)
+                rename_refs(A, was, segs)
+            elif was:  # onto a part that already exists: that one becomes this component
+                (node(A, was).get("attrs") or {}).pop("kicad_ref", None)
             if node(A, segs) is None:
                 k = info[ref]
                 node(A, [sub])["parts"].append({"name": segs[1], "type": None, "doc": " ".join(x for x in (k["value"], k["part"] if k["part"] != k["value"] else "") if x),
