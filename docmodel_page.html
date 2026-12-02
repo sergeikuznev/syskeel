@@ -522,7 +522,7 @@ function showReq(id) { panelAt(() => showReq(id), "Req:" + id);
   openDrawer(`<div class="dsub">Requirement · ${H(METHOD[r.method] || r.method || "no method")}</div><div class="dh mono">${H(r.id)}</div><div style="margin:6px 0">${pill(r.status)}</div>
     <p style="font-size:15px">${H(r.text)}</p><div class="dsub">${H(r.rationale)}</div>
     <h4>Belongs to</h4><div class="links">${where.filter(w => w !== M.top).map(w => `<span class="chip" data-part="${w}">${H(short(w))}</span>`).join("") || (where.length ? `<span class="dsub">the whole system</span>` : `<span class="warnline">No subsystem named ${H(r.prefix)}</span>`)}</div>
-    ${SERVED ? `<div class="links" style="margin:10px 0"><button class="act" data-form="satisfy" data-rid="${H(r.id)}">${r.parts.length ? "Pin to other parts" : "Pin to a part"}</button><button class="act" data-form="test" data-rid="${H(r.id)}">Record test</button><button class="act" data-form="update_req" data-rid="${H(r.id)}">Edit</button><button class="act dz" data-form="delete_req" data-rid="${H(r.id)}">Mark deleted</button></div>` : ""}
+    ${SERVED ? `<div class="links" style="margin:10px 0"><button class="act" data-form="satisfy" data-rid="${H(r.id)}">${r.parts.length ? "Pin to other parts" : "Pin to a part"}</button><button class="act" data-form="test" data-rid="${H(r.id)}">Record test</button><button class="act" data-form="update_req" data-rid="${H(r.id)}">Edit</button><button class="act" data-form="move_req" data-rid="${H(r.id)}">Move to subsystem</button><button class="act dz" data-form="delete_req" data-rid="${H(r.id)}">Mark deleted</button></div>` : ""}
     <h4>Evidence</h4>${r.evidence.map(e => `<div class="ev" style="font-size:12.5px;border-left:2px solid var(--hair);padding-left:8px;margin-bottom:6px">${H(e)}</div>`).join("") || `<div class="dsub">None yet.</div>`}
     ${(r.media || []).length ? thumbs(r.media) : ""}
     <h4>Faults it covers</h4>${faultList(fs)}${ds.length ? `<h4>Decisions</h4><div class="mini">${ds.map(d => `<div class="mitem" data-dec="${d.num}"><span class="id">${d.num}</span> ${H(d.title)}</div>`).join("")}</div>` : ""}`);
@@ -530,6 +530,7 @@ function showReq(id) { panelAt(() => showReq(id), "Req:" + id);
 function showFault(id) { panelAt(() => showFault(id), "Fault:" + id);
   const f = M.faults.find(x => x.id === id);
   openDrawer(`<div class="dsub">Fault · severity ${H(f.sev)} (${H(SEVN[f.sev] || "?")})</div><div class="dh mono">${H(f.id)}</div><p style="font-size:15px;font-weight:600">${H(f.failure)}</p>
+    <div class="links" style="margin:0 0 8px">${f.subsystem ? (f.subsystem === M.top ? `<span class="chip">whole system</span>` : subChip(f.subsystem)) : `<span class="warnline">No subsystem</span>`}${!f.sub && f.subsystem ? `<span class="dsub">from its requirement</span>` : ""}</div>
     ${SERVED ? `<div class="links" style="margin:0 0 10px"><button class="act" data-form="update_fault" data-fid="${H(f.id)}">Edit</button></div>` : ""}
     <div class="kv"><div>Effect</div><div>${H(f.effect)}</div><div>Detection</div><div>${H(f.detection)}</div><div>Response</div><div>${H(f.response)}</div><div>Recovery</div><div>${H(f.recovery)}</div></div>
     <h4>Covered by</h4>${f.reqs.length ? reqList(f.reqs.map(x => reqById[x]).filter(Boolean)) : `<div class="warnline">⚠ No requirement covers this fault</div>`}`);
@@ -1100,7 +1101,7 @@ function faults() {
   const sorted = [...M.faults].sort((a, b) => (b.sev || 0) - (a.sev || 0));
   page(`<h2>Faults (FDIR)${addB([["fault", "Fault"]])}</h2><p class="lead">From docs/fdir.md, worst first. Each fault should be covered by a requirement that proves the response works.</p>
     ${sorted.map(f => { const rs = f.reqs.map(x => reqById[x]).filter(Boolean);
-      return `<div class="fcard" style="--sevc:var(--sev${f.sev})"><div class="stripe"></div><div class="body"><div class="top"><span class="id">${H(f.id)}</span><span class="sev">S${H(f.sev)} · ${H(SEVN[f.sev] || "?")}</span>${rs.map(reqChip).join("")}</div>
+      return `<div class="fcard" style="--sevc:var(--sev${f.sev})"><div class="stripe"></div><div class="body"><div class="top"><span class="id">${H(f.id)}</span><span class="sev">S${H(f.sev)} · ${H(SEVN[f.sev] || "?")}</span>${f.subsystem && f.subsystem !== M.top ? subChip(f.subsystem) : ""}${rs.map(reqChip).join("")}</div>
       <div class="fail" style="margin-top:6px">${H(f.failure)}</div><div class="eff">${H(f.effect)}</div>
       <div class="chain"><div class="st"><b>Detect</b>${H(f.detection)}</div><div class="ar">→</div><div class="st"><b>Respond</b>${H(f.response)}</div><div class="ar">→</div><div class="st"><b>Recover</b>${H(f.recovery)}</div></div>
       ${SERVED ? `<div class="links" style="margin-top:10px"><button class="act" data-form="update_fault" data-fid="${H(f.id)}">Edit</button></div>` : ""}
@@ -1335,7 +1336,7 @@ function showIssue(n) { panelAt(() => showIssue(n), "Issue:" + n); if (!n) retur
   const closed = i.state === "closed";
   openDrawer(`<div class="dsub">${i.kind === "bug" ? "Bug" : i.kind === "idea" ? "Idea" : "Issue"} · <a href="${H(i.url)}" target="_blank">GitHub ↗</a></div><div class="dh">${H(i.title)} <span style="color:var(--faint);font-weight:400">#${n}</span></div>
     <div class="links" style="margin:8px 0">${stPill(i)}${i.labels.filter(l => !l.startsWith("status: ")).map(l => labChip(l, (i.colors || {})[l])).join("")}</div>
-    <div class="links">${i.subsystems.map(subChip).join("")}${i.reqs.map(r => reqChip(reqById[r])).join("")}</div>
+    <div class="links">${i.subsystems.map(subChip).join("")}${SERVED && i.number ? `<button class="act" data-form="issue_sub" data-n="${n}">${i.subsystems.length ? "Change subsystem" : "Set subsystem"}</button>` : ""}${i.reqs.map(r => reqChip(reqById[r])).join("")}</div>
     <div class="tl2"><div class="tc">${avatar(i.author)}<div class="box"><div class="hd"><b>${H(i.author)}</b> opened ${tm(i.created)}</div><div class="bd">${i.body ? mdLite(i.body) : `<span class="dsub">No description.</span>`}</div></div></div>
       <div id="tlev"><div class="dsub" style="margin-left:42px">Loading activity…</div></div></div>
     ${SERVED ? `<h4>Add a comment</h4><div class="ed" id="ed"><div class="bar"><button class="tab on" data-tab="w">Write</button><button class="tab" data-tab="p">Preview</button>
@@ -1775,11 +1776,17 @@ function formSpec(kind, d) {
       fld("failure", "What fails?", 'e.g. "Radio link lost"', inp("failure")) + fld("effect", "Effect on the system / mission", "", inp("effect")) +
       fld("detection", "How is it detected?", 'e.g. "no heartbeat ACK for 5 s"', inp("detection")) + fld("response", "Immediate response (isolate / make safe)", "", inp("response")) +
       fld("recovery", "Recovery", 'e.g. "resume when link returns; operator re-arms"', inp("recovery")) +
-      `<div class="two">${fld("sev", "Severity", "Worst credible outcome.", sel("sev", SEV_))}${fld("req", "Requirement that covers it", "Optional.", sel("req", reqOpts(), "", "none yet"))}</div>`};
+      `<div class="two">${fld("sev", "Severity", "Worst credible outcome.", sel("sev", SEV_))}${fld("req", "Requirement that covers it", "Optional.", sel("req", reqOpts(), "", "none yet"))}</div>` +
+      fld("sub", "Subsystem", "Optional: without it, the fault belongs to the subsystem of its requirement.", sel("sub", PREFIXES(), "", "from its requirement"))};
     case "update_fault": return {title: `Edit ${f.id}`, sub: "Changes this row in docs/fdir.md.", html:
       fld("failure", "What fails?", "", inp("failure", f.failure)) + fld("effect", "Effect", "", inp("effect", f.effect)) + fld("detection", "Detection", "", inp("detection", f.detection)) +
       fld("response", "Immediate response", "", inp("response", f.response)) + fld("recovery", "Recovery", "", inp("recovery", f.recovery)) +
-      `<div class="two">${fld("sev", "Severity", "", sel("sev", SEV_, f.sev))}${fld("req", "Requirement that covers it", "", sel("req", reqOpts(), f.req, "none"))}</div>`, extra: {fid: f.id}};
+      `<div class="two">${fld("sev", "Severity", "", sel("sev", SEV_, f.sev))}${fld("req", "Requirement that covers it", "", sel("req", reqOpts(), f.req, "none"))}</div>` +
+      fld("sub", "Subsystem", "Without one, the fault belongs to the subsystem of its requirement.", sel("sub", PREFIXES(), f.sub, "from its requirement")), extra: {fid: f.id}};
+    case "move_req": return {title: `Move ${r.id} to another subsystem`, sub: "It gets the next ID there (e.g. SYS-004). Faults, pinned parts, decisions and procedures that name it follow; the old ID stays as Deleted so it is never reused, and the change log records the move.", html:
+      `<div class="dsub" style="margin-bottom:12px">${H(r.text)}</div>` + fld("prefix", "New subsystem", "", sel("prefix", PREFIXES().filter(([k]) => k !== r.prefix))), extra: {rid: r.id}};
+    case "issue_sub": { const i = (M.issues || []).find(x => x.number === +d.n), labs = LABELS(); const cur = (i.labels.find(l => labs.some(([k]) => k === l.toLowerCase())) || "").toLowerCase();
+      return {title: `Subsystem of #${i.number}`, sub: "Swaps the subsystem label on GitHub.", html: `<div class="dsub" style="margin-bottom:12px">${H(i.title)}</div>` + fld("sub", "Subsystem", "", sel("sub", labs, cur)), extra: {number: i.number}, narrow: true}; }
     case "update_req": return {title: `Edit ${r.id}`, sub: "Every change is written to the change log at the bottom of requirements.md.", html:
       fld("field", "What changes?", "", sel("field", [["status", `Status (now ${r.status})`], ["text", "Requirement text"], ["rationale", "Rationale"], ["method", `Verification method (now ${r.method || "-"})`]])) +
       `<div id="fv"></div>`, extra: {rid: r.id}};

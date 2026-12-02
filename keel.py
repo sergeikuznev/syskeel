@@ -32,7 +32,8 @@ METHODS = [("T", "Test"), ("I", "Inspection"), ("A", "Analysis"), ("D", "Demonst
 SEVERITY = [("1", "Annoying"), ("2", "Mission degraded"), ("3", "Mission lost"), ("4", "Hardware damage")]
 
 REQ_HEADER = "| ID | Requirement | Rationale | Method | Status | Evidence |"
-FDIR_HEADER = "| ID | Failure | Effect | Detection | Isolation / response | Recovery | Sev | Req |"
+FDIR_HEADER = "| ID | Failure | Effect | Detection | Isolation / response | Recovery | Sev | Req | Sub |"
+FDIR_HEADER_OLD = "| ID | Failure | Effect | Detection | Isolation / response | Recovery | Sev | Req |"  # before faults had a subsystem
 HIST_HEADER = "| Date | Line added | Why |"
 
 
@@ -232,11 +233,29 @@ def req_link_problem(rid):
         return f"{rid} is marked Deleted. Link a requirement that is still active."
     return None
 
-def op_fault(failure, effect, detection, response, recovery, sev, req):
+def load_fdir(path):
+    """Read fdir.md, adding the Sub column to tables written before faults had a subsystem."""
+    if not os.path.exists(path):
+        return "# Fault table (FDIR / FMEA)\n"
+    lines = read(path).splitlines()
+    for h, e in find_tables(lines, FDIR_HEADER_OLD):
+        if len(split_row(lines[h])) != 8:  # find_tables matches on the first columns only: skip tables that have Sub already
+            continue
+        lines[h], lines[h + 1] = FDIR_HEADER, "|" + "|".join("---" for _ in range(9)) + "|"
+        for i in range(h + 2, e):
+            c = split_row(lines[i])
+            lines[i] = join_row((c + [""] * 8)[:8] + [""])
+    return "\n".join(lines) + "\n"
+
+def fdir_rows():
+    lines = load_fdir(p("docs", "fdir.md")).splitlines()
+    return [(split_row(l) + [""] * 9)[:9] for h, e in find_tables(lines, FDIR_HEADER) for l in lines[h + 2:e]]
+
+def op_fault(failure, effect, detection, response, recovery, sev, req, sub=""):
     path = p("docs", "fdir.md")
-    fid = next_id(table_rows(path, FDIR_HEADER), "FM")
-    cells = [fid] + [cell(x) for x in (failure, effect, detection, response, recovery)] + [sev, req.upper()]
-    base = read(path) if os.path.exists(path) else "# Fault table (FDIR / FMEA)\n"
+    fid = next_id(fdir_rows(), "FM")
+    cells = [fid] + [cell(x) for x in (failure, effect, detection, response, recovery)] + [sev, req.upper(), sub.upper()]
+    base = load_fdir(path)
     return [(path, insert_row(base, FDIR_HEADER, cells))], join_row(cells), fid
 
 def op_update_requirement(rid, new, change):
@@ -251,15 +270,47 @@ def op_update_requirement(rid, new, change):
     return [(path, text)]
 
 def _fault_row(fid):
-    rows = table_rows(p("docs", "fdir.md"), FDIR_HEADER)
-    match = [r for r in rows if r[0] == fid.upper()]
+    match = [r for r in fdir_rows() if r[0] == fid.upper()]
     if not match:
         raise OpError(f"{fid} not found in fdir.md")
-    return match[0] + [""] * (8 - len(match[0]))
+    return match[0]
+
+def op_move_requirement(rid, prefix):
+    """Move a requirement to another subsystem: it gets the next ID there, and everything that names it
+    (faults, pinned parts, decisions, procedures) follows. The old ID stays as Deleted, so it is never reused."""
+    rid, prefix = rid.upper(), prefix.upper()
+    if prefix not in [r[0] for r in subsystem_rows()]:
+        raise OpError(f"{prefix} is not a subsystem. Add it on the page under Setup first.")
+    row = _req_row(rid)
+    if rid.rsplit("-", 1)[0] == prefix:
+        raise OpError(f"{rid} is already in {prefix}.")
+    if row[4] == "Deleted":
+        raise OpError(f"{rid} is deleted.")
+    path = p("docs", "requirements.md")
+    new = next_id(table_rows(path, REQ_HEADER), prefix)
+    lines = load_requirements(path).splitlines()
+    _replace_row(lines, REQ_HEADER, rid, [rid, cell(f"Moved to {new}"), "", row[3], "Deleted", ""])
+    text = insert_requirement("\n".join(lines) + "\n", prefix, [new] + row[1:])
+    if "## Change log" not in text:
+        text = text.rstrip() + "\n\n## Change log\n\n" + CHANGE_HEADER + "\n|---|---|---|\n"
+    text = insert_row(text, CHANGE_HEADER, [today(), rid, f"Moved to {new}"])
+    text = insert_row(text, CHANGE_HEADER, [today(), new, f"Moved from {rid}"])
+    writes = [(path, text)]
+    pat = re.compile(rf"(?<![\w-]){re.escape(rid)}(?![\w-])")
+    others = [p("docs", "fdir.md")]
+    for d in (p("docs", "model"), p("docs", "decisions"), p("docs", "procedures")):
+        if os.path.isdir(d):
+            others += [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith((".sysml", ".md"))]
+    for o in others:
+        if os.path.exists(o):
+            t = load_fdir(o) if o.endswith("fdir.md") else read(o)
+            if pat.search(t):
+                writes.append((o, pat.sub(new, t)))
+    return writes, new
 
 def op_update_fault(fid, new):
     path = p("docs", "fdir.md")
-    lines = read(path).splitlines()
+    lines = load_fdir(path).splitlines()
     _replace_row(lines, FDIR_HEADER, fid, new)
     return [(path, "\n".join(lines) + "\n")]
 
@@ -724,7 +775,7 @@ def build_report(with_issues=True):
     reqs = [r + [""] * (6 - len(r)) for r in table_rows(p("docs", "requirements.md"), REQ_HEADER)]
     live = [r for r in reqs if r[4] != "Deleted"]
     req_status = {r[0]: r[4] for r in reqs}
-    faults = [r + [""] * (8 - len(r)) for r in table_rows(p("docs", "fdir.md"), FDIR_HEADER)]
+    faults = fdir_rows()
     decisions = _decisions()
     changes = table_rows(p("docs", "requirements.md"), CHANGE_HEADER)
     issues = _open_issues() if with_issues else None

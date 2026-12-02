@@ -27,7 +27,8 @@ except ImportError:  # Python < 3.11
     tomllib = None
 
 REQ_HEADER = "| ID | Requirement | Rationale | Method | Status | Evidence |"
-FDIR_HEADER = "| ID | Failure | Effect | Detection | Isolation / response | Recovery | Sev | Req |"
+FDIR_HEADER = "| ID | Failure | Effect | Detection | Isolation / response | Recovery | Sev | Req | Sub |"
+FDIR_HEADER_OLD = "| ID | Failure | Effect | Detection | Isolation / response | Recovery | Sev | Req |"
 
 # Port kinds. Every port type specialises one of these; the views filter on them.
 KINDS = ["Signal", "Power", "Mechanical"]
@@ -500,10 +501,11 @@ def load_docs(root):
                      "evidence": [e.strip() for e in r[5].split("<br>") if e.strip()],
                      "prefix": r[0].rsplit("-", 1)[0]})
     faults = []
-    for f in _table(os.path.join(root, "docs", "fdir.md"), FDIR_HEADER):
-        f += [""] * (8 - len(f))
+    fpath = os.path.join(root, "docs", "fdir.md")
+    for f in _table(fpath, FDIR_HEADER) + _table(fpath, FDIR_HEADER_OLD):
+        f += [""] * (9 - len(f))
         faults.append({"id": f[0], "failure": f[1], "effect": f[2], "detection": f[3], "response": f[4],
-                       "recovery": f[5], "sev": f[6], "req": f[7]})
+                       "recovery": f[5], "sev": f[6], "req": f[7], "sub": f[8].strip().upper()})
     decisions = []
     folder = os.path.join(root, "docs", "decisions")
     if os.path.isdir(folder):
@@ -1195,6 +1197,9 @@ def build(root, overrides=None):
         for x in f["reqs"]:
             if x not in req_ids:
                 problems.append(f"docs/fdir.md: {f['id']} names requirement {x}, which does not exist")
+        # its own subsystem, else the subsystem of the requirement that covers it
+        own = f["sub"] if f["sub"] in subsystems else (top["name"] if f["sub"] and f["sub"] in whole else None)
+        f["subsystem"] = own or next((r["subsystem"] for x in f["reqs"] for r in reqs if r["id"] == x and r["subsystem"]), None)
     for d in decisions:
         d["reqs"] = [x for x in re.findall(r"[A-Z]+-\d+", d["related"]) if x in req_ids]
         d["parts"] = [k for k, p in parts.items() if p["depth"] >= 1 and re.search(rf"(?<![\w-]){re.escape(p['name'])}(?![\w-])", d["related"])]
@@ -1214,10 +1219,10 @@ def build(root, overrides=None):
     for f in faults:
         if not f["reqs"]:
             gap("faults", f"{f['id']} ({f['failure']}) has no requirement covering it")
-    covered = {r["subsystem"] for f in faults for x in f["reqs"] for r in reqs if r["id"] == x}
+    covered = {r["subsystem"] for f in faults for x in f["reqs"] for r in reqs if r["id"] == x} | {f["subsystem"] for f in faults}
     for s in subsystems:
         if s not in covered:
-            gap("faults", f"Subsystem {s} has no fault analysed (no fault row covered by a {s} requirement)",
+            gap("faults", f"Subsystem {s} has no fault analysed (no fault row in {s})",
                 [f"{top['name']}.{s}"])
     topics = {}
     for n in nodes:

@@ -306,7 +306,7 @@ class Server:
             if req and D.req_link_problem(req):
                 warnings.append(D.req_link_problem(req))
             writes, preview, fid = D.op_fault(need("failure"), need("effect"), need("detection"), need("response"),
-                                              need("recovery"), need("sev"), req)
+                                              need("recovery"), need("sev"), req, str(f.get("sub") or "").strip())
             msg = f"doc: add fault {fid}"
         elif op == "decision":
             opts = []
@@ -348,6 +348,11 @@ class Server:
             writes = D.op_update_requirement(rid, new, change)
             preview = f"before: {D.join_row(row)}\nafter:  {D.join_row(new)}\nlog:    {change}"
             msg = f"doc: update {rid} ({change[:60]})"
+        elif op == "move_req":
+            rid = need("rid").upper()
+            writes, new = D.op_move_requirement(rid, need("prefix"))
+            preview = f"{rid} -> {new}\n" + "\n".join(self._show(w[0]) for w in writes)
+            msg = f"doc: move {rid} to {new}"
         elif op == "update_fault":
             fid = need("fid").upper()
             row = D._fault_row(fid)
@@ -357,6 +362,8 @@ class Server:
                     new[i] = D.cell(str(f[k]).strip())
             if "sev" in f:
                 new[6] = f["sev"]
+            if "sub" in f:
+                new[8] = str(f["sub"]).strip().upper()
             if "req" in f:
                 new[7] = str(f["req"]).strip().upper()
                 if new[7] and D.req_link_problem(new[7]):
@@ -528,6 +535,21 @@ class Server:
                 if latest:
                     set_status(latest)
             msg = f"#{n}: " + ", ".join(x for x in ("commented" if body else "", f"→ {then}" if then else "") if x)
+        elif op == "issue_sub":  # swap the subsystem label
+            sub = str(f.get("sub") or "").strip().lower()
+            known = doc.subsystems()
+            if sub not in known:
+                raise doc.OpError(f"{sub} is not a subsystem")
+            old = [l for l in iss["labels"] if l.lower() in known and l.lower() != sub]
+            if sub in iss["labels"] and not old:
+                raise doc.OpError("No change.")
+            args = [x for l in old for x in ("--remove-label", l)] + (["--add-label", sub] if sub not in iss["labels"] else [])
+            iss["labels"] = [l for l in iss["labels"] if l not in old] + ([sub] if sub not in iss["labels"] else [])
+
+            def work():
+                doc.ensure_labels([sub])
+                self.gh("issue", "edit", str(n), *args)
+            msg, then = f"#{n} → {sub.upper()}", None
         elif op == "issue_delete":
             work, msg, then = (lambda: self.gh("issue", "delete", str(n), "--yes")), f"#{n} deleted", None
         else:

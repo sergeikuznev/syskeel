@@ -956,7 +956,9 @@ lists it.
 | Checklist line | the check, why it was added, section | `docs/procedures/pre_power_checklist.md`, with a history row |
 | Devlog | done, broke or learned, next, media | this week's entry in `docs/devlog.md` |
 | Edit requirement | status, text, rationale or method; *Mark deleted* asks why | the row, plus a line in the change log |
-| Edit fault | any column | the row |
+| Move requirement | the new subsystem | the next ID there (`EPS-001` → `SYS-005`); the old ID stays as *Deleted* (never reused), faults, pins, decisions and procedures follow, and the change log records the move |
+| Edit fault | any column, including its subsystem (empty: the subsystem of its requirement) | the row |
+| Change an issue's subsystem | the new subsystem | the subsystem label on GitHub |
 | Change decision status | Proposed, Accepted, Rejected, Superseded by NNN, or the Related line | the decision file |
 
 Each save is one commit with a readable message (`doc: test COMM-002 verified`);
