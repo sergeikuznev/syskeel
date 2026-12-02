@@ -1183,6 +1183,8 @@ def op_kicad_import(cfg, A, f, ctx):
             A["port_defs"][k]["doc"] = new
     path = {}
 
+    # where each component goes. Renames are applied together, so names can be swapped or passed on (U6 takes U7's old name).
+    plan = {}
     for ref, c in sel.items():
         sub = str(c.get("subsystem") or "")
         if node(A, [sub]) is None:
@@ -1190,21 +1192,36 @@ def op_kicad_import(cfg, A, f, ctx):
         name = check_name(c.get("name") or ref.lower(), f"{ref} name")
         was = split_path(tn, c["target"]) if c.get("target") else None
         was = was if was and node(A, was) is not None else None
-        if was and was[0] == sub and was[-1] == name:  # unchanged: stays where it is
-            segs = was
-        else:
-            segs = [sub, name]
-            if was and node(A, segs) is None and not under(segs, was):  # renamed or moved: the part goes with it, links follow
-                p = node(A, was)
-                _remove_part(A, was)
-                p["name"] = name
-                node(A, [sub])["parts"].append(p)
-                rename_refs(A, was, segs)
-            elif was:  # onto a part that already exists: that one becomes this component
-                (node(A, was).get("attrs") or {}).pop("kicad_ref", None)
-            if node(A, segs) is None:
-                k = info[ref]
-                node(A, [sub])["parts"].append({"name": segs[1], "type": None, "doc": " ".join(x for x in (k["value"], k["part"] if k["part"] != k["value"] else "") if x),
+        plan[ref] = (was, was if was and was[0] == sub and was[-1] == name else [sub, name])
+    seen = {}
+    for ref, (was, segs) in plan.items():
+        if tuple(segs) in seen:
+            raise EditError(f"{seen[tuple(segs)]} and {ref} both go to {'.'.join(segs)}: give one another name")
+        seen[tuple(segs)] = ref
+    moving = {ref: ws for ref, ws in plan.items() if ws[0] and ws[1] != ws[0]}
+    held = {}
+    for n, (ref, (was, segs)) in enumerate(moving.items()):  # lift the moving parts out first, links parked on a temporary name
+        tmp = [was[0], f"__kicad_move_{n}"]
+        held[ref] = (node(A, was), tmp)
+        _remove_part(A, was)
+        rename_refs(A, was, tmp)
+    for ref, (was, segs) in moving.items():
+        p, tmp = held[ref]
+        if node(A, segs) is None:  # renamed or moved: the part goes with it, links follow
+            p["name"] = segs[-1]
+            node(A, [segs[0]])["parts"].append(p)
+            rename_refs(A, tmp, segs)
+        else:  # onto a part that stays: that one becomes this component; the old one goes back, without the reference
+            back = was if node(A, was) is None else [was[0], f"{was[-1]}_old"]
+            (p.setdefault("attrs", {})).pop("kicad_ref", None)
+            p["name"] = back[-1]
+            node(A, [back[0]])["parts"].append(p)
+            rename_refs(A, tmp, back)
+    for ref, (was, segs) in plan.items():
+        c = sel[ref]
+        if node(A, segs) is None:
+            k = info[ref]
+            node(A, [segs[0]])["parts"].append({"name": segs[1], "type": None, "doc": " ".join(x for x in (k["value"], k["part"] if k["part"] != k["value"] else "") if x),
                                                 "ports": [], "parts": [], "attrs": {}})
         p = node(A, segs)
         k = info[ref]
