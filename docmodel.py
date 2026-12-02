@@ -1182,6 +1182,8 @@ def build(root, overrides=None):
     whole = group_only if table else ["SYS"]
     for r in reqs:
         r["subsystem"] = r["prefix"] if r["prefix"] in subsystems else (top["name"] if r["prefix"] in whole else None)
+        # a subsystem without a box (FDIR) still gets its own group on the Requirements page; SYS is the whole system
+        r["group"] = r["prefix"] if r["prefix"] in whole and r["prefix"] != "SYS" else r["subsystem"]
         r["parts"] = []
     for s in arch["satisfies"]:
         r = next((x for x in reqs if x["id"] == s["req"]), None)
