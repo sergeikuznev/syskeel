@@ -543,7 +543,8 @@ function showFault(id) { panelAt(() => showFault(id), "Fault:" + id);
     <div class="links" style="margin:0 0 8px">${f.subsystem ? (f.subsystem === M.top ? `<span class="chip">whole system</span>` : subChip(f.subsystem)) : `<span class="warnline">No subsystem</span>`}${!f.sub && f.subsystem ? `<span class="dsub">from its requirement</span>` : ""}</div>
     ${SERVED ? `<div class="links" style="margin:0 0 10px"><button class="act" data-form="update_fault" data-fid="${H(f.id)}">Edit</button></div>` : ""}
     <div class="kv"><div>Effect</div><div>${H(f.effect)}</div><div>Detection</div><div>${H(f.detection)}</div><div>Response</div><div>${H(f.response)}</div><div>Recovery</div><div>${H(f.recovery)}</div></div>
-    <h4>Covered by</h4>${f.reqs.length ? reqList(f.reqs.map(x => reqById[x]).filter(Boolean)) : `<div class="warnline">⚠ No requirement covers this fault</div>`}`);
+    <h4>Covered by</h4>${f.reqs.length ? reqList(f.reqs.map(x => reqById[x]).filter(Boolean)) : `<div class="warnline">⚠ No requirement covers this fault</div>`}
+    ${(() => { const ds = M.decisions.filter(d => (d.faults || []).includes(f.id)); return ds.length ? `<h4>Decisions</h4><div class="links">${ds.map(d => `<span class="chip" data-dec="${d.num}">decision ${d.num}</span>`).join("")}</div>` : ""; })()}`);
 }
 function showNode(name) { panelAt(() => showNode(name), "Node:" + name);
   const n = M.nodes.find(x => x.name === name);
@@ -1128,7 +1129,7 @@ function decisions() {
   page(`<h2>Decisions${addB([["decision", "Decision"]])}</h2><p class="lead">From docs/decisions/. Linked to parts and requirements through their Related line.</p>
     ${M.decisions.map(d => `<div class="dcard" id="d${d.num}"><div class="num">${d.num}</div><div><div class="t">${H(d.title)}</div><div class="meta">${H(d.status)}${d.date ? " · " + H(d.date) : ""}</div>
       ${d.decision ? `<div class="sec"><b>Decision</b><div>${H(d.decision)}</div></div>` : ""}${d.why ? `<div class="sec"><b>Why</b><div>${H(d.why)}</div></div>` : ""}
-      <div class="links" style="margin-top:10px">${d.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${d.reqs.map(x => reqChip(reqById[x])).join("")}
+      <div class="links" style="margin-top:10px">${d.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${d.reqs.map(x => reqChip(reqById[x])).join("")}${(d.faults || []).map(x => { const f = M.faults.find(y => y.id === x); return `<span class="chip" data-fault="${x}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${x}</span>`; }).join("")}${(d.issues || []).map(n => `<span class="chip" data-issue="${n}">#${n}</span>`).join("")}
       ${SERVED ? `<button class="act" data-form="update_decision" data-num="${d.num}">Change status</button>` : ""}</div></div></div>`).join("") || `<div class="empty">No decisions yet.</div>`}`);
 }
 // ------------------------------------------------------------------ 3D: a .glb exported from CAD (SolidWorks: Save As › Extended Reality *.glb)

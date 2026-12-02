@@ -1204,6 +1204,8 @@ def build(root, overrides=None):
         f["subsystem"] = own or next((r["subsystem"] for x in f["reqs"] for r in reqs if r["id"] == x and r["subsystem"]), None)
     for d in decisions:
         d["reqs"] = [x for x in re.findall(r"[A-Z]+-\d+", d["related"]) if x in req_ids]
+        d["faults"] = [x for x in re.findall(r"\bFM-\d+", d["related"]) if any(f["id"] == x for f in faults)]
+        d["issues"] = [int(x) for x in re.findall(r"#(\d+)", d["related"])]
         d["parts"] = [k for k, p in parts.items() if p["depth"] >= 1 and re.search(rf"(?<![\w-]){re.escape(p['name'])}(?![\w-])", d["related"])]
 
     # ---- gaps a design review would ask about
