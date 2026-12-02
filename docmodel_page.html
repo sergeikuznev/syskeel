@@ -109,7 +109,7 @@ aside h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:va
 .fchip.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .sgroup{margin:22px 0 10px;display:flex;align-items:baseline;gap:10px}.sgroup h3{margin:0;font-size:15px}.sgroup .c{color:var(--faint);font-size:12.5px}
 .rgrid{display:grid;grid-template-columns:1fr;gap:12px}
-.rcard .txt[data-req]:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.rcard .id[data-req]:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .rcard{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
 .rcard .top{display:flex;align-items:center;gap:10px}.rcard .id{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;font-weight:600}
 .rcard .meth{font-size:11.5px;color:var(--muted);border:1px solid var(--hair);border-radius:6px;padding:1px 7px}
@@ -1087,8 +1087,8 @@ function requirements() {
   const groups = {}; M.requirements.forEach(r => (groups[r.group || r.subsystem || "__none"] ||= []).push(r));
   const vis = r => (rfilter === "All" || r.status === rfilter) && (!rsearch || (r.id + " " + r.text + " " + r.rationale).toLowerCase().includes(rsearch));
   const card = r => { const fs = M.faults.filter(f => f.reqs.includes(r.id)); const ds = M.decisions.filter(d => d.reqs.includes(r.id));
-    return `<div class="rcard"><div class="top"><span class="id">${H(r.id)}</span>${pill(r.status)}<span class="meth">${H(METHOD[r.method] || r.method || "no method")}</span></div>
-      <div class="txt" data-req="${H(r.id)}">${H(r.text)}</div>${r.rationale ? `<div class="why">${H(r.rationale)}</div>` : ""}${r.evidence.map(e => `<div class="ev">${H(e)}</div>`).join("")}
+    return `<div class="rcard"><div class="top"><span class="id" data-req="${H(r.id)}">${H(r.id)}</span>${pill(r.status)}<span class="meth">${H(METHOD[r.method] || r.method || "no method")}</span></div>
+      <div class="txt">${H(r.text)}</div>${r.rationale ? `<div class="why">${H(r.rationale)}</div>` : ""}${r.evidence.map(e => `<div class="ev">${H(e)}</div>`).join("")}
       ${(r.media || []).length ? thumbs(r.media) : ""}
       <div class="links">${r.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${fs.map(f => `<span class="chip" data-fault="${f.id}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${f.id}</span>`).join("")}${ds.map(d => `<span class="chip" data-dec="${d.num}">decision ${d.num}</span>`).join("")}${issuesFor(null, [r.id]).filter(i => i.state === "open").map(i => `<span class="chip" data-issue="${i.number}">#${i.number}</span>`).join("")}</div>
 </div>`; };
