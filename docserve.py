@@ -381,7 +381,12 @@ class Server:
             sec = (f.get("new_section") or "").strip() if f.get("section") == "+new" else f.get("section", "")
             why = str(f.get("why") or "").strip()
             writes, preview = D.op_check(need("item"), why, sec or "")
-            msg = f"doc: checklist line ({need('item')[:50]})" + (f"\n\nWhy: {why}" if why else "")
+            added = [l[6:] for l in preview.splitlines() if l.startswith("- [ ] ")]
+            n = len(added)
+            msg = (f"doc: checklist line ({added[0][:50]})" if n == 1 else f"doc: {n} checklist lines in {sec}") + (f"\n\nWhy: {why}" if why else "")
+        elif op == "check_delete":
+            writes, preview = D.op_check_delete(need("section"), need("item"))
+            msg = f"doc: remove checklist line ({need('item')[:50]})"
         elif op == "log":
             writes, preview = D.op_log({k: lines(k) for k in ("done", "broke", "next", "media")})
             msg = "doc: devlog"

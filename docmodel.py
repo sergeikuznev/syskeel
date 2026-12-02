@@ -1825,7 +1825,15 @@ def collect_extras(root, m, with_issues=True):
                 med["reqs"].append(r["id"])
                 r.setdefault("media", []).append(med["file"])
     issues, issue_error = ([], "skipped") if not with_issues else fetch_issues(root)
-    m.update({"docs": docs, "media": media, "media_folders": media_folders, "issues": issues, "issue_error": issue_error,
+    checklist, cpath = [], os.path.join(root, "docs", "procedures", "pre_power_checklist.md")
+    if os.path.exists(cpath):  # the pre-power checklist as sections of lines, for the page to tick and edit
+        for l in open(cpath, encoding="utf-8").read().splitlines():
+            if l.startswith("## "):
+                checklist.append({"section": l[3:].strip(), "items": []})
+            elif checklist and re.match(r"^- \[[ xX]\] ", l):
+                checklist[-1]["items"].append(l[6:].strip())
+        checklist = [c for c in checklist if c["items"] or c["section"] != "History"]
+    m.update({"docs": docs, "media": media, "checklist": checklist, "media_folders": media_folders, "issues": issues, "issue_error": issue_error,
               "built": datetime.datetime.now().isoformat(timespec="seconds")})
     collect_extras_link_issues(m)
     return m

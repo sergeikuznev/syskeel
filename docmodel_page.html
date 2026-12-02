@@ -109,6 +109,9 @@ aside h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:va
 .fchip.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .sgroup{margin:22px 0 10px;display:flex;align-items:baseline;gap:10px}.sgroup h3{margin:0;font-size:15px}.sgroup .c{color:var(--faint);font-size:12.5px}
 .rgrid{display:grid;grid-template-columns:1fr;gap:12px}
+.cktools{display:flex;align-items:center;gap:8px;margin:14px 0 4px}.cktools .sp,.ckhead .sp{flex:1}.ckhead{display:flex;align-items:center;gap:10px;border-top:1px solid var(--hair);margin-top:18px;padding-top:10px}.ckhead h2{margin:0!important;border:0!important;padding:0!important}
+.ckrow{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer}.ckrow:hover{background:var(--sunk)}.ckrow input{width:17px!important;height:17px;flex:none;accent-color:var(--good);cursor:pointer}.ckrow span{flex:1}.ckrow.on span{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.ckdel{border:0;background:none;color:var(--faint);opacity:0;padding:2px 6px}.ckrow:hover .ckdel{opacity:1}.ckdel:hover{color:var(--crit-ink)}.dzb{background:var(--crit)!important;border-color:var(--crit)!important;color:#fff!important}
 .relpick .rchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.relpick .rchips:empty{display:none}.rchip{display:inline-flex;align-items:center;gap:6px}.rchip button{border:0;background:none;color:var(--faint);padding:0 2px;font-size:11px}.rchip button:hover{color:var(--crit-ink)}
 .rcard .id[data-req]:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .rcard{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
@@ -1433,6 +1436,30 @@ async function drawMermaid(pre) {
     txt(nodes[n.id].label).forEach((t, k, all) => { el("text", {x: n.width / 2, y: n.height / 2 + (k - (all.length - 1) / 2) * 17 + 4.5, "text-anchor": "middle", class: k ? "mmt2" : "mmt"}, g).textContent = t; }); });
   pre.replaceWith(box);
 }
+// the pre-power checklist: tick boxes (kept in this browser), clear them, add and remove lines
+const CK_KEY = () => "syskeel.checks." + M.top;
+const ckGet = () => { try { return new Set(JSON.parse(localStorage.getItem(CK_KEY()) || "[]")); } catch (e) { return new Set(); } };
+const ckPut = s => { try { localStorage.setItem(CK_KEY(), JSON.stringify([...s])); } catch (e) {} };
+function checklistView(d) {
+  const intro = d.html.split(/<h2[\s>]/)[0], ticks = ckGet(), key = (s, i) => s + "\u0001" + i;
+  const total = M.checklist.reduce((a, c) => a + c.items.length, 0), done = M.checklist.reduce((a, c) => a + c.items.filter(i => ticks.has(key(c.section, i))).length, 0);
+  $("#prose").innerHTML = intro + `<div class="cktools"><span class="dsub">${done} of ${total} ticked · ticks are kept in this browser</span><span class="sp"></span>
+    ${SERVED ? `<button class="act" data-form="check">+ Lines</button>` : ""}<button class="act" id="ckall" ${done ? "" : "disabled"}>Clear all ticks</button></div>` +
+    M.checklist.map(c => { const n = c.items.filter(i => ticks.has(key(c.section, i))).length;
+      return `<div class="cksec"><div class="ckhead"><h2>${H(c.section)}</h2><span class="dsub">${n}/${c.items.length}</span><span class="sp"></span>
+        ${SERVED ? `<button class="act" data-form="check" data-section="${H(c.section)}">+ Add</button>` : ""}<button class="act" data-ckclear="${H(c.section)}" ${n ? "" : "disabled"}>Clear</button></div>
+        ${c.items.map(i => `<label class="ckrow${ticks.has(key(c.section, i)) ? " on" : ""}"><input type="checkbox" data-ck="${H(key(c.section, i))}" ${ticks.has(key(c.section, i)) ? "checked" : ""}><span>${H(i)}</span>
+          ${SERVED ? `<button class="ckdel" type="button" title="Remove this line" data-ckdel="${H(c.section)}" data-item="${H(i)}">✕</button>` : ""}</label>`).join("")}</div>`; }).join("");
+  const redraw = () => { keepScroll(); docsPage(); restoreScroll(); };
+  $("#prose").querySelectorAll("[data-ck]").forEach(b => b.onchange = () => { const s = ckGet(); b.checked ? s.add(b.dataset.ck) : s.delete(b.dataset.ck); ckPut(s); redraw(); });
+  $("#prose").querySelectorAll("[data-ckclear]").forEach(b => b.onclick = () => confirmBox(`Clear the ticks in ${b.dataset.ckclear}?`, () => {
+    const s = ckGet(); [...s].filter(k => k.startsWith(b.dataset.ckclear + "\u0001")).forEach(k => s.delete(k)); ckPut(s); redraw(); }));
+  if ($("#ckall")) $("#ckall").onclick = () => confirmBox("Clear all ticks in the checklist?", () => { ckPut(new Set()); redraw(); });
+  $("#prose").querySelectorAll("[data-ckdel]").forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation();
+    confirmBox(`Remove "${b.dataset.item}" from ${b.dataset.ckdel}?`, async () => {
+      try { const r = await post("api/apply/check_delete", {section: b.dataset.ckdel, item: b.dataset.item}); toast(r.message); await refreshModel(); } catch (e) { toast(e.message, true); } }, "Remove"); });
+  wire($("#prose"));
+}
 function docsPage() {
   const ds = M.docs || [];
   if (!ds.length) return page(`<h2>Docs</h2><div class="empty">No Markdown docs found.</div>`);
@@ -1444,6 +1471,7 @@ function docsPage() {
   document.querySelectorAll("[data-doc]").forEach(b => b.onclick = () => { keepScroll(); curDoc = +b.dataset.doc; docsPage(); restoreScroll(); });
   document.querySelectorAll("[data-anchor]").forEach(a => a.onclick = ev => { ev.preventDefault(); document.getElementById(a.dataset.anchor)?.scrollIntoView({behavior: "smooth"}); });
   document.querySelectorAll("#prose pre.code.mermaid").forEach(drawMermaid);
+  if (/pre_power_checklist\.md$/.test(d.file) && M.checklist) checklistView(d);
   // requirement and fault IDs in the text become links
   const ids = new Set([...M.requirements.map(r => r.id), ...M.faults.map(f => f.id)]);
   const walker = document.createTreeWalker($("#prose"), NodeFilter.SHOW_TEXT), nodes = [];
@@ -1772,10 +1800,10 @@ function formSpec(kind, d) {
       fld("needs", "Tools and parts needed", "Optional. One per line.", area("needs")) + fld("steps", "Steps, in order", "Write each step as an action. One per line.", area("steps")) +
       fld("warnings", "Warnings (what breaks if skipped)", "Optional. One per line.", area("warnings")) +
       fld("photo", "Photo", "Optional. Upload puts it in docs/media/.", inp("photo") + `<label class="act" style="display:inline-block;margin-top:6px">Upload<input type="file" accept="image/*,video/*" data-upto="photo" style="display:none"></label>`)};
-    case "check": return {title: "New checklist line", sub: "Added to the pre-power checklist. The reason is kept in the commit message (git history), not in the file.", html:
-      fld("item", "The check, as something you can tick", 'e.g. "All terminal block wires have ferrules (tug test)"', inp("item")) +
+    case "check": return {title: "Add checklist lines", sub: "Added to the pre-power checklist. The reason is kept in the commit message (git history), not in the file.", html:
+      fld("item", "Checks, one per line, each something you can tick", 'e.g. "All terminal block wires have ferrules (tug test)"', area("item")) +
       fld("why", "Why it was added (what broke or nearly broke)", "Optional, but it is the only record of why the line exists.", inp("why")) +
-      `<div class="two">${fld("section", "Section", "", sel("section", [...(S_.checklist || []).map(x => [x, x]), ["+new", "+ new section"]]))}<div id="newsec" style="display:none">${fld("new_section", "New section name", "", inp("new_section"))}</div></div>`};
+      `<div class="two">${fld("section", "Section", "", sel("section", [...(M.checklist || []).map(x => [x.section, x.section]), ["+new", "+ new section"]], d.section || ""))}<div id="newsec" style="display:none">${fld("new_section", "New section name", "", inp("new_section"))}</div></div>`};
     case "log": return {title: "Devlog: this week", sub: "Added to this week's entry in docs/devlog.md (created if needed).", html:
       fld("done", "Done this week", "One per line.", area("done")) + fld("broke", "What broke or what you learned", "Optional.", area("broke")) +
       fld("next", "Next steps", "Optional.", area("next")) + fld("media", "Photos / videos saved (file names)", "Optional.", area("media"))};
@@ -1919,6 +1947,12 @@ function parkModal(kind = "port_type", back = null) { parked = document.querySel
 function refreshTypeSelects(root) { root.querySelectorAll("select[data-pt]").forEach(x => { const v = x.value; x.innerHTML = `<option value="">select…</option>${typeOpts(v)}`; x.value = v; }); }
 new MutationObserver(() => { if (parked && !document.querySelector(".modal")) { const p = parked, back = parkBack; parked = null; parkBack = null; document.body.appendChild(p);
   refreshTypeSelects(p); setTimeout(() => refreshTypeSelects(p), 1500); if (back) { back(p); setTimeout(() => back(p), 1500); } } }).observe(document.body, {childList: true});
+function confirmBox(text, yes, label = "Clear") {
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="box narrow"><h3>${H(text)}</h3><div class="mfoot"><span class="sp"></span><button class="btn" id="cno">Cancel</button><button class="newbtn dzb" id="cyes">${H(label)}</button></div></div>`;
+  document.body.appendChild(m); closeOnBackdrop(m);
+  $("#cno").onclick = () => m.remove(); $("#cyes").onclick = () => { m.remove(); yes(); }; $("#cyes").focus();
+}
 function openForm(kind, data = {}) {
   if (!SERVED) return toast("Forms need keel serve", true);
   const spec = formSpec(kind, data);

@@ -531,27 +531,66 @@ def checklist_sections():
         return []
     return [l[3:].strip() for l in read(path).splitlines() if l.startswith("## ") and l[3:].strip() != "History"]
 
+def _check_items(item):
+    """One check per line; a pasted "- [ ] ..." or "• ..." keeps only the text."""
+    out = []
+    for l in str(item).splitlines():
+        l = re.sub(r"^\s*(?:[-*•]\s*)?(?:\[[ xX]\]\s*)?", "", l).strip()
+        if l:
+            out.append(l)
+    return out
+
 def op_check(item, why, section):
-    """Adds a line to the pre-power checklist. The reason goes into the commit message, not the file."""
-    if not item.strip() or not section.strip():
+    """Adds one or more lines (one per line of `item`) to a section of the pre-power checklist.
+    The reason goes into the commit message, not the file."""
+    items, section = _check_items(item), section.strip()
+    if not items or not section:
         raise OpError("the check and the section are required")
     path = p("docs", "procedures", "pre_power_checklist.md")
-    text = read(path) if os.path.exists(path) else "# Pre-power checklist\n\n## Checks\n"
+    text = read(path) if os.path.exists(path) else "# Pre-power checklist\n"
     lines = text.splitlines()
     heads = [i for i, l in enumerate(lines) if l.startswith("## ") and l[3:].strip() == section]
+    if heads:  # a line already in the section is not added twice
+        end = next((i for i in range(heads[0] + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+        have = {l[6:].strip().lower() for l in lines[heads[0] + 1:end] if re.match(r"^- \[[ xX]\] ", l)}
+        items = [x for x in dict.fromkeys(items) if x.lower() not in have]
+        if not items:
+            raise OpError(f"Already in {section}.")
     if not heads:
-        h = next((i for i, l in enumerate(lines) if l.strip() == "## History"), len(lines))
-        lines[h:h] = [f"## {section}", f"- [ ] {item}", ""]
+        while lines and not lines[-1].strip():
+            lines.pop()
+        lines += ["", f"## {section}"] + [f"- [ ] {x}" for x in items]
     else:
         i = heads[0] + 1
-        last = i
+        last = heads[0]
         while i < len(lines) and not lines[i].startswith("## "):
             if lines[i].startswith("- ["):
                 last = i
             i += 1
-        lines.insert(last + 1 if last > heads[0] else heads[0] + 1, f"- [ ] {item}")
+        lines[last + 1:last + 1] = [f"- [ ] {x}" for x in items]
     new = "\n".join(lines).rstrip() + "\n"
-    return [(path, new)], f"## {section}\n- [ ] {item}" + (f"\n\nWhy: {why.strip()}" if why.strip() else "")
+    return [(path, new)], f"## {section}\n" + "\n".join(f"- [ ] {x}" for x in items) + (f"\n\nWhy: {why.strip()}" if why.strip() else "")
+
+def op_check_delete(section, item):
+    """Removes one line; a section left empty goes too."""
+    path = p("docs", "procedures", "pre_power_checklist.md")
+    if not os.path.exists(path):
+        raise OpError("no checklist yet")
+    lines, cur, hit = read(path).splitlines(), None, None
+    for i, l in enumerate(lines):
+        if l.startswith("## "):
+            cur = l[3:].strip()
+        elif cur == section.strip() and re.match(r"^- \[[ xX]\] ", l) and l[6:].strip() == item.strip():
+            hit = i
+            break
+    if hit is None:
+        raise OpError(f"no line \"{item}\" in {section}")
+    del lines[hit]
+    h = max(i for i in range(hit) if lines[i].startswith("## "))
+    end = next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    if not any(re.match(r"^- \[[ xX]\] ", l) for l in lines[h + 1:end]):
+        del lines[h:end]
+    return [(path, "\n".join(lines).rstrip() + "\n")], f"- {section}: {item}"
 
 LOG_SECTIONS = [("**Done**", "done"), ("**Broke / learned**", "broke"), ("**Next**", "next"), ("**Media**", "media")]
 
