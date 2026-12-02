@@ -64,7 +64,7 @@ svg text{fill:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI"
 .leaf{cursor:pointer}.leaf>rect.b{fill:var(--surface);stroke:var(--ring);stroke-width:1.2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.06))}
 .leaf>rect.band{rx:2}.leaf.facts>rect.band{fill:var(--facts)}.leaf.arch>rect.band{fill:var(--arch)}
 .leaf text.t{font-size:12.5px;font-weight:650}.leaf text.ty{font-size:11px;fill:var(--muted)}.leaf text.more{font-size:10.5px;fill:var(--faint)}
-.leaf:hover>rect.b{stroke:var(--faint)}.sel>rect.b{stroke:var(--accent)!important;stroke-width:2.2!important}
+.leaf:hover>rect.b{stroke:var(--faint)}.sel>rect.b{stroke:var(--ink)!important;stroke-width:2.2!important}
 .port{fill:var(--surface);stroke-width:1.4}.port.wired{fill:var(--ink)}.plab{font-size:11px;fill:var(--muted)}.plab .plpin{fill:var(--accent);opacity:.85}
 .edge{fill:none;stroke-width:1.6;opacity:.9}.edge.Signal{stroke:var(--sig)}.edge.Power{stroke:var(--pwr);stroke-width:2.2}.edge.Mechanical{stroke:var(--mech);stroke-dasharray:6 3}
 .edge.wc{stroke-width:2.2}.edge.estripe{stroke:#151515!important;stroke-dasharray:5 5}.edge.ecase{stroke:#8c8c8c!important;stroke-width:3.6}.edge.ecase.hot{stroke-width:5}
@@ -109,7 +109,7 @@ aside h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:va
 .fchip.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .sgroup{margin:22px 0 10px;display:flex;align-items:baseline;gap:10px}.sgroup h3{margin:0;font-size:15px}.sgroup .c{color:var(--faint);font-size:12.5px}
 .rgrid{display:grid;grid-template-columns:1fr;gap:12px}
-.rcard[data-rcard]{cursor:pointer}.rcard[data-rcard]:hover{border-color:var(--faint)}
+.rcard .txt[data-req]:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .rcard{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
 .rcard .top{display:flex;align-items:center;gap:10px}.rcard .id{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;font-weight:600}
 .rcard .meth{font-size:11.5px;color:var(--muted);border:1px solid var(--hair);border-radius:6px;padding:1px 7px}
@@ -199,7 +199,7 @@ a,a:visited{color:var(--accent);text-decoration-color:color-mix(in srgb,var(--ac
 .lightbox .in{max-width:min(1100px,94vw);max-height:90vh;display:flex;flex-direction:column;gap:10px;color:#fff}
 .lightbox img,.lightbox video{max-width:100%;max-height:78vh;border-radius:8px;object-fit:contain;background:#000}
 .lightbox pre{background:#111;color:#ddd;padding:12px;border-radius:8px;max-height:70vh;overflow:auto;font-size:12px}
-.lightbox .row{display:flex;gap:10px;align-items:center}.lightbox a{color:#9cf}
+.lightbox .row{display:flex;gap:10px;align-items:center}.lbnav{position:fixed;top:50%;transform:translateY(-50%);width:48px;height:72px;border-radius:10px;color:#fff;font-size:40px;line-height:1;background:rgba(255,255,255,.08)}.lbnav:hover{background:rgba(255,255,255,.18)}.lbnav.prev{left:14px}.lbnav.next{right:14px}.lightbox a{color:#9cf}
 .banner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 14px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:40;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:13px}
 .banner button{font:inherit;border:0;border-radius:8px;padding:5px 12px;background:var(--accent);color:#fff;cursor:pointer}
 .toast{position:fixed;right:18px;bottom:18px;background:var(--surface);border:1px solid var(--ring);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);z-index:60;font-size:13px}
@@ -226,12 +226,12 @@ aside .in{position:relative}aside .dsub:first-of-type{padding-right:40px}.lightb
 .navi{flex:none;margin:0}nav button{white-space:nowrap}nav button .n{flex:none}
 .moving path.edge,.moving .elab,.moving .rosedge,.moving .roslink{opacity:.15}[data-mv]{cursor:pointer}
 .hdl{fill:var(--surface);stroke:var(--accent);stroke-width:1.5;cursor:crosshair;opacity:0}.rosnode:hover .hdl,.topic:hover .hdl,.roshost:hover>.hdl{opacity:1}
-.rhit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}.rhit:hover{stroke:var(--accent);stroke-opacity:.18}.rsel>rect,.rsel>rect.b{stroke:var(--accent)!important;stroke-width:2}path.rosedge.rsel{stroke:var(--accent);stroke-width:2.4;opacity:1}
+.rhit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}.rhit:hover{stroke:var(--accent);stroke-opacity:.18}.rsel>rect,.rsel>rect.b{stroke:var(--ink)!important;stroke-width:2}path.rosedge.rsel{stroke:var(--ink);stroke-width:2.4;opacity:1}
 .dtool .btn,.dtool .act,.dtool h2{white-space:nowrap}.dtool{flex-wrap:wrap;row-gap:8px}.dtool>div:first-child{flex:1 1 220px;min-width:180px;overflow:hidden}.dtool h2{overflow:hidden;text-overflow:ellipsis}
 nav button .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}nav button .n{flex:none;width:24px;text-align:right;margin-left:6px;font-variant-numeric:tabular-nums;font-size:11px}
 .dtool{flex-direction:column;align-items:stretch!important;gap:8px!important}.dtool>div:first-child{flex:none!important;width:100%}
 .dbtns{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.dleg{padding:6px 18px;border-bottom:1px solid var(--hair);background:var(--surface)}.dleg .legend{flex-wrap:wrap;gap:6px 16px}
-.cont.sel>rect{stroke:var(--accent)!important;stroke-width:2!important;stroke-dasharray:none!important}
+.cont.sel>rect{stroke:var(--ink)!important;stroke-width:2!important;stroke-dasharray:none!important}
 .navi path{stroke:var(--muted)!important}
 /* everything clickable: a pointing hand and a slight highlight */
 a,button:not(:disabled),select,summary,.lnk,.xref,.ilink,.chip[data-part],.chip[data-node],.chip[data-focus],.chip[data-topic],[data-form],[data-part],[data-node],[data-topic],[data-go],[data-iss],[data-req],[data-fault],[data-dec],[data-v],.issl,.leaf,.sysnode,.rosnode,.topic,.cont,.ehit,.rhit,.addph,.counter,.icard .t,tr.row{cursor:pointer}
@@ -257,7 +257,7 @@ tr.row:hover td,
 .srch{align-items:flex-start!important;padding-top:12vh}.srch .box{width:min(680px,94vw);padding:0!important;overflow:hidden}
 .srch input{width:100%;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:16px 18px;font-size:15px;background:transparent!important;color:var(--ink);outline:none!important}
 .sres{max-height:52vh;overflow:auto;padding:6px}.sr{display:grid;grid-template-columns:96px minmax(0,auto) 1fr;gap:12px;align-items:baseline;padding:8px 12px;border-radius:6px;cursor:pointer;border-left:2px solid transparent}
-.sr.on{background:var(--accent-soft);border-left-color:var(--accent)}.sk{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}.st{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr.on{background:var(--accent-soft);border-left-color:var(--accent)}.sk{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}.sr .st{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ss{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shint{padding:8px 16px;border-top:1px solid var(--hair)}
 .ktab td{vertical-align:middle;padding:4px 6px}.ktab input[data-k="name"]{font:inherit;font-size:13px;color:var(--ink);background:var(--sunk);border:1px solid var(--hair);border-radius:6px;padding:6px 9px;width:150px!important;outline:none}
 .ktab input[data-k="name"]:focus{border-color:var(--accent)}.ktab input[type=checkbox]{appearance:none;-webkit-appearance:none;margin:0;width:15px!important;height:15px;padding:0;border:1px solid var(--faint)!important;border-radius:3px;background:var(--surface) center/11px 11px no-repeat!important;cursor:pointer;vertical-align:middle}.ktab input[type=checkbox]:indeterminate{background-color:var(--accent)!important;border-color:var(--accent)!important;background-image:linear-gradient(#050607,#050607)!important;background-size:8px 2px!important}.ktab input[type=checkbox]:checked{background-color:var(--accent)!important;border-color:var(--accent)!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.6' fill='none' stroke='%23050607' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important}.ktab input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.ktab .csel{min-width:110px}.modal .box:has(.ktab){width:min(980px,96vw)}
@@ -429,14 +429,13 @@ function closeDrawer() { reopen = null; if ($("#drawer").classList.contains("ope
 function wire(root) {
   root.querySelectorAll("[data-part]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showPart(e.dataset.part); });
   root.querySelectorAll("[data-req]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showReq(e.dataset.req); });
-  root.querySelectorAll("[data-rcard]").forEach(e => e.onclick = ev => { if (!ev.target.closest("button,a,.chip,img,.thumb,input,select")) showReq(e.dataset.rcard); });
   root.querySelectorAll("[data-fault]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showFault(e.dataset.fault); });
   root.querySelectorAll("[data-unplan]").forEach(e => e.onclick = ev => { ev.stopPropagation(); const [node, topic] = e.dataset.unplan.split("|"); quick("ros_unplan", {node, topic}); });
   root.querySelectorAll("[data-node]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showNode(e.dataset.node); });
   root.querySelectorAll("[data-topic]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showTopic(e.dataset.topic); });
   root.querySelectorAll("[data-dec]").forEach(e => e.onclick = ev => { ev.stopPropagation(); go("decisions"); setTimeout(() => document.getElementById("d" + e.dataset.dec)?.scrollIntoView({behavior: "smooth"}), 50); });
   root.querySelectorAll("[data-form]").forEach(e => e.onclick = ev => { ev.stopPropagation(); openForm(e.dataset.form, {...e.dataset}); });
-  root.querySelectorAll("[data-media]").forEach(e => e.onclick = ev => { if (ev.target.closest("button, .chip, [data-form]") && ev.target.closest("button, .chip, [data-form]") !== e) return; ev.stopPropagation(); lightbox(e.dataset.media); });
+  root.querySelectorAll("[data-media]").forEach(e => e.onclick = ev => { if (ev.target.closest("button, .chip, [data-form]") && ev.target.closest("button, .chip, [data-form]") !== e) return; ev.stopPropagation(); lightbox(e.dataset.media, [...new Set([...(e.closest(".thumbs,.mgrid,.rcard,aside,main") || document).querySelectorAll("[data-media]")].map(x => x.dataset.media))]); });
   root.querySelectorAll("[data-issue]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showIssue(+e.dataset.issue); });
   root.querySelectorAll("[data-focus]").forEach(e => e.onclick = ev => { ev.stopPropagation(); go(e.dataset.view || "electrical", {focus: e.dataset.focus, edit: e.dataset.edit ? true : undefined}); });
 }
@@ -1088,11 +1087,11 @@ function requirements() {
   const groups = {}; M.requirements.forEach(r => (groups[r.group || r.subsystem || "__none"] ||= []).push(r));
   const vis = r => (rfilter === "All" || r.status === rfilter) && (!rsearch || (r.id + " " + r.text + " " + r.rationale).toLowerCase().includes(rsearch));
   const card = r => { const fs = M.faults.filter(f => f.reqs.includes(r.id)); const ds = M.decisions.filter(d => d.reqs.includes(r.id));
-    return `<div class="rcard" data-rcard="${H(r.id)}"><div class="top"><span class="id">${H(r.id)}</span>${pill(r.status)}<span class="meth">${H(METHOD[r.method] || r.method || "no method")}</span></div>
-      <div class="txt">${H(r.text)}</div>${r.rationale ? `<div class="why">${H(r.rationale)}</div>` : ""}${r.evidence.map(e => `<div class="ev">${H(e)}</div>`).join("")}
+    return `<div class="rcard"><div class="top"><span class="id">${H(r.id)}</span>${pill(r.status)}<span class="meth">${H(METHOD[r.method] || r.method || "no method")}</span></div>
+      <div class="txt" data-req="${H(r.id)}">${H(r.text)}</div>${r.rationale ? `<div class="why">${H(r.rationale)}</div>` : ""}${r.evidence.map(e => `<div class="ev">${H(e)}</div>`).join("")}
       ${(r.media || []).length ? thumbs(r.media) : ""}
       <div class="links">${r.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${fs.map(f => `<span class="chip" data-fault="${f.id}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${f.id}</span>`).join("")}${ds.map(d => `<span class="chip" data-dec="${d.num}">decision ${d.num}</span>`).join("")}${issuesFor(null, [r.id]).filter(i => i.state === "open").map(i => `<span class="chip" data-issue="${i.number}">#${i.number}</span>`).join("")}</div>
-      ${SERVED ? `<div class="links"><button class="act" data-form="test" data-rid="${H(r.id)}">Record test</button><button class="act" data-form="update_req" data-rid="${H(r.id)}">Edit</button><button class="act" data-form="move_req" data-rid="${H(r.id)}">Move to subsystem</button></div>` : ""}</div>`; };
+</div>`; };
   page(`<h2>Requirements${addB([["req", "Requirement"], ["test", "Test result"]])}</h2><p class="lead">From docs/requirements.md. Each prefix lands in the subsystem of the same name (subsystems are set in Setup); <i>Pin to a part</i> in a requirement's panel ties it to one part.</p>
     <div class="filters"><input id="rs" placeholder="Search requirements…" value="${H(rsearch)}"><span class="seg">${["All", "Draft", "Approved", "Verified", "Failed"].map(s => `<button class="${s === rfilter ? "on" : ""}" data-f="${s}">${s} <span style="opacity:.6">${s === "All" ? M.requirements.length : M.requirements.filter(r => r.status === s).length}</span></button>`).join("")}</span></div>
     ${[...order, "__none"].filter(g => groups[g]).map(g => { const rs = groups[g].filter(vis); if (!rs.length) return ""; const v = groups[g].filter(r => r.status === "Verified").length;
@@ -1165,7 +1164,7 @@ function drawCad() {
   let comps = [], hover = null, root = null;
   const accent = new THREE.Color(getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#5ac8f5");
   const paint = () => comps.forEach(k => { const on = k === cadSel ? 0.32 : k === hover ? 0.16 : 0;
-    k.mats.forEach(m => { m.emissive.copy(on ? accent : k.part ? new THREE.Color(0) : new THREE.Color(0)); m.emissiveIntensity = on; }); });
+    k.mats.forEach(m => { m.emissive.copy(k === cadSel ? new THREE.Color(0xffffff) : on ? accent : new THREE.Color(0)); m.emissiveIntensity = on; }); });
   const fit = () => { if (!root) return; const b = new THREE.Box3().setFromObject(root), s = b.getSize(new THREE.Vector3()), ctr = b.getCenter(new THREE.Vector3());
     const r = Math.max(s.x, s.y, s.z) || 1; ctl.target.copy(ctr); cam.near = r / 1000; cam.far = r * 100;
     cam.position.copy(ctr).add(new THREE.Vector3(1, 0.7, 1.2).normalize().multiplyScalar(r * 2.3)); cam.updateProjectionMatrix(); ctl.update(); };
@@ -1222,16 +1221,27 @@ function thumbs(files) {
     const inner = x.kind === "image" ? `<img loading="lazy" src="${murl(f)}" alt="">` : x.kind === "video" ? `<video muted preload="metadata" src="${murl(f)}#t=0.5"></video>` : H((x.name.split(".").pop() || "").toUpperCase());
     return `<div class="tm" data-media="${H(f)}" title="${H(x.name)}">${inner}</div>`; }).join("")}</div>`;
 }
-function lightbox(f) {
+function lightbox(f, list) {
+  const pic = k => ["image", "video"].includes((mediaByFile[k] || {}).kind);
+  if (list && pic(f)) list = list.filter(pic);  // arrows step through pictures and videos only
+  list = list && list.length > 1 && list.includes(f) ? list : null; const at = list ? list.indexOf(f) : -1;
   const x = mediaByFile[f] || {name: f, kind: "file", reqs: []};
   const u = murl(f);
   const view = x.kind === "image" ? `<img src="${u}">` : x.kind === "video" ? `<video src="${u}" controls autoplay></video>`
     : x.kind === "pdf" ? `<iframe src="${u}" style="width:80vw;height:75vh;border:0;border-radius:8px;background:#fff"></iframe>` : `<pre id="lbtext">Loading…</pre>`;
   const d = document.createElement("div"); d.className = "lightbox";
-  d.innerHTML = `<button class="xbtn" title="Close (Esc)" aria-label="Close" onclick="this.closest('.lightbox').remove()">✕</button><div class="in">${view}<div class="row"><b>${H(x.name)}</b><span style="opacity:.7">${H(x.date || "")}</span>${x.reqs.map(r => `<span class="chip" data-req="${H(r)}">${H(r)}</span>`).join("")}<span style="flex:1"></span><a href="${u}" target="_blank">Open file ↗</a></div></div>`;
+  d.innerHTML = `<button class="xbtn" title="Close (Esc)" aria-label="Close" onclick="this.closest('.lightbox').remove()">✕</button>${list ? `<button class="lbnav prev" title="Previous (←)" aria-label="Previous">‹</button><button class="lbnav next" title="Next (→)" aria-label="Next">›</button>` : ""}<div class="in">${view}<div class="row"><b>${H(x.name)}</b>${list ? `<span style="opacity:.6">${at + 1} / ${list.length}</span>` : ""}<span style="opacity:.7">${H(x.date || "")}</span>${x.reqs.map(r => `<span class="chip" data-req="${H(r)}">${H(r)}</span>`).join("")}<span style="flex:1"></span><a href="${u}" target="_blank">Open file ↗</a></div></div>`;
   closeOnBackdrop(d);
   document.body.appendChild(d); wire(d);
   d.querySelectorAll("[data-req]").forEach(e => e.addEventListener("click", () => d.remove()));
+  if (list) {
+    const key = ev => { if (!document.body.contains(d)) return document.removeEventListener("keydown", key);
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") { ev.preventDefault(); go(ev.key === "ArrowLeft" ? -1 : 1); } };
+    const go = k => { document.removeEventListener("keydown", key); d.remove(); lightbox(list[(at + k + list.length) % list.length], list); };
+    d.querySelector(".prev").onclick = ev => { ev.stopPropagation(); go(-1); };
+    d.querySelector(".next").onclick = ev => { ev.stopPropagation(); go(1); };
+    document.addEventListener("keydown", key);
+  }
   if ($("#lbtext")) fetch(u).then(r => r.text()).then(t => $("#lbtext").textContent = t.slice(0, 20000)).catch(() => $("#lbtext").textContent = "Preview needs keel serve (browsers block reading local files). Use Open file.");
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") { document.querySelector(".lightbox")?.remove(); document.querySelector(".modal")?.remove(); } });
