@@ -379,8 +379,9 @@ class Server:
             msg = f"doc: procedure {need('title')}"
         elif op == "check":
             sec = (f.get("new_section") or "").strip() if f.get("section") == "+new" else f.get("section", "")
-            writes, preview = D.op_check(need("item"), need("why"), sec or "")
-            msg = f"doc: checklist line ({need('item')[:50]})"
+            why = str(f.get("why") or "").strip()
+            writes, preview = D.op_check(need("item"), why, sec or "")
+            msg = f"doc: checklist line ({need('item')[:50]})" + (f"\n\nWhy: {why}" if why else "")
         elif op == "log":
             writes, preview = D.op_log({k: lines(k) for k in ("done", "broke", "next", "media")})
             msg = "doc: devlog"
@@ -432,7 +433,7 @@ class Server:
         tail = "" if not inside or pushed else " · not pushed (--no-push)"
         if writes and not inside:
             tail = " · outside the project, so not committed"
-        return {"message": msg.replace("doc: ", "Saved: ") + tail, "version": self.version, "warnings": warnings}
+        return {"message": msg.splitlines()[0].replace("doc: ", "Saved: ") + tail, "version": self.version, "warnings": warnings}
 
     def gh(self, *args):
         r = subprocess.run(["gh", *args], cwd=self.root, capture_output=True, text=True, timeout=30)

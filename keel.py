@@ -532,10 +532,11 @@ def checklist_sections():
     return [l[3:].strip() for l in read(path).splitlines() if l.startswith("## ") and l[3:].strip() != "History"]
 
 def op_check(item, why, section):
-    if not item.strip() or not why.strip() or not section.strip():
-        raise OpError("the check, the reason and the section are required")
+    """Adds a line to the pre-power checklist. The reason goes into the commit message, not the file."""
+    if not item.strip() or not section.strip():
+        raise OpError("the check and the section are required")
     path = p("docs", "procedures", "pre_power_checklist.md")
-    text = read(path) if os.path.exists(path) else "# Pre-power checklist\n\n## Checks\n\n## History\n| Date | Line added | Why |\n|---|---|---|\n"
+    text = read(path) if os.path.exists(path) else "# Pre-power checklist\n\n## Checks\n"
     lines = text.splitlines()
     heads = [i for i, l in enumerate(lines) if l.startswith("## ") and l[3:].strip() == section]
     if not heads:
@@ -549,10 +550,8 @@ def op_check(item, why, section):
                 last = i
             i += 1
         lines.insert(last + 1 if last > heads[0] else heads[0] + 1, f"- [ ] {item}")
-    if not any(l.strip() == "## History" for l in lines):
-        lines += ["", "## History"]
-    new = insert_row("\n".join(lines), HIST_HEADER, [today(), cell(item), cell(why)])
-    return [(path, new)], f"## {section}\n- [ ] {item}\n\nHistory: {today()} | {item} | {why}"
+    new = "\n".join(lines).rstrip() + "\n"
+    return [(path, new)], f"## {section}\n- [ ] {item}" + (f"\n\nWhy: {why.strip()}" if why.strip() else "")
 
 LOG_SECTIONS = [("**Done**", "done"), ("**Broke / learned**", "broke"), ("**Next**", "next"), ("**Media**", "media")]
 

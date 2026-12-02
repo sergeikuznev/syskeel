@@ -953,7 +953,7 @@ lists it.
 | Fault | what fails, effect, detection, response, recovery, severity, covering requirement | `docs/fdir.md`, next FM-ID |
 | Decision | title, status, related IDs, what it replaces, context, options with pros and cons, the decision, deciding factor, consequences | `docs/decisions/NNN-title.md` |
 | Procedure | title, applies to, time, tools and parts, steps, warnings, photo | `docs/procedures/<title>.md` |
-| Checklist line | the check, why it was added, section | `docs/procedures/pre_power_checklist.md`, with a history row |
+| Checklist line | the check, why it was added, section | `docs/procedures/pre_power_checklist.md`; the reason goes in the commit message |
 | Devlog | done, broke or learned, next, media | this week's entry in `docs/devlog.md` |
 | Edit requirement | status, text, rationale or method; *Mark deleted* asks why | the row, plus a line in the change log |
 | Move requirement | the new subsystem | the next ID there (`EPS-001` → `SYS-005`); the old ID stays as *Deleted* (never reused), faults, pins, decisions and procedures follow, and the change log records the move |

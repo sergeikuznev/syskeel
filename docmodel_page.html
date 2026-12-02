@@ -1772,9 +1772,9 @@ function formSpec(kind, d) {
       fld("needs", "Tools and parts needed", "Optional. One per line.", area("needs")) + fld("steps", "Steps, in order", "Write each step as an action. One per line.", area("steps")) +
       fld("warnings", "Warnings (what breaks if skipped)", "Optional. One per line.", area("warnings")) +
       fld("photo", "Photo", "Optional. Upload puts it in docs/media/.", inp("photo") + `<label class="act" style="display:inline-block;margin-top:6px">Upload<input type="file" accept="image/*,video/*" data-upto="photo" style="display:none"></label>`)};
-    case "check": return {title: "New checklist line", sub: "Added to the pre-power checklist, with a history row saying why.", html:
+    case "check": return {title: "New checklist line", sub: "Added to the pre-power checklist. The reason is kept in the commit message (git history), not in the file.", html:
       fld("item", "The check, as something you can tick", 'e.g. "All terminal block wires have ferrules (tug test)"', inp("item")) +
-      fld("why", "Why it was added (what broke or nearly broke)", "", inp("why")) +
+      fld("why", "Why it was added (what broke or nearly broke)", "Optional, but it is the only record of why the line exists.", inp("why")) +
       `<div class="two">${fld("section", "Section", "", sel("section", [...(S_.checklist || []).map(x => [x, x]), ["+new", "+ new section"]]))}<div id="newsec" style="display:none">${fld("new_section", "New section name", "", inp("new_section"))}</div></div>`};
     case "log": return {title: "Devlog: this week", sub: "Added to this week's entry in docs/devlog.md (created if needed).", html:
       fld("done", "Done this week", "One per line.", area("done")) + fld("broke", "What broke or what you learned", "Optional.", area("broke")) +
