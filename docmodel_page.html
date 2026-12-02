@@ -64,7 +64,7 @@ svg text{fill:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI"
 .leaf{cursor:pointer}.leaf>rect.b{fill:var(--surface);stroke:var(--ring);stroke-width:1.2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.06))}
 .leaf>rect.band{rx:2}.leaf.facts>rect.band{fill:var(--facts)}.leaf.arch>rect.band{fill:var(--arch)}
 .leaf text.t{font-size:12.5px;font-weight:650}.leaf text.ty{font-size:11px;fill:var(--muted)}.leaf text.more{font-size:10.5px;fill:var(--faint)}
-.leaf:hover>rect.b{stroke:var(--faint)}.sel>rect.b{stroke:var(--ink)!important;stroke-width:2.2!important}
+.leaf:hover>rect.b{stroke:var(--faint)}.sel>rect.b{stroke:var(--kc,var(--ink))!important;stroke-width:2.2!important}
 .port{fill:var(--surface);stroke-width:1.4}.port.wired{fill:var(--ink)}.plab{font-size:11px;fill:var(--muted)}.plab .plpin{fill:var(--accent);opacity:.85}
 .edge{fill:none;stroke-width:1.6;opacity:.9}.edge.Signal{stroke:var(--sig)}.edge.Power{stroke:var(--pwr);stroke-width:2.2}.edge.Mechanical{stroke:var(--mech);stroke-dasharray:6 3}
 .edge.wc{stroke-width:2.2}.edge.estripe{stroke:#151515!important;stroke-dasharray:5 5}.edge.ecase{stroke:#8c8c8c!important;stroke-width:3.6}.edge.ecase.hot{stroke-width:5}
@@ -555,7 +555,8 @@ function showTopic(t) { panelAt(() => showTopic(t), "Topic:" + t);
     <h4>Subscribed by</h4><div class="links">${x.sub.map(n => `<span class="chip" data-node="${H(n)}">${H(n)}</span>`).join("") || `<span class="warnline">nobody</span>`}</div>
     ${SERVED && view === "software" ? (x.planned ? `<div class="links" style="margin-top:12px"><button class="act" data-form="ros_topic_edit" data-topic="${H(t)}">Rename / change type</button><button class="act dz" onclick="rsel={type:'topic',topic:'${H(t)}'};rosDelete()">Delete</button></div>` : `<div class="dsub" style="margin-top:12px">Used in the code: rename or remove it there.</div>`) : ""}`);
 }
-function markSel() { document.querySelectorAll(".leaf").forEach(g => g.classList.toggle("sel", g.dataset.part === selected));
+function markSel() { document.querySelectorAll(".leaf").forEach(g => { const on = g.dataset.part === selected; g.classList.toggle("sel", on);
+    const band = on && g.querySelector("rect.band"); if (band) g.style.setProperty("--kc", band.style.fill || band.getAttribute("fill")); else g.style.removeProperty("--kc"); });
   document.querySelectorAll(".cont[data-mv],.cont[data-chain]").forEach(g => g.classList.toggle("sel", (g.dataset.host || g.dataset.mv || g.dataset.chain.split(" ")[0]) === selected)); hot(selected); }
 
 // ------------------------------------------------------------------ diagrams
