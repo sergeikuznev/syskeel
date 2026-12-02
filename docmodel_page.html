@@ -555,8 +555,7 @@ function showTopic(t) { panelAt(() => showTopic(t), "Topic:" + t);
     <h4>Subscribed by</h4><div class="links">${x.sub.map(n => `<span class="chip" data-node="${H(n)}">${H(n)}</span>`).join("") || `<span class="warnline">nobody</span>`}</div>
     ${SERVED && view === "software" ? (x.planned ? `<div class="links" style="margin-top:12px"><button class="act" data-form="ros_topic_edit" data-topic="${H(t)}">Rename / change type</button><button class="act dz" onclick="rsel={type:'topic',topic:'${H(t)}'};rosDelete()">Delete</button></div>` : `<div class="dsub" style="margin-top:12px">Used in the code: rename or remove it there.</div>`) : ""}`);
 }
-function markSel() { document.querySelectorAll(".leaf").forEach(g => { const on = g.dataset.part === selected; g.classList.toggle("sel", on);
-    const band = on && g.querySelector("rect.band"); if (band) g.style.setProperty("--kc", band.style.fill || band.getAttribute("fill")); else g.style.removeProperty("--kc"); });
+function markSel() { document.querySelectorAll(".leaf").forEach(g => g.classList.toggle("sel", g.dataset.part === selected));
   document.querySelectorAll(".cont[data-mv],.cont[data-chain]").forEach(g => g.classList.toggle("sel", (g.dataset.host || g.dataset.mv || g.dataset.chain.split(" ")[0]) === selected)); hot(selected); }
 
 // ------------------------------------------------------------------ diagrams
@@ -870,7 +869,7 @@ async function drawParts(kinds, title, lead) {
     const a = abs[n.id], p = M.parts[n.id];
     const g = el("g", {class: `leaf ${p.source}`, transform: `translate(${a.x},${a.y})`}, root); g.dataset.part = n.id; tagMv(g, n.id, abs, false);
     el("rect", {class: "b", width: n.width, height: n.height, rx: 8}, g);
-    el("rect", {class: "band", x: 0, y: 8, width: 4, height: n.height - 16, style: `fill:${kindCol(partKind(p))}`}, g);
+    el("rect", {class: "band", x: 0, y: 8, width: 4, height: n.height - 16, style: `fill:${kindCol(partKind(p))}`}, g); g.style.setProperty("--kc", kindCol(partKind(p)));  // a selected part is outlined in this colour
     el("text", {x: 14, y: 20, class: "t"}, g).textContent = p.name;
     el("text", {x: 14, y: 35, class: "ty"}, g).textContent = p.type || "";
     const shownBase = new Set(n.ports.map(pt => pt.id.split("#")[0])), hidden = p.ports.filter(q => !q.missing && !shownBase.has(`${n.id}.${q.name}`)).length; if (hidden > 0) el("text", {x: 14, y: n.height - 7, class: "more"}, g).textContent = `+${hidden} port${hidden > 1 ? "s" : ""} not in this view`;
