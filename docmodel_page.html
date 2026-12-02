@@ -1124,7 +1124,7 @@ function decisions() {
 // Each top-level component of the assembly is clickable. It is the part whose attribute cad names it, or a part of the
 // same name (instance numbers like -1 and spaces ignored). Others are structure, and can be tied to a part in the panel.
 let cadSel = null;
-const cadNorm = s => String(s || "").toLowerCase().replace(/-\d+$/, "").replace(/[^a-z0-9]+/g, "");
+const cadNorm = s => String(s || "").toLowerCase().replace(/(-\d+|<\d+>)$/, "").replace(/[^a-z0-9]+/g, "");
 function cadPartFor(name) {
   const parts = Object.entries(M.parts).filter(([, p]) => p.depth >= 2);
   const tied = parts.find(([, p]) => (p.attrs || {}).cad === name);

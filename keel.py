@@ -1129,7 +1129,7 @@ def cmd_init(args):
         created.append("tools/doc-kit/ moved to tools/syskeel/ (hooks and the Pages workflow follow)")
     for extra in ("docmodel.py", "docmodel_page.html", "docserve.py", "docedit.py", "dockicad.py", os.path.join("vendor", "elk.bundled.js"),
                   os.path.join("vendor", "LICENSE-elkjs.md"), os.path.join("vendor", "three.bundle.js"), os.path.join("vendor", "LICENSE-three.md"), "README.md", os.path.join("docs", "PAGE.md"),
-                  os.path.join("docs", "TERMINAL.md"), os.path.join("docs", "HANDBOOK.md")):
+                  os.path.join("docs", "TERMINAL.md"), os.path.join("docs", "HANDBOOK.md"), os.path.join("docs", "CAD.md")):
         src = os.path.join(kit, extra)
         if os.path.exists(src):
             dst = os.path.join(home, "guides", os.path.basename(extra)) if extra.endswith(".md") and "LICENSE" not in extra \

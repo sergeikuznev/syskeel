@@ -57,6 +57,7 @@ only shows what your files say, and only writes what you typed.
 |---|---|
 | **[Using the page](docs/PAGE.md)** | the main guide: Setup, building the wiring, every view and form with annotated screenshots, and step-by-step workflows (first setup, adding a module, a test from your phone, idea to verified requirement, a failing test, a pin changed in CubeMX, the weekly review) |
 | [Using the terminal](docs/TERMINAL.md) | the few commands: install, hooks, the server, checks in CI, updating |
+| [The 3D view](docs/CAD.md) | setup: exporting the CAD assembly, matching components to parts, the SolidWorks macro that exports on every save |
 | [The handbook](docs/HANDBOOK.md) | the method: what each record is for, good and weak examples, how they connect, how to use the record afterwards, and how the system model is organised |
 | [examples/](examples/) | real output from two worked examples |
 

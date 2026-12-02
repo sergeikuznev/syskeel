@@ -665,8 +665,8 @@ Your CAD assembly, in the page. Export it from CAD as a `.glb` file and put it
 anywhere in the repo (e.g. `hardware/cad/rover.glb`); the **3D** tab appears.
 
 - **SolidWorks:** File › Save As › *Extended Reality (\*.glb)*. Suppress the
-  screws and other small hardware first, or the file gets big; tick Draco
-  compression if your version offers it.
+  screws and other small hardware first, or the file gets big. Leave Draco
+  compression off: the page cannot read it.
 - **Other CAD:** any `.glb` export works (Fusion, Onshape, FreeCAD, Blender).
 
 Drag to turn, scroll to zoom, right-drag to move, **Fit** to see it all.
@@ -681,6 +681,10 @@ Re-export after CAD changes, the way you re-import KiCad; ties hold as long
 as the component keeps its name. With several `.glb` files, pick one in the
 view. The static `system.html` carries the model inside it (up to 40 MB), so
 the file still opens on its own.
+
+**[The 3D setup guide](CAD.md)** covers it end to end: exporting, naming
+components so they match parts, and a SolidWorks macro that rewrites the
+`.glb` every time you save.
 
 ## 6. The records
 
