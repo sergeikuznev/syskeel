@@ -166,6 +166,52 @@ commits close it (`fixes #12`).
 **Common mistakes:** treating issues as a to-do list for everything; writing
 bugs without the expected behaviour, so nobody knows when it is fixed.
 
+### Status: where the work is
+
+| Status | Means | Use it |
+|---|---|---|
+| **Backlog** | Written down, not planned | Every new idea starts here |
+| **Todo** | You will do it soon | Keep it short: a handful at most |
+| **In progress** | Being worked on now | One or two at a time |
+| **In review** | Built, not yet confirmed | Waiting for its bench or rover test |
+| **Done** | Finished and confirmed | Its requirement is Verified, if it has one |
+| **Not planned** | Decided against | Close it this way rather than deleting; comment why |
+| **Duplicate** | Same as another issue | Name the other one in a comment |
+
+Every week or two, go through the Backlog and move a few to Todo.
+
+### How an issue moves the other records
+
+An issue is a piece of **work**; a requirement is a **promise** about the
+system; a decision records **why** one way was chosen. A done issue does not
+turn into a requirement: they live side by side and move together. Example:
+autonomous docking.
+
+| Issue status | What happens | Decision | Requirement |
+|---|---|---|---|
+| Backlog | "Autonomous docking" noted | none yet | none yet |
+| Todo | You commit to it | *Proposed*: AprilTag vs ArUco vs IR beacon | *Draft*: "The rover shall dock within 20 mm and 5°" |
+| In progress | Research, prototype, choose | *Accepted*: AprilTag | *Approved*: the numbers are settled |
+| In review | Docking works; test it on the rover | | test result: *Verified* or *Failed* |
+| Done | Test passed; close the issue | stays as the why | stays *Verified* |
+| Not planned | Feature dropped | *Rejected*, or never written | marked deleted, with the reason |
+
+- **An issue is not Done while its requirement is unverified.** Done means the
+  promise is proven, not that you stopped working on it. Closing an issue does
+  not verify anything; recording a test result does.
+- **The requirement says what, not how.** "Dock within 20 mm and 5°", not "dock
+  with AprilTag": the method is the decision, and can change without
+  rewriting the promise.
+- **Mention the requirement's ID in the issue** (`verifies GNC-004`): the page
+  then shows the issue on the requirement and the requirement on the issue.
+- **Small issues skip the chain.** A typo or a small tweak is Backlog to Done
+  with nothing else. The full chain is for features that change what the
+  system promises.
+- **Checks that come back belong elsewhere.** "Check the INA shunts" is an
+  issue once; the values go on the parts (details such as `shunt_ohm`), the
+  rule becomes a requirement, and the recheck after each change goes on the
+  checklist.
+
 ---
 
 ## 4. Decision
