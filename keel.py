@@ -1197,6 +1197,10 @@ def _move_from_doc_kit(target):
     """Projects from before 0.9 keep the tools in tools/doc-kit/. Move a project's tools/doc-kit/ out of the way (init copies a
     fresh tools/syskeel/), point the git hooks and the Pages workflow at keel.py, and update the README
     markers. Returns True when there was something to move."""
+    readme = os.path.join(target, "docs", "README.md")
+    if os.path.exists(readme) and any(k in read(readme) for k in ("doc-kit", "`doc serve`")):
+        write(readme, read(readme).replace("doc-kit:subsystems", "syskeel:subsystems").replace("`doc serve`", "`keel serve`")
+              .replace("How to use doc-kit", "How to use SysKeel"))
     old = os.path.join(target, "tools", "doc-kit")
     if not os.path.isdir(old):
         return False
@@ -1212,9 +1216,6 @@ def _move_from_doc_kit(target):
         text = read(wf_old).replace("tools/doc-kit/doc.py", "tools/syskeel/keel.py").replace("doc-kit page", "SysKeel page")
         write(os.path.join(target, ".github", "workflows", "syskeel-pages.yml"), text)
         os.remove(wf_old)
-    readme = os.path.join(target, "docs", "README.md")
-    if os.path.exists(readme) and "doc-kit:subsystems" in read(readme):
-        write(readme, read(readme).replace("doc-kit:subsystems", "syskeel:subsystems"))
     return True
 
 

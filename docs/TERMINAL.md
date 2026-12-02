@@ -162,20 +162,3 @@ Projects set up before 0.5 had its files loose in `tools/`: `init` moves
 them into `tools/syskeel/` (your own files in `tools/` are left alone), updates
 the hooks and the Pages workflow, and the shortcut must then point at
 `tools/syskeel/keel.py`.
-
----
-
-## 8. What moved to the page
-
-Earlier versions asked questions in the terminal. Each of those is now a form
-on the page, writing the same files:
-
-| Was | Now |
-|---|---|
-| `doc` (menu), `doc idea`, `doc bug`, `doc decision`, `doc req`, `doc fault`, `doc procedure`, `doc check`, `doc log` | **+ New** |
-| `doc test ID` | **Record test** on the requirement |
-| `doc update ID` | **Edit**, **Mark deleted**, **Change status** on the record |
-| `doc model setup` | **Setup**: subsystems, boards, ROS2 code folders |
-| writing `<name>_arch.sysml` by hand | **+ Part** and wiring in Electrical and Power; ROS plans in Software |
-| editing the subsystem lists in `docs/README.md` and the issue forms | **Setup → Subsystems** |
-| `doc tidy` | not needed: requirements are always written into their subsystem's section |
