@@ -384,6 +384,21 @@ class Server:
             added = [l[6:] for l in preview.splitlines() if l.startswith("- [ ] ")]
             n = len(added)
             msg = (f"doc: checklist line ({added[0][:50]})" if n == 1 else f"doc: {n} checklist lines in {sec}") + (f"\n\nWhy: {why}" if why else "")
+        elif op in ("doc_edit", "doc_delete"):  # free-text docs: procedures, docs/README.md, the devlog
+            rel = need("file").replace("\\", "/")
+            ok = rel in ("docs/README.md", "docs/devlog.md") or (rel.startswith("docs/procedures/") and rel.endswith(".md") and "/" not in rel[len("docs/procedures/"):])
+            path = os.path.join(self.root, rel)
+            if not ok or not os.path.isfile(path):
+                raise doc.OpError(f"{rel} cannot be edited on the page")
+            if op == "doc_edit":
+                text = str(f.get("text") or "").replace("\r\n", "\n").rstrip() + "\n"
+                if text.strip() == open(path, encoding="utf-8").read().strip():
+                    raise doc.OpError("No change.")
+                writes, preview, msg = [(path, text)], text[:400], f"doc: edit {os.path.basename(rel)}"
+            else:
+                if not rel.startswith("docs/procedures/"):
+                    raise doc.OpError("Only procedures can be deleted")
+                writes, preview, msg = [(path, None)], f"delete {rel}", f"doc: delete procedure {os.path.basename(rel)}"
         elif op == "check_delete":
             writes, preview = D.op_check_delete(need("section"), need("item"))
             msg = f"doc: remove checklist line ({need('item')[:50]})"

@@ -1786,7 +1786,7 @@ def collect_extras(root, m, with_issues=True):
     groups = [("Project", os.path.join(root, "docs"), ["README.md", "requirements.md", "fdir.md", "devlog.md"]),
               ("Procedures", os.path.join(root, "docs", "procedures"), None),
               ("Interfaces", os.path.join(root, "docs", "icd"), None),
-              ("How to use SysKeel", os.path.join(here, "guides"), ["README.md", "PAGE.md", "TERMINAL.md", "HANDBOOK.md"])]
+              ("How to use SysKeel", os.path.join(here, "guides"), ["README.md", "PAGE.md", "TERMINAL.md", "HANDBOOK.md", "CAD.md"])]
     for group, folder, names in groups:
         if not os.path.isdir(folder):
             continue
@@ -1795,13 +1795,16 @@ def collect_extras(root, m, with_issues=True):
             path = os.path.join(folder, f)
             if not os.path.isfile(path):
                 continue
-            body, heads = md_html(open(path, encoding="utf-8").read())
+            src = open(path, encoding="utf-8").read()
+            body, heads = md_html(src)
             if group == "How to use SysKeel":
                 # screenshots live in the SysKeel repo, not in every project
                 body = re.sub(r'src="(?:\./)?(?:docs/)?images/', f'src="{GUIDE_IMAGES}', body)
             title = next((h[1] for h in heads if h[0] == 1), f[:-3].replace("_", " "))
             docs.append({"group": group, "file": os.path.relpath(path, root) if group != "How to use SysKeel" else f"syskeel/{f}",
-                         "title": title, "html": body, "toc": [h for h in heads if h[0] in (2, 3)]})
+                         "title": title, "html": body, "toc": [h for h in heads if h[0] in (2, 3)],
+                         # free-text docs can be edited on the page; records with their own forms cannot
+                         **({"src": src} if group == "Procedures" or (group == "Project" and f in ("README.md", "devlog.md")) else {})})
     media, media_folders = [], []
     mdir = os.path.join(root, "docs", "media")
     if os.path.isdir(mdir):
