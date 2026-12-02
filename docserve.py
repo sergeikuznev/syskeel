@@ -374,8 +374,10 @@ class Server:
             preview = f"before: {D.join_row(row)}\nafter:  {D.join_row(new)}"
             msg = f"doc: update {fid}"
         elif op == "procedure":
+            st = f.get("steps")
+            steps = [{"text": str(x.get("text") or "").strip(), "photo": str(x.get("photo") or "").strip()} for x in st] if isinstance(st, list) else lines("steps")
             writes, preview = D.op_procedure(need("title"), f.get("applies", "").strip(), f.get("duration", "").strip(),
-                                             lines("needs"), lines("steps"), lines("warnings"), f.get("photo", "").strip())
+                                             lines("needs"), steps, lines("warnings"), f.get("photo", "").strip())
             msg = f"doc: procedure {need('title')}"
         elif op == "check":
             sec = (f.get("new_section") or "").strip() if f.get("section") == "+new" else f.get("section", "")

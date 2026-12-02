@@ -1797,6 +1797,7 @@ def collect_extras(root, m, with_issues=True):
                 continue
             src = open(path, encoding="utf-8").read()
             body, heads = md_html(src)
+            body = body.replace('src="../media/', 'src="media/')  # written for GitHub (relative to the doc); the page serves media/ at its root
             if group == "How to use SysKeel":
                 # screenshots live in the SysKeel repo, not in every project
                 body = re.sub(r'src="(?:\./)?(?:docs/)?images/', f'src="{GUIDE_IMAGES}', body)

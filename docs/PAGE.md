@@ -956,8 +956,8 @@ lists it.
 | Test result | requirement, passed/failed, what you measured, evidence (upload), date | the requirement's status and evidence |
 | Fault | what fails, effect, detection, response, recovery, severity, covering requirement | `docs/fdir.md`, next FM-ID |
 | Decision | title, status, related IDs, what it replaces, context, options with pros and cons, the decision, deciding factor, consequences | `docs/decisions/NNN-title.md` |
-| Procedure | title, applies to, time, tools and parts, steps, warnings, photo | `docs/procedures/<title>.md` |
-| Edit a doc | **Edit** above a procedure, `docs/README.md` or the devlog in Docs: the Markdown in a large box. Procedures also have **Delete** | the file, one commit. Requirements, faults and decisions keep their own forms |
+| Procedure | title, applies to (picked from parts and requirements), time, tools, steps (each with an optional photo, shown under the step), warnings | `docs/procedures/<title>.md` |
+| Edit a doc | **Edit** above a procedure, `docs/README.md` or the devlog in Docs: the Markdown in a large box. **Insert photo** uploads a picture and puts it under the step the cursor is on. Procedures also have **Delete** | the file, one commit. Requirements, faults and decisions keep their own forms |
 | Checklist lines | one or more checks (one per line), why, section; or ✕ on a line to remove it | `docs/procedures/pre_power_checklist.md`; the reason goes in the commit message. In Docs the checklist has tick boxes (kept in your browser) and Clear buttons per section and for all |
 | Devlog | done, broke or learned, next, media | this week's entry in `docs/devlog.md` |
 | Edit requirement | status, text, rationale or method; *Mark deleted* asks why | the row, plus a line in the change log |

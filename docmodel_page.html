@@ -110,6 +110,8 @@ aside h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:va
 .sgroup{margin:22px 0 10px;display:flex;align-items:baseline;gap:10px}.sgroup h3{margin:0;font-size:15px}.sgroup .c{color:var(--faint);font-size:12.5px}
 .rgrid{display:grid;grid-template-columns:1fr;gap:12px}
 .dochead{display:flex;align-items:center;gap:8px;margin-bottom:8px}.dochead .sp{flex:1}.modal .box.wide{width:min(1000px,96vw)}textarea.mdedit{display:block;width:100%;box-sizing:border-box;color:var(--ink)!important;padding:12px 14px;min-height:60vh;font-family:var(--mono,ui-monospace,monospace);font-size:13px;line-height:1.5}
+.srow{grid-template-columns:24px 1fr auto auto auto!important;align-items:center}.srow .sn{color:var(--muted);text-align:right}.srow .sph{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prose li img{display:block;max-width:min(460px,100%);margin:8px 0 4px;border-radius:8px;cursor:zoom-in}
 .cktools{display:flex;align-items:center;gap:8px;margin:14px 0 4px}.cktools .sp,.ckhead .sp{flex:1}.ckhead{display:flex;align-items:center;gap:10px;border-top:1px solid var(--hair);margin-top:18px;padding-top:10px}.ckhead h2{margin:0!important;border:0!important;padding:0!important}
 .ckrow{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer}.ckrow:hover{background:var(--sunk)}.ckrow input{width:17px!important;height:17px;flex:none;accent-color:var(--good);cursor:pointer}.ckrow span{flex:1}.ckrow.on span{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
 .ckdel{border:0;background:none;color:var(--faint);opacity:0;padding:2px 6px}.ckrow:hover .ckdel{opacity:1}.ckdel:hover{color:var(--crit-ink)}.dzb{background:var(--crit)!important;border-color:var(--crit)!important;color:#fff!important}
@@ -1489,7 +1491,9 @@ function docsPage() {
     else if (/\.md(#.*)?$/.test(href) && !/^https?:/.test(href)) { const name = href.split("#")[0].split("/").pop(), i = ds.findIndex(x => x.file.split("/").pop() === name);
       if (i >= 0) a.onclick = ev => { ev.preventDefault(); keepScroll(); curDoc = i; docsPage(); restoreScroll(); }; else a.target = "_blank"; }
     else a.target = "_blank"; });
-  $("#prose").querySelectorAll("img").forEach(img => { const src = img.getAttribute("src") || ""; if (src.startsWith("media/") || src.startsWith("./media/")) img.style.cursor = "zoom-in"; });
+  const docPics = [...$("#prose").querySelectorAll("img")].map(img => (img.getAttribute("src") || "").replace(/^\.?\/?media\//, "")).filter(f => mediaByFile[f]);
+  $("#prose").querySelectorAll("img").forEach(img => { const src = img.getAttribute("src") || ""; if (src.startsWith("media/") || src.startsWith("./media/")) { img.style.cursor = "zoom-in";
+    const f = src.replace(/^\.?\/?media\//, ""); if (mediaByFile[f]) img.onclick = () => lightbox(f, docPics); } });  // a doc's photos open in the viewer, with arrows between them
   wire($("#prose"));
 }
 
@@ -1620,10 +1624,13 @@ const area = (k, v = "", ph = "One item per line") => `<textarea name="${k}" pla
 const relOpts = () => [...M.requirements.filter(r => r.status !== "Deleted").map(r => [r.id, `${r.id} · ${r.text.slice(0, 70)}`]),
   ...M.faults.map(f => [f.id, `${f.id} · ${f.failure.slice(0, 70)}`]),
   ...(M.issues || []).filter(i => i.state === "open").map(i => ["#" + i.number, `#${i.number} · ${i.title.slice(0, 70)}`])];
-const relPick = (k, v) => `<div class="relpick"><input type="hidden" name="${k}" value="${H(v || "")}"><div class="rchips"></div><select data-relsel><option value="">+ Add a requirement, fault or issue…</option>${opt(relOpts(), "")}</select></div>`;
+const appliesOpts = () => [...leafParts().map(p => [short(p.path), `${short(p.path)}${p.doc ? " · " + p.doc.slice(0, 60) : ""}`]),
+  ...M.requirements.filter(r => r.status !== "Deleted").map(r => [r.id, `${r.id} · ${r.text.slice(0, 70)}`])];
+const RELSETS = {rel: [relOpts, "+ Add a requirement, fault or issue…"], applies: [appliesOpts, "+ Add a part or requirement…"]};
+const relPick = (k, v, set = "rel") => `<div class="relpick" data-set="${set}"><input type="hidden" name="${k}" value="${H(v || "")}"><div class="rchips"></div><select data-relsel><option value="">${RELSETS[set][1]}</option>${opt(RELSETS[set][0](), "")}</select></div>`;
 function wireRel(box) {
   const hid = box.querySelector("input[type=hidden]"), chips = box.querySelector(".rchips"), s = box.querySelector("select[data-relsel]");
-  const vals = () => hid.value.split(",").map(x => x.trim()).filter(Boolean), label = Object.fromEntries(relOpts());
+  const vals = () => hid.value.split(",").map(x => x.trim()).filter(Boolean), label = Object.fromEntries(RELSETS[box.dataset.set || "rel"][0]());
   const draw = () => { [...s.options].forEach(o => o.hidden = !!o.value && vals().includes(o.value)); chips.innerHTML = vals().map(x => `<span class="chip rchip" title="${H(label[x] || x)}">${H(x)}<button type="button" data-x="${H(x)}" aria-label="Remove">✕</button></span>`).join("");
     chips.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { hid.value = vals().filter(x => x !== b.dataset.x).join(", "); draw(); }); };
   s.addEventListener("change", () => { const x = s.value; if (x && !vals().includes(x)) hid.value = [...vals(), x].join(", "); s.value = ""; draw(); });
@@ -1799,13 +1806,15 @@ function formSpec(kind, d) {
       `<div class="dsub" style="margin-bottom:8px">${H(r.text)}</div><div class="cklist">${Object.entries(groups).map(([g, ps]) => `<div class="g">${H(g)}</div>` + ps.map(p => `<label><input type="checkbox" name="parts[]" value="${H(p.path)}" ${r.parts.includes(p.path) ? "checked" : ""} style="width:auto;margin-right:6px">${H(p.name)}${p.doc ? ` <span style="color:var(--faint)">${H(p.doc.slice(0, 40))}</span>` : ""}</label>`).join("")).join("") || "No parts yet."}</div>`, extra: {rid: r.id}}; }
     case "procedure": return {title: "New procedure", sub: "Written to docs/procedures/. Steps someone else can follow without you.", html:
       fld("title", "What is this the procedure for?", 'e.g. "mounting a motor thermistor"', inp("title")) +
-      `<div class="two">${fld("applies", "Applies to (part / requirement)", "Optional.", inp("applies"))}${fld("duration", "Rough time it takes", "Optional.", inp("duration"))}</div>` +
-      fld("needs", "Tools and parts needed", "Optional. One per line.", area("needs")) + fld("steps", "Steps, in order", "Write each step as an action. One per line.", area("steps")) +
-      fld("warnings", "Warnings (what breaks if skipped)", "Optional. One per line.", area("warnings")) +
-      fld("photo", "Photo", "Optional. Upload puts it in docs/media/.", inp("photo") + `<label class="act" style="display:inline-block;margin-top:6px">Upload<input type="file" accept="image/*,video/*" data-upto="photo" style="display:none"></label>`)};
+      fld("applies", "Applies to", "Optional. Parts and requirements this procedure is for.", relPick("applies", "", "applies")) +
+      fld("duration", "Rough time it takes", "Optional.", inp("duration")) +
+      fld("needs", "Tools and parts needed", "Optional. One per line.", area("needs")) +
+      `<div class="fld"><label>Steps, in order</label><div class="hint">Each step as an action. Add a photo to a step to show it; it appears under that step.</div><div id="steps"></div><button class="act" id="addstep" type="button">+ Step</button></div>` +
+      fld("warnings", "Warnings (what breaks if skipped)", "Optional. One per line.", area("warnings")), wide: true};
     case "doc_edit": { const doc = (M.docs || []).find(x => x.file === d.file);
       return {title: `Edit ${doc.title}`, sub: `Markdown, saved to ${H(doc.file)} as one commit. # is a heading, - a bullet, 1. a numbered step.`, wide: true, html:
-        area("text", doc.src, "").replace("<textarea", '<textarea class="mdedit" spellcheck="true"'), extra: {file: doc.file}}; }
+        area("text", doc.src, "").replace("<textarea", '<textarea class="mdedit" spellcheck="true"') +
+        `<label class="act" style="display:inline-block;margin-top:8px" title="Uploads the photo and puts it under the line the cursor is on">Insert photo<input type="file" id="mdpic" accept="image/*,video/*" style="display:none"></label>`, extra: {file: doc.file}}; }
     case "check": return {title: "Add checklist lines", sub: "Added to the pre-power checklist. The reason is kept in the commit message (git history), not in the file.", html:
       fld("item", "Checks, one per line, each something you can tick", 'e.g. "All terminal block wires have ferrules (tug test)"', area("item")) +
       fld("why", "Why it was added (what broke or nearly broke)", "Optional, but it is the only record of why the line exists.", inp("why")) +
@@ -1971,6 +1980,23 @@ function openForm(kind, data = {}) {
   $("#fcancel").onclick = () => m.remove();
   const frm = $("#frm");
   frm.querySelectorAll(".relpick").forEach(wireRel);
+  if ($("#mdpic")) $("#mdpic").onchange = async () => {  // upload, then put the image under the line the cursor is on (indented, so it stays in a step)
+    const file = $("#mdpic").files[0]; if (!file) return; const u = await upload(file); if (!u) return;
+    const t = frm.text, end = t.value.indexOf("\n", t.selectionStart), at = end < 0 ? t.value.length : end;
+    const line = t.value.slice(t.value.lastIndexOf("\n", t.selectionStart - 1) + 1, at), ind = /^\s*(\d+\.|[-*])\s/.test(line) ? "   " : "";
+    const ins = `\n${ind}![${file.name.replace(/\.[^.]+$/, "")}](../media/${u.file})`;
+    t.value = t.value.slice(0, at) + ins + t.value.slice(at); t.selectionStart = t.selectionEnd = at + ins.length; t.focus(); toast(u.message); };
+  if ($("#steps")) {  // procedure steps: text, plus an optional photo each
+    const renum = () => $("#steps").querySelectorAll(".srow .sn").forEach((n, i) => n.textContent = i + 1 + ".");
+    const addStep = () => { $("#steps").insertAdjacentHTML("beforeend", `<div class="prow srow"><span class="sn"></span><input data-st placeholder="e.g. Clip the thermistor to the motor can with the bracket">
+        <label class="act" title="Add a photo to this step">Photo<input type="file" accept="image/*,video/*" style="display:none"></label><span class="sph dsub"></span><button class="act dz" type="button" data-rm title="Remove this step">✕</button></div>`);
+      const r = $("#steps").lastElementChild, f = r.querySelector("input[type=file]");
+      f.onchange = async () => { const file = f.files[0]; if (!file) return; r.querySelector(".sph").textContent = "Uploading…";
+        const u = await upload(file); r.dataset.photo = u ? u.file : ""; r.querySelector(".sph").innerHTML = u ? `📷 ${H(u.file)}` : ""; };
+      r.querySelector("[data-rm]").addEventListener("click", () => setTimeout(renum)); renum(); r.querySelector("[data-st]").focus(); };
+    $("#addstep").onclick = addStep; addStep();
+    $("#steps").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches("[data-st]")) { ev.preventDefault(); addStep(); } });
+  }
   // dependent fields
   const fv = $("#fv");
   const drawFv = () => { if (!fv) return; const fieldv = frm.field.value, r = reqById[data.rid], dec = M.decisions.find(x => x.num === data.num);
@@ -2060,6 +2086,7 @@ function openForm(kind, data = {}) {
     frm.querySelectorAll("input[type=checkbox][name]").forEach(cb => { if (!cb.name.endsWith("[]")) o[cb.name] = cb.checked; });
     if ((kind === "part" || kind === "template") && $("#prows")) o.ports = [...frm.querySelectorAll("#prows > .prow")].map(r => ({name: r.querySelector("[data-pn]").value.trim(), type: r.querySelector("[data-pt]").value, was: r.dataset.was || "", attrs: kvCollect(r.querySelector(".kvbox"))}));
     if ($("#pattr")) o.attrs = kvCollect($("#pattr"));
+    if (kind === "procedure") o.steps = [...document.querySelectorAll("#steps .srow")].map(r => ({text: r.querySelector("[data-st]").value.trim(), photo: r.dataset.photo || ""})).filter(x => x.text || x.photo);
     if ("wcolor" in o) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "color"), ...(o.wcolor ? [{key: "color", value: o.wcolor}] : [])]; delete o.wcolor; }
     if (kind === "part" && o.pkind) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "kind"), {key: "kind", value: o.pkind}]; delete o.pkind; }
     if (kind === "ros_paths" && !o.paths) o.paths = [];

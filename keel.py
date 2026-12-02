@@ -517,11 +517,16 @@ def op_procedure(title, applies, duration, needs, steps, warnings, photo):
     out.append(f"- **Last updated:** {today()}")
     if needs:
         out += ["", "## You need"] + [f"- {x}" for x in needs]
-    out += ["", "## Steps"] + [f"{i}. {s_}" for i, s_ in enumerate(steps, 1)]
+    out += ["", "## Steps"]
+    for i, s_ in enumerate(steps, 1):  # a step is text, or {"text", "photo"}: the photo goes under its step
+        t, ph = (s_.get("text", ""), s_.get("photo", "")) if isinstance(s_, dict) else (s_, "")
+        out.append(f"{i}. {t or 'See the photo.'}")
+        if ph:
+            out.append(f"   ![Step {i}](../media/{ph})")
     for w in warnings:
         out += ["", f"> **Warning:** {w}"]
     if photo:
-        out += ["", "## Photos", f"`media/{photo}`"]
+        out += ["", f"![{title}](../media/{photo})"]
     text = "\n".join(out) + "\n"
     return [(path, text)], text
 
