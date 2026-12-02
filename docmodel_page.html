@@ -48,7 +48,7 @@ nav button:hover{background:var(--sunk)}nav button.on{background:var(--accent-so
 nav button .dot{width:8px;height:8px;border-radius:2px;flex:none}nav button .n{margin-left:auto;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
 main{overflow:auto;min-width:0;position:relative}
 .page{padding:22px 26px 60px;max-width:1180px}.page h2{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}.page .lead{color:var(--muted);margin:0 0 18px;max-width:760px}
-.diagram{position:absolute;inset:0;display:flex;flex-direction:column}
+.diagram{position:absolute;inset:0;display:flex;flex-direction:column}.cad3d{position:relative;cursor:grab;background:radial-gradient(ellipse at 50% 40%,#15191d,#050607 75%)}.cad3d canvas{display:block}.cadtip{position:absolute;display:none;pointer-events:none;z-index:5;padding:6px 9px;background:var(--surface);border:1px solid var(--hair);border-radius:3px;font-size:12px;white-space:nowrap}.cadtip span{display:block;color:var(--accent);font-family:var(--mono,monospace);font-size:11px;margin-top:2px}.cadtip span.dim{color:var(--faint)}.cadmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:40px;text-align:center}
 .dtool{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--hair);background:var(--surface)}
 .dtool>div:first-child{min-width:0;flex:1 1 auto}.dtool h2{font-size:15px;margin:0}.dtool .lead{color:var(--muted);font-size:12.5px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dtool .legend{flex:none}.dtool .legend span{white-space:nowrap}
 .dtool .sp{flex:0}.btn{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:7px;border:1px solid var(--hair);background:var(--surface);color:var(--ink);cursor:pointer}
@@ -301,6 +301,7 @@ aside.open{position:fixed;inset:0;width:auto;z-index:30}aside .in{width:auto}.pa
 <header><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div><div class="counters" id="counters"></div></header>
 <div class="shell"><nav id="nav"></nav><main id="main"></main><aside id="drawer"><div class="in" id="drawer-in"></div></aside></div>
 <script>/*__ELK__*/</script>
+<script>/*__THREE__*/</script>
 <script>
 let M = __DATA__;
 const SERVED = !!M.served;
@@ -341,13 +342,14 @@ const NAVI = {  // [colour = the main colour of what the tab shows, 16px line ic
   bom: ["var(--muted)", "M2 4h12M2 8h12M2 12h12"],
   issues: ["var(--good)", "M8 2a6 6 0 100 12A6 6 0 008 2zM8 6.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"],
   docs: ["var(--muted)", "M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3M5.5 8h5M5.5 10.5h5"],
-  media: ["var(--arch)", "M1.5 3h13v10h-13zM1.5 11l4-3.5 3 2.5 2-1.5 4 3"]};
+  media: ["var(--arch)", "M1.5 3h13v10h-13zM1.5 11l4-3.5 3 2.5 2-1.5 4 3"],
+  cad: ["var(--ink)", "M8 1.5l6 3.25v6.5L8 14.5l-6-3.25v-6.5zM2 4.75L8 8l6-3.25M8 8v6.5"]};
 const navIcon = id => { const [c, d] = NAVI[id] || ["var(--faint)", "M4 4h8v8H4z"]; return `<svg class="navi" viewBox="0 0 16 16" width="16" height="16"><path d="${d}" fill="none" stroke="${c}" stroke-width="1.2" stroke-linecap="square" stroke-linejoin="miter"/></svg>`; };
 const VIEWS = [
   ["Model", [["overview", "Overview", null, () => M.problems.length + M.gaps.length || ""], ...(SERVED ? [["setup", "Setup", null, () => ""]] : [])]],
   ["Views", [["system", "System", "var(--ink)", () => M.subsystems.length], ["electrical", "Electrical", "var(--sig)", () => kindCount("Signal")],
              ["power", "Power", "var(--pwr)", () => kindCount("Power")],
-             ["software", "Software (ROS2)", "var(--arch)", () => M.nodes.length]]],
+             ["software", "Software (ROS2)", "var(--arch)", () => M.nodes.length], ...(M.cad && M.cad.file ? [["cad", "3D", "var(--ink)", () => ""]] : [])]],
   ["Records", [["interfaces", "Interfaces (ICD)", null, () => M.icd.length], ["requirements", "Requirements", null, () => M.requirements.length],
                ["faults", "Faults (FDIR)", null, () => M.faults.length], ["decisions", "Decisions", null, () => M.decisions.length],
                ["budget", "Power & checks", null, () => (M.gaps || []).filter(g => g.kind === "power" || g.kind === "electrical").length || ""], ["bom", "BOM", null, () => (M.bom?.rows || []).length]]],
@@ -356,7 +358,7 @@ const VIEWS = [
 ];
 let view = "overview", focus = null, selected = null, editing = SERVED, pend = null;
 function chrome() {
-  document.body.dataset.diagram = ["system", "electrical", "power", "software"].includes(view) ? "1" : "";  // diagram views: the panel floats over the canvas
+  document.body.dataset.diagram = ["system", "electrical", "power", "software", "cad"].includes(view) ? "1" : "";  // diagram views: the panel floats over the canvas
   $("#title").textContent = M.name;
   $("#subtitle").textContent = `${Object.keys(M.parts).length - 1} parts · ${conns.length} connections · built ${(M.built || "").replace("T", " ")}${SERVED ? " · live" : ""}`;
   const verified = M.requirements.filter(r => r.status === "Verified").length;
@@ -1111,6 +1113,92 @@ function decisions() {
       <div class="links" style="margin-top:10px">${d.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${d.reqs.map(x => reqChip(reqById[x])).join("")}
       ${SERVED ? `<button class="act" data-form="update_decision" data-num="${d.num}">Change status</button>` : ""}</div></div></div>`).join("") || `<div class="empty">No decisions yet.</div>`}`);
 }
+// ------------------------------------------------------------------ 3D: a .glb exported from CAD (SolidWorks: Save As › Extended Reality *.glb)
+// Each top-level component of the assembly is clickable. It is the part whose attribute cad names it, or a part of the
+// same name (instance numbers like -1 and spaces ignored). Others are structure, and can be tied to a part in the panel.
+let cadSel = null;
+const cadNorm = s => String(s || "").toLowerCase().replace(/-\d+$/, "").replace(/[^a-z0-9]+/g, "");
+function cadPartFor(name) {
+  const parts = Object.entries(M.parts).filter(([, p]) => p.depth >= 2);
+  const tied = parts.find(([, p]) => (p.attrs || {}).cad === name);
+  if (tied) return tied[0];
+  const n = cadNorm(name);
+  const hit = n && parts.find(([k, p]) => [short(k), (p.attrs || {}).part_number, p.doc].some(x => x && cadNorm(x) === n));
+  return hit ? hit[0] : null;
+}
+function showCadComp(name) { panelAt(() => showCadComp(name), "Cad:" + name);
+  const opts = Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, k.split(".").slice(1).join(".")]);
+  openDrawer(`<div class="dsub">3D component</div><div class="dh">${H(name)}</div>
+    <p class="dsub" style="margin:0 0 12px">Not tied to a part: it is shown as structure. Tie it to the part it is, and clicking it opens that part.</p>
+    ${SERVED ? `<div class="fld"><label>Part</label>${sel("cadpart", opts, "")}</div><div class="links"><button class="act" id="cadtie">Tie to this part</button></div>` : ""}`);
+  const b = $("#cadtie");
+  if (b) { document.querySelectorAll("#drawer select").forEach(s => enhanceSelect(s));
+    b.onclick = async () => { const path = $("#drawer select[name=cadpart]").value;
+      try { const r = await post("api/apply/cad_link", {path, cad: name}); toast(r.message); await refreshModel(); if (window.syncNow) syncNow(); } catch (e) { toast(e.message, true); } }; }
+}
+function drawCad() {
+  const c = M.cad || {};
+  const pick = SERVED && (c.files || []).length > 1 ? `<select id="cadfile">${c.files.map(f => `<option${f === c.file ? " selected" : ""}>${H(f)}</option>`).join("")}</select>` : "";
+  $("#main").innerHTML = `<div class="diagram"><div class="dtool"><div><h2>3D</h2><p class="lead">The CAD model <span class="mono">${H(c.file || "")}</span>. Drag to turn, scroll to zoom, right-drag to move. Click a component to open its part.</p></div>
+    <div class="dbtns">${pick}${G(`<button class="btn" id="cadfit" title="Show the whole model">Fit</button>`)}</div></div>
+    <div class="canvas cad3d" id="cad3d"><div class="cadtip" id="cadtip"></div><div class="cadmsg" id="cadmsg">Loading the model…</div></div></div>`;
+  const fs = $("#cadfile");
+  if (fs) fs.onchange = async () => { try { const r = await post("api/apply/cad_file", {file: fs.value}); toast(r.message); await refreshModel(); } catch (e) { toast(e.message, true); } };
+  const box = $("#cad3d"), msg = $("#cadmsg"), tip = $("#cadtip");
+  if (!c.file) { msg.textContent = "No 3D model in this repo. Export your assembly from CAD as .glb (SolidWorks: File › Save As › Extended Reality *.glb) and put it in the repo."; return; }
+  if (!window.THREE || !THREE.GLTFLoader) { msg.textContent = "The 3D library did not load. Run keel init to update SysKeel."; return; }
+  const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.85;
+  box.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, 0.001, 1000);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x30343a, 0.25)); scene.add(cam);
+  if (THREE.RoomEnvironment) { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture; }  // so metal shows
+  const key = new THREE.DirectionalLight(0xffffff, 0.55); key.position.set(1, 1.5, 2); cam.add(key);
+  const ctl = new THREE.OrbitControls(cam, renderer.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.12;
+  const resize = () => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  const ro = new ResizeObserver(resize); ro.observe(box); resize();
+  let comps = [], hover = null, root = null;
+  const accent = new THREE.Color(getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#5ac8f5");
+  const paint = () => comps.forEach(k => { const on = k === cadSel ? 0.32 : k === hover ? 0.16 : 0;
+    k.mats.forEach(m => { m.emissive.copy(on ? accent : k.part ? new THREE.Color(0) : new THREE.Color(0)); m.emissiveIntensity = on; }); });
+  const fit = () => { if (!root) return; const b = new THREE.Box3().setFromObject(root), s = b.getSize(new THREE.Vector3()), ctr = b.getCenter(new THREE.Vector3());
+    const r = Math.max(s.x, s.y, s.z) || 1; ctl.target.copy(ctr); cam.near = r / 1000; cam.far = r * 100;
+    cam.position.copy(ctr).add(new THREE.Vector3(1, 0.7, 1.2).normalize().multiplyScalar(r * 2.3)); cam.updateProjectionMatrix(); ctl.update(); };
+  $("#cadfit").onclick = fit;
+  const done = gltf => {
+    msg.remove(); root = gltf.scene; scene.add(root);
+    const J = gltf.parser.json, src = o => { const a = gltf.parser.associations.get(o); return a && a.nodes !== undefined ? J.nodes[a.nodes] : null; };
+    let top = root; while (top.children.filter(x => !x.isCamera).length === 1 && !top.children.find(x => !x.isCamera).isMesh) top = top.children.find(x => !x.isCamera);
+    const named = {};
+    top.children.filter(o => !o.isCamera).forEach(o => { const n = src(o); if (n && n.name && n.mesh !== undefined && !(n.mesh in named)) named[n.mesh] = n.name; });
+    top.children.filter(o => !o.isCamera).forEach((o, i) => {
+      const n = src(o) || {}, name = n.name || (n.mesh in named ? named[n.mesh] + " (copy)" : o.name || `component ${i + 1}`), mats = [];
+      o.traverse(x => { if (x.isMesh) { x.material = Array.isArray(x.material) ? x.material.map(m => m.clone()) : x.material.clone(); [].concat(x.material).forEach(m => m.emissive && mats.push(m)); } });
+      comps.push({obj: o, name, part: cadPartFor(n.name || ""), mats});
+    });
+    fit(); paint();
+  };
+  const fail = e => { msg.textContent = "Could not read the model: " + (e && e.message || e); };
+  const loader = new THREE.GLTFLoader();
+  if (window.CADDATA) { const bin = atob(CADDATA), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); loader.parse(buf.buffer, "", done, fail); }
+  else loader.load("api/cad?file=" + encodeURIComponent(c.file), done, undefined, fail);
+  const ray = new THREE.Raycaster(), at = e => { const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+    const hit = ray.intersectObjects(comps.map(k => k.obj), true)[0]; if (!hit) return null;
+    let o = hit.object; while (o && !comps.find(k => k.obj === o)) o = o.parent; return comps.find(k => k.obj === o) || null; };
+  renderer.domElement.addEventListener("pointermove", e => { if (e.buttons) return; const k = at(e);
+    if (k !== hover) { hover = k; paint(); renderer.domElement.style.cursor = k ? "pointer" : "grab"; }
+    if (k) { const r = box.getBoundingClientRect(); tip.style.display = "block"; tip.style.left = e.clientX - r.left + 14 + "px"; tip.style.top = e.clientY - r.top + 12 + "px";
+      tip.innerHTML = `<b>${H(k.name)}</b>${k.part ? `<span>${H(k.part.split(".").slice(1).join("."))}</span>` : `<span class="dim">structure</span>`}`; }
+    else tip.style.display = "none"; });
+  renderer.domElement.addEventListener("pointerleave", () => { hover = null; tip.style.display = "none"; paint(); });
+  let down = null;
+  renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return; const k = at(e);
+    cadSel = k; paint(); if (!k) return closeDrawer(); if (k.part) showPart(k.part); else showCadComp(k.name); });
+  (function loop() { if (!box.isConnected) { ro.disconnect(); ctl.dispose(); renderer.dispose(); return; } ctl.update(); renderer.render(scene, cam); requestAnimationFrame(loop); })();
+}
 function render() {
   closeDrawer();
   ({overview, interfaces, requirements, faults, decisions,
@@ -1118,7 +1206,7 @@ function render() {
     electrical: () => drawParts(["Signal"], "Electrical", "Buses and pins between modules. Port settings, pins and links are in each part's panel."),
     power: () => drawParts(["Power"], "Power", "Where power comes from and who draws it."),
     mechanical: () => drawParts(["Mechanical"], "Mechanical", "How parts are physically attached."),
-    software: drawSoftware, issues: issuesPage, docs: docsPage, media: mediaPage, setup: setupPage, budget: budgetPage, bom: bomPage})[view]();
+    software: drawSoftware, cad: drawCad, issues: issuesPage, docs: docsPage, media: mediaPage, setup: setupPage, budget: budgetPage, bom: bomPage})[view]();
 }
 // ------------------------------------------------------------------ issues, docs, media
 let mediaByFile = Object.fromEntries((M.media || []).map(x => [x.file, x]));

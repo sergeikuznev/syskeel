@@ -928,7 +928,7 @@ def cmd_model(args):
             info(f"  issues not included: {m['issue_error']}")
         page = p("docs", "system.html")
         with open(page, "w", encoding="utf-8") as f:
-            f.write(dm.page(m))
+            f.write(dm.page(m, root=ROOT))
         ok(f"Written: {rel(page)}")
     if m["problems"]:
         print(c(f"\n{len(m['problems'])} model problem(s): the architecture no longer matches the facts", "1;31"))

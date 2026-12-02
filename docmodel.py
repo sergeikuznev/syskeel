@@ -1304,6 +1304,7 @@ def build(root, overrides=None):
     bom = build_bom(cfg, parts, connections)
     return {"name": name, "top": top["name"], "subsystems": subsystems, "parts": parts, "connections": connections, "ros_links": ros_links,
             "kinds": kinds, "kind_groups": KIND_GROUPS, "kinds_own": bool(cfg.get("kind")), "kicad": cfg.get("kicad") or {},
+           "cad": _cad(root, cfg),
             "power": power, "i2c": i2c, "bom": bom, "launches": launches,
             "boards": boards, "nodes": nodes, "topics": sorted(topics.values(), key=lambda t: t["topic"]),
             "requirements": reqs, "faults": faults, "decisions": decisions, "icd": icd, "gaps": gaps,
@@ -1531,13 +1532,40 @@ def facts_sysml(m):
 
 # ================================================================ page
 
-def page(m, report_link=True):
-    tpl = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "docmodel_page.html"), encoding="utf-8").read()
-    elk = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor", "elk.bundled.js")
+CAD_SKIP = {".git", "tools", "node_modules", "__pycache__", "build", "Debug", "Release", ".history"}
+
+
+def _cad(root, cfg):
+    files = find_cad(root)
+    want = (cfg.get("cad") or {}).get("file")
+    return {"files": files, "file": want if want in files else (files[0] if files else "")}
+
+
+def find_cad(root):
+    """The 3D models (.glb, exported from CAD) in the repo, as paths relative to it."""
+    out = []
+    for d, dirs, files in os.walk(root):
+        dirs[:] = sorted(x for x in dirs if x not in CAD_SKIP and not x.startswith("."))
+        out += [os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/") for f in sorted(files) if f.lower().endswith(".glb")]
+    return out
+
+
+def page(m, report_link=True, root=None):
+    """The page. With root (the static snapshot), the 3D model is embedded so the file opens on its own."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    tpl = open(os.path.join(here, "docmodel_page.html"), encoding="utf-8").read()
+    elk = os.path.join(here, "vendor", "elk.bundled.js")
     if not os.path.exists(elk):
         raise ModelError("vendor/elk.bundled.js is missing next to keel.py")
     data = json.dumps(m, default=list).replace("</", "<\\/")
+    cad, three = (m.get("cad") or {}).get("file"), os.path.join(here, "vendor", "three.bundle.js")
+    lib = open(three, encoding="utf-8").read() if cad and os.path.exists(three) else ""
+    blob = ""
+    if cad and root and os.path.isfile(os.path.join(root, cad)) and os.path.getsize(os.path.join(root, cad)) <= 40 * 1024 * 1024:
+        import base64
+        blob = "window.CADDATA = " + json.dumps(base64.b64encode(open(os.path.join(root, cad), "rb").read()).decode()) + ";"
     return (tpl.replace("/*__ELK__*/", open(elk, encoding="utf-8").read())
+               .replace("/*__THREE__*/", lib.replace("</script", "<\\/script") + blob)
                .replace("__DATA__", data)
                .replace("__TITLE__", html.escape(m["name"])))
 

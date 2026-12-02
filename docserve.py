@@ -865,6 +865,13 @@ def make_handler(S):
                                        "sync_error": S.sync_error})
             if path == "/api/model":
                 return self.send(200, S.model_json, "application/json")
+            if path == "/api/cad":  # the 3D model, only files the model lists
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                rel_ = (q.get("file") or [""])[0]
+                if rel_ not in docmodel.find_cad(S.root):
+                    return self.send(404, {"error": "not found"})
+                with open(os.path.join(S.root, rel_), "rb") as fh:
+                    return self.send(200, fh.read(), "model/gltf-binary")
             if path.startswith("/media/"):
                 rel_ = urllib.parse.unquote(path[len("/media/"):])
                 base = os.path.realpath(os.path.join(S.root, "docs", "media"))

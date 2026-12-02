@@ -659,6 +659,29 @@ Gaps (Overview) keep the plan and the code honest:
 
 ---
 
+### 3D
+
+Your CAD assembly, in the page. Export it from CAD as a `.glb` file and put it
+anywhere in the repo (e.g. `hardware/cad/rover.glb`); the **3D** tab appears.
+
+- **SolidWorks:** File › Save As › *Extended Reality (\*.glb)*. Suppress the
+  screws and other small hardware first, or the file gets big; tick Draco
+  compression if your version offers it.
+- **Other CAD:** any `.glb` export works (Fusion, Onshape, FreeCAD, Blender).
+
+Drag to turn, scroll to zoom, right-drag to move, **Fit** to see it all.
+Each component of the assembly can be clicked. A component **named like a
+part** (`Motor A-1` matches the part `motor_a`; instance numbers like `-1` and
+spaces don't matter) opens that part's panel: its kind, subsystem, part number,
+price, ports, wires and requirements. Others show as **structure**; their
+panel has **Tie to this part** for the ones that are a part with another name.
+The tie is saved on the part (`attribute cad = "…";`).
+
+Re-export after CAD changes, the way you re-import KiCad; ties hold as long
+as the component keeps its name. With several `.glb` files, pick one in the
+view. The static `system.html` carries the model inside it (up to 40 MB), so
+the file still opens on its own.
+
 ## 6. The records
 
 Each record page has its own green **+** buttons under its title (**+ Requirement**

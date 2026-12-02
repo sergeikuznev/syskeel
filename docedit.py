@@ -65,6 +65,9 @@ def cfg_text(cfg):
         if b.get("def"):
             out.append(f"def = {_tq(b['def'])}")
     out += ["", "[ros]", "paths = [" + ", ".join(_tq(x) for x in cfg["ros"]["paths"]) + "]"]
+    cc = cfg.get("cad") or {}
+    if cc.get("file"):
+        out += ["", "[cad]   # the 3D model shown in the 3D view", f"file = {_tq(cc['file'])}"]
     kc = cfg.get("kicad") or {}
     if kc.get("file"):
         out += ["", "[kicad]   # the last Import from KiCad: the file, and the components left out of it",
@@ -1407,7 +1410,36 @@ def op_kinds_standard(cfg, A, f, ctx):
     return "part kinds: the standard list" + (f" ({len(moved)} part(s) re-sorted)" if moved else ""), moved[:12]
 
 
-OPS = {"kinds_standard": op_kinds_standard, "kind": op_kind, "kind_delete": op_kind_delete, "kicad_import": op_kicad_import, "layout": op_layout, "ros_topic_edit": op_ros_topic_edit, "ros_topic_delete": op_ros_topic_delete, "ros_node": op_ros_node, "ros_node_delete": op_ros_node_delete, "ros_topic": op_ros_topic, "ros_unplan": op_ros_unplan, "ros_link": op_ros_link,
+def op_cad_file(cfg, A, f, ctx):
+    """Which .glb the 3D view shows."""
+    rel_ = str(f.get("file") or "")
+    if rel_ not in dm.find_cad(ctx["root"]):
+        raise EditError(f"{rel_} is not a .glb in this repo")
+    cfg["cad"] = {"file": rel_}
+    return f"3D view: {rel_}", []
+
+
+def op_cad_link(cfg, A, f, ctx):
+    """Tie a component of the 3D model to a part (attribute cad = its name in the CAD file), or untie it."""
+    segs = split_path(A["top"]["name"], f.get("path"))
+    p = node(A, segs) if segs else None
+    comp = " ".join(str(f.get("cad") or "").split())
+    if not comp:
+        raise EditError("no CAD component given")
+    def walk(q):
+        for ch in q["parts"]:
+            yield ch
+            yield from walk(ch)
+    for q in walk(A["top"]):  # one component belongs to one part
+        if (q.get("attrs") or {}).get("cad") == comp:
+            q["attrs"].pop("cad")
+    if p is None:
+        return f"3D: {comp} no longer tied to a part", []
+    p.setdefault("attrs", {})["cad"] = comp
+    return f"3D: {comp} is {segs[-1]}", []
+
+
+OPS = {"cad_file": op_cad_file, "cad_link": op_cad_link, "kinds_standard": op_kinds_standard, "kind": op_kind, "kind_delete": op_kind_delete, "kicad_import": op_kicad_import, "layout": op_layout, "ros_topic_edit": op_ros_topic_edit, "ros_topic_delete": op_ros_topic_delete, "ros_node": op_ros_node, "ros_node_delete": op_ros_node_delete, "ros_topic": op_ros_topic, "ros_unplan": op_ros_unplan, "ros_link": op_ros_link,
        "subsystem": op_subsystem, "subsystem_delete": op_subsystem_delete, "subsystem_restore": op_subsystem_restore,
        "subsystem_move": op_subsystem_move, "board": op_board, "board_remove": op_board_remove, "ros_paths": op_ros_paths,
        "port_type": op_port_type, "port_type_delete": op_port_type_delete, "part": op_part, "part_delete": op_part_delete,
