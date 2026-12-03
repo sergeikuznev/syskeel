@@ -493,7 +493,7 @@ function showPart(path) {
   if (p.doc) h += `<p>${H(p.doc)}</p>`;
   if (view === "cad" && p.depth >= 2 && cadSel && cadSel.part === path) {  // the 3D component this part was opened from
     const byTie = (p.attrs || {}).cad === cadSel.name;
-    h += `<h4>In 3D</h4><div class="dsub" style="margin:0 0 6px"><span class="mono">${H(cadSel.name)}</span> · ${byTie ? "tied to this part" : "matched by its name"}</div>
+    h += `<h4>In 3D</h4><div class="dsub" style="margin:0 0 6px"><span class="mono">${H(cadLabel(cadSel.name))}</span> · ${byTie ? "tied to this part" : "matched by its name"}</div>
       ${SERVED ? `<div class="links" style="margin:0 0 6px"><button class="act" data-form="cad_tie" data-cad="${H(cadSel.name)}" data-cur="${H(path)}">Change part</button>${byTie ? `<button class="act dz" data-form="cad_untie" data-cad="${H(cadSel.name)}">Untie</button>` : ""}</div>${byTie ? "" : `<div class="dsub">To stop the match, rename the component in CAD.</div>`}` : ""}`;
   }
   if (Object.keys(p.attrs || {}).length) h += `<h4>Details</h4><div class="kv">${attrsKv(p.attrs)}</div>`;
@@ -1182,6 +1182,7 @@ function decisions() {
 // Each top-level component of the assembly is clickable. It is the part whose attribute cad names it, or a part of the
 // same name (instance numbers like -1 and spaces ignored). Others are structure, and can be tied to a part in the panel.
 let cadSel = null;
+const cadLabel = n => String(n || "").split("/").pop().replace(/\s*(<\d+>|-\d+)$/, "");  // shown name: no subassembly path, no SolidWorks instance number (ties keep the full name)
 const cadNorm = s => String(s || "").toLowerCase().replace(/(-\d+|<\d+>)$/, "").replace(/[^a-z0-9]+/g, "");
 function cadPartFor(name) {
   const parts = Object.entries(M.parts).filter(([, p]) => p.depth >= 2);
@@ -1192,7 +1193,7 @@ function cadPartFor(name) {
   return hit ? hit[0] : null;
 }
 function showCadComp(name) { panelAt(() => showCadComp(name), "Cad:" + name);
-  openDrawer(`<div class="dsub">3D component</div><div class="dh">${H(name)}</div>
+  openDrawer(`<div class="dsub">3D component</div><div class="dh">${H(cadLabel(name))}</div>
     <p class="dsub" style="margin:0 0 12px">Shown as structure: brackets, lids and plates stay like that, nothing to do. If this is one of the parts in the System view (a board, a motor, a sensor), tie it to that part: clicking it then opens the part's panel, and the part's panel can show it in 3D.</p>
     ${SERVED ? `<div class="links"><button class="act" data-form="cad_tie" data-cad="${H(name)}">Tie to part</button></div>` : ""}`);
 }
@@ -1258,7 +1259,7 @@ function drawCad() {
   renderer.domElement.addEventListener("pointermove", e => { if (e.buttons) return; const k = at(e);
     if (k !== hover) { hover = k; paint(); renderer.domElement.style.cursor = k ? "pointer" : "grab"; }
     if (k) { const r = box.getBoundingClientRect(); tip.style.display = "block"; tip.style.left = e.clientX - r.left + 14 + "px"; tip.style.top = e.clientY - r.top + 12 + "px";
-      tip.innerHTML = `<b>${H(k.name)}</b>${k.part ? `<span>${H(k.part.split(".").slice(1).join("."))}</span>` : `<span class="dim">structure</span>`}`; }
+      tip.innerHTML = `<b>${H(cadLabel(k.name))}</b>${k.part ? `<span>${H(k.part.split(".").slice(1).join("."))}</span>` : `<span class="dim">structure</span>`}`; }
     else tip.style.display = "none"; });
   renderer.domElement.addEventListener("pointerleave", () => { hover = null; tip.style.display = "none"; paint(); });
   let down = null;
@@ -1940,9 +1941,9 @@ function formSpec(kind, d) {
         fld("title", "Title", "", inp("title", i.title)) +
         `<div class="two">${fld("sub", "Subsystem", "", sel("sub", labs, curSub, "none"))}${fld("prio", "Priority", "", sel("prio", [["must", "must"], ["should", "should"], ["could", "could"]], curPrio, "none"))}</div>` + fields,
         extra: {number: i.number, order: JSON.stringify(secs.map(x => x.h)), pre: at < 0 ? "" : pre.trim()}}; }
-    case "cad_tie": return {title: "Tie to part", sub: `<span class="mono">${H(d.cad)}</span><br>Clicking it in 3D then opens this part.`, op: "cad_link", extra: {cad: d.cad},
+    case "cad_tie": return {title: "Tie to part", sub: `<span class="mono">${H(cadLabel(d.cad))}</span><br>Clicking it in 3D then opens this part.`, op: "cad_link", extra: {cad: d.cad},
       html: fld("path", "Part from the System view", "", sel("path", Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, k.split(".").slice(1).join(".")]), d.cur || ""))};
-    case "cad_untie": return {title: "Untie from the part?", sub: `<span class="mono">${H(d.cad)}</span> is shown as structure again; you can tie it to a part later.`, html: "", op: "cad_link", extra: {cad: d.cad, path: ""}};
+    case "cad_untie": return {title: "Untie from the part?", sub: `<span class="mono">${H(cadLabel(d.cad))}</span> is shown as structure again; you can tie it to a part later.`, html: "", op: "cad_link", extra: {cad: d.cad, path: ""}};
     case "issue_sub": { const i = (M.issues || []).find(x => x.number === +d.n), labs = LABELS(); const cur = (i.labels.find(l => labs.some(([k]) => k === l.toLowerCase())) || "").toLowerCase();
       return {title: `Subsystem of #${i.number}`, sub: "Swaps the subsystem label on GitHub.", html: `<div class="dsub" style="margin-bottom:12px">${H(i.title)}</div>` + fld("sub", "Subsystem", "", sel("sub", labs, cur)), extra: {number: i.number}, narrow: true}; }
     case "update_req": return {title: `Edit ${r.id}`, sub: "Every change is written to the change log at the bottom of requirements.md.", html:
