@@ -475,7 +475,10 @@ setKinds();
 const partKind = p => p.pkind || (p.attrs || {}).kind || "other";
 const kindCol = k => (PKINDS.find(x => x[0] === k) || PKINDS[PKINDS.length - 1])[2];
 const WIREV = () => SERVED && (view === "electrical" || view === "power");
-function showPart(path) { panelAt(() => showPart(path), "Part:" + path);
+function showPart(path) {
+  if (view === "cad" && cadSel && cadSel.part === path && cadPartFor(cadSel.name) !== path) {  // re-tied or untied in 3D: follow the component
+    cadSel.part = cadPartFor(cadSel.name); return cadSel.part ? showPart(cadSel.part) : showCadComp(cadSel.name); }
+  panelAt(() => showPart(path), "Part:" + path);
   selected = path; markSel(); saveHash();
   const p = M.parts[path];
   if (!p) return;
@@ -488,6 +491,11 @@ function showPart(path) { panelAt(() => showPart(path), "Part:" + path);
   if (p.depth === 1) h += `<div class="links" style="margin:10px 0">${SERVED && view === "system" ? `<button class="act" data-form="part" data-parent="${H(path)}">+ Part here</button><button class="act" onclick="go('setup')">Edit in Setup</button>` : ""}<button class="act" data-focus="${H(p.name)}">Open in Electrical</button></div>`;
   if (SERVED && p.depth >= 2 && view === "electrical") h += `<div class="links" style="margin:10px 0"><button class="act" data-form="part" data-orig="${H(path)}">Edit part</button><button class="act" data-form="template" data-from="${H(path)}">Save to parts library</button><button class="act dz" data-form="part_delete" data-path="${H(path)}">Delete</button></div>`;
   if (p.doc) h += `<p>${H(p.doc)}</p>`;
+  if (view === "cad" && p.depth >= 2 && cadSel && cadSel.part === path) {  // the 3D component this part was opened from
+    const byTie = (p.attrs || {}).cad === cadSel.name;
+    h += `<h4>In 3D</h4><div class="dsub" style="margin:0 0 6px"><span class="mono">${H(cadSel.name)}</span> · ${byTie ? "tied to this part" : "matched by its name"}</div>
+      ${SERVED ? `<div class="links" style="margin:0 0 6px"><button class="act" data-form="cad_tie" data-cad="${H(cadSel.name)}" data-cur="${H(path)}">Change part</button>${byTie ? `<button class="act dz" data-form="cad_untie" data-cad="${H(cadSel.name)}">Untie</button>` : ""}</div>${byTie ? "" : `<div class="dsub">To stop the match, rename the component in CAD.</div>`}` : ""}`;
+  }
   if (Object.keys(p.attrs || {}).length) h += `<h4>Details</h4><div class="kv">${attrsKv(p.attrs)}</div>`;
   const b = M.boards.find(b => b.board === p.board);
   if (b) {
@@ -1929,7 +1937,8 @@ function formSpec(kind, d) {
         `<div class="two">${fld("sub", "Subsystem", "", sel("sub", labs, curSub, "none"))}${fld("prio", "Priority", "", sel("prio", [["must", "must"], ["should", "should"], ["could", "could"]], curPrio, "none"))}</div>` + fields,
         extra: {number: i.number, order: JSON.stringify(secs.map(x => x.h)), pre: at < 0 ? "" : pre.trim()}}; }
     case "cad_tie": return {title: "Tie to part", sub: `<span class="mono">${H(d.cad)}</span><br>Clicking it in 3D then opens this part.`, op: "cad_link", extra: {cad: d.cad},
-      html: fld("path", "Part from the System view", "", sel("path", Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, k.split(".").slice(1).join(".")]), ""))};
+      html: fld("path", "Part from the System view", "", sel("path", Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, k.split(".").slice(1).join(".")]), d.cur || ""))};
+    case "cad_untie": return {title: "Untie from the part?", sub: `<span class="mono">${H(d.cad)}</span> is shown as structure again; you can tie it to a part later.`, html: "", op: "cad_link", extra: {cad: d.cad, path: ""}};
     case "issue_sub": { const i = (M.issues || []).find(x => x.number === +d.n), labs = LABELS(); const cur = (i.labels.find(l => labs.some(([k]) => k === l.toLowerCase())) || "").toLowerCase();
       return {title: `Subsystem of #${i.number}`, sub: "Swaps the subsystem label on GitHub.", html: `<div class="dsub" style="margin-bottom:12px">${H(i.title)}</div>` + fld("sub", "Subsystem", "", sel("sub", labs, cur)), extra: {number: i.number}, narrow: true}; }
     case "update_req": return {title: `Edit ${r.id}`, sub: "Every change is written to the change log at the bottom of requirements.md.", html:

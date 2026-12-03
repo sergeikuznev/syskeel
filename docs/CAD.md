@@ -49,6 +49,8 @@ Click a component in the 3D view.
 - **Anything else** shows as *structure* (frames, brackets). Its panel has
   **Tie to part**, which opens a window to choose the part: use it when a
   component is a part under another name. The tie is saved on the part as `attribute cad = "…";`.
+  Clicking a tied component opens the part; its panel's **In 3D** section has
+  **Change part** and **Untie**.
 
 Ties hold across re-exports as long as the component keeps its name in CAD.
 
