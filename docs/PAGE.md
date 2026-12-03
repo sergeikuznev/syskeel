@@ -292,8 +292,7 @@ Click a part to open its panel. Anything with a dotted underline is an
 object (a part, a port, a subsystem): click it to open it.
 
 1. **Where it comes from**: a board, from its `.ioc`, or a part you added.
-2. **Edit part**, **Connect ports…** (the Electrical view of its subsystem),
-   **Save to parts library**, **Delete**. Only in Electrical.
+2. **Edit part**, **Save to parts library**, **Delete**. Only in Electrical.
 3. **The chip**: part number, the `.ioc`, clock tree.
 4. **Middleware**: FreeRTOS tasks with priority, stack and entry function.
 5. **Internal peripherals**: timers, USB class and the like.
