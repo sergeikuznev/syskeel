@@ -342,7 +342,6 @@ const kindCount = k => conns.filter(c => c.kind === k).length;
 
 // ------------------------------------------------------------------ chrome
 const NAVI = {  // [colour = the main colour of what the tab shows, 16px line icon]
-  now: ["var(--accent)", "M8 2a6 6 0 100 12A6 6 0 008 2zM8 4.5V8l2.5 1.5"],
   overview: ["var(--accent)", "M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z"],
   setup: ["var(--muted)", "M2 4.5h12M2 11.5h12M5.5 3v3M10.5 10v3"],
   system: ["var(--sig)", "M1.5 5h4.5v6H1.5zM10 5h4.5v6H10zM6 8h4"],
@@ -361,7 +360,7 @@ const NAVI = {  // [colour = the main colour of what the tab shows, 16px line ic
   cad: ["var(--ink)", "M8 1.5l6 3.25v6.5L8 14.5l-6-3.25v-6.5zM2 4.75L8 8l6-3.25M8 8v6.5"]};
 const navIcon = id => { const [c, d] = NAVI[id] || ["var(--faint)", "M4 4h8v8H4z"]; return `<svg class="navi" viewBox="0 0 16 16" width="16" height="16"><path d="${d}" fill="none" stroke="${c}" stroke-width="1.2" stroke-linecap="square" stroke-linejoin="miter"/></svg>`; };
 const VIEWS = [
-  ["Model", [["now", "Now", null, () => nowItems().count || ""], ["overview", "Overview", null, () => M.problems.length + M.gaps.length || ""], ...(SERVED ? [["setup", "Setup", null, () => ""]] : [])]],
+  ["Model", [["overview", "Overview", null, () => M.problems.length + nowItems().count || ""], ...(SERVED ? [["setup", "Setup", null, () => ""]] : [])]],
   ["Views", [["system", "System", "var(--ink)", () => M.subsystems.length], ["electrical", "Electrical", "var(--sig)", () => kindCount("Signal")],
              ["power", "Power", "var(--pwr)", () => kindCount("Power")],
              ["software", "Software (ROS2)", "var(--arch)", () => M.nodes.length], ...(M.cad && M.cad.file ? [["cad", "3D", "var(--ink)", () => ""]] : [])]],
@@ -1099,24 +1098,23 @@ function nowItems() {
   const gaps = M.gaps.filter(g => !/^FM-\d+\b.*no requirement/.test(g.text));  // those are in Faults with no answer
   return {iss, reqs, faults, gaps, count: iss.length + reqs.length + faults.length + gaps.length};
 }
-function nowPage() {
+function nowSections() {
   const n = nowItems(), sec = (t, sub, rows, none) => `<div class="panel nowp"><h3>${t} <span class="chip">${rows.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">${sub}</span></h3>${rows.join("") || `<div class="dsub">${none}</div>`}</div>`;
   const subOf = i => i.labels.filter(l => LABELS().some(([k]) => k === l.toLowerCase())).map(l => l.toUpperCase());
-  page(`<h2>Now</h2><p class="lead">What needs you next, gathered from the issues, requirements, faults and gaps. Nothing is kept here: set an issue to <i>In progress</i> on GitHub to put it at the top, finish the record and it drops off.</p>
-  ${sec("Issues", "in progress, in review, then todo · must before should before could", n.iss.map(i => `<div class="issue nowr" data-issue="${i.number}">${stIcon(i.status)}<span class="mono">#${i.number}</span><span class="nt">${H(i.title)}</span>${prioOf(i) ? `<span class="k">${H(prioOf(i))}</span>` : ""}${subOf(i).map(x => `<span class="k">${H(x)}</span>`).join("")}<span class="k">${H((ST[i.status] || [i.status])[0])}</span></div>`),
+  return `${sec("Issues", "in progress, in review, then todo · must before should before could", n.iss.map(i => `<div class="issue nowr" data-issue="${i.number}">${stIcon(i.status)}<span class="mono">#${i.number}</span><span class="nt">${H(i.title)}</span>${prioOf(i) ? `<span class="k">${H(prioOf(i))}</span>` : ""}${subOf(i).map(x => `<span class="k">${H(x)}</span>`).join("")}<span class="k">${H((ST[i.status] || [i.status])[0])}</span></div>`),
     "Nothing in Todo or In progress. Pick issues from the Backlog on the Issues page.")}
   ${sec("Requirements to test", "failed first, then approved ones still waiting for a test", n.reqs.map(r => `<div class="issue nowr" data-req="${H(r.id)}">${reqChip(r)}<span class="nt">${H(r.text)}</span><span class="k">${H(METHOD[r.method] || r.method || "")}</span></div>`),
     "None: every approved requirement has been tested.")}
   ${sec("Faults with no answer", "no requirement and no decision covers them yet · worst first", n.faults.map(f => `<div class="issue nowr" data-fault="${H(f.id)}"><span class="chip" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${H(f.id)}</span><span class="nt">${H(f.failure)}</span><span class="sev" style="--sevc:var(--sev${f.sev})">S${H(f.sev)}</span></div>`),
     "None: every fault has a requirement or a decision.")}
-  ${sec("Gaps", "questions a design review would ask", n.gaps.map(g => `<div class="issue nowr" ${g.refs.length ? `data-part="${g.refs[0]}"` : ""}><span class="k">${H(g.kind)}</span><span class="nt">${H(g.text)}</span></div>`), "None.")}`);
+  ${sec("Gaps", "questions a design review would ask", n.gaps.map(g => `<div class="issue nowr" ${g.refs.length ? `data-part="${g.refs[0]}"` : ""}><span class="k">${H(g.kind)}</span><span class="nt">${H(g.text)}</span></div>`), "None.")}`;
 }
 function overview() {
   const rs = M.requirements, st = s => rs.filter(r => r.status === s).length;
   const sevs = ["4", "3", "2", "1"].map(s => [s, M.faults.filter(f => f.sev === s).length]);
   const bar = parts => `<div class="bar">${parts.filter(p => p[1]).map(p => `<span style="flex:${p[1]};background:${p[0]}"></span>`).join("")}</div>`;
   const groups = {}; M.gaps.forEach(g => (groups[g.kind] ||= []).push(g));
-  page(`<h2>${H(M.name)} overview</h2><p class="lead">One model built from the .ioc, the ROS2 code, the docs and the architecture file. Problems mean the architecture no longer matches the facts; gaps are questions a design review would ask.</p>
+  page(`<h2>${H(M.name)} overview</h2><p class="lead">One model built from the .ioc, the ROS2 code, the docs and the architecture file. Problems mean the architecture no longer matches the facts. Below them is what needs you next: issues in progress and todo, requirements to test, faults with no answer and the gaps a design review would ask about. Set an issue to <i>In progress</i> to put it at the top.</p>
   <div class="tiles">
     <div class="tile"><div class="n">${M.subsystems.length}</div><div class="l">subsystems · ${Object.values(M.parts).filter(p => p.depth >= 2).length} parts</div></div>
     <div class="tile"><div class="n">${conns.length}</div><div class="l">connections · ${M.icd.length} cross subsystems</div>${bar([["var(--sig)", kindCount("Signal")], ["var(--pwr)", kindCount("Power")], ["var(--mech)", kindCount("Mechanical")]])}</div>
@@ -1124,10 +1122,10 @@ function overview() {
     <div class="tile"><div class="n">${st("Verified")}<span style="font-size:15px;color:var(--faint)">/${rs.length}</span></div><div class="l">requirements verified · ${st("Failed")} failed</div>${bar([["var(--good)", st("Verified")], ["var(--crit)", st("Failed")], ["var(--appr)", st("Approved")], ["var(--hair)", st("Draft")]])}</div>
     <div class="tile"><div class="n">${M.faults.length}</div><div class="l">faults analysed</div>${bar(sevs.map(([s, n]) => [`var(--sev${s})`, n]))}</div>
   </div>
-  ${coveragePanel()}
   ${M.problems.length ? `<div class="panel" style="border-color:var(--crit)"><h3 style="color:var(--crit-ink)">Model problems <span class="chip">${M.problems.length}</span></h3><div class="dsub" style="margin-bottom:6px">The commit check stops on these.</div>${M.problems.map(p => `<div class="issue p"><span class="k">problem</span><span class="mono">${H(p)}</span></div>`).join("")}</div>` : `<div class="panel"><h3>✓ Architecture matches the facts</h3><div class="dsub">Every connection points to a port that exists, and every type matches.</div></div>`}
-  ${M.notes.length ? `<div class="panel"><h3>Notes</h3>${M.notes.map(p => `<div class="issue"><span class="k">note</span><span class="mono">${H(p)}</span></div>`).join("")}</div>` : ""}
-  <div class="panel ${M.gaps.length ? "gapsp" : ""}"><h3>Gaps <span class="chip">${M.gaps.length}</span>${M.gaps.length ? `<span class="dsub" style="margin:0 0 0 6px;font-weight:400">questions a design review would ask: worth acting on</span>` : ""}</h3>${Object.entries(groups).map(([k, gs]) => gs.map(g => `<div class="issue"><span class="k">${H(k)}</span><span class="${g.refs.length ? "g" : ""}" ${g.refs.length ? `data-part="${g.refs[0]}"` : ""}>${H(g.text)}</span></div>`).join("")).join("") || `<div class="dsub">None.</div>`}</div>`);
+  ${nowSections()}
+  ${coveragePanel()}
+  ${M.notes.length ? `<div class="panel"><h3>Notes</h3>${M.notes.map(p => `<div class="issue"><span class="k">note</span><span class="mono">${H(p)}</span></div>`).join("")}</div>` : ""}`);
 }
 function interfaces() {
   const pairs = {}; M.icd.forEach(i => (pairs[i.pair.join(" ↔ ")] ||= []).push(i));
@@ -1260,7 +1258,7 @@ function drawCad() {
 }
 function render() {
   closeDrawer();
-  ({now: nowPage, overview, interfaces, requirements, faults, decisions,
+  ({overview, interfaces, requirements, faults, decisions,
     system: drawSystem,
     electrical: () => drawParts(["Signal"], "Electrical", "Buses and pins between modules. Port settings, pins and links are in each part's panel."),
     power: () => drawParts(["Power"], "Power", "Where power comes from and who draws it."),

@@ -112,20 +112,21 @@ read-only, a snapshot of when you ran it.
    and requirements *verified*. Click one to jump to what it counts.
 2. **Review pack** (section 6) and **↶ ↷ ▾**: undo, redo and history (section 8).
 3. **Search** (⌘K) and **+ New**, the forms for every record.
-4. **Sidebar.** *Model* (Now, Overview, Setup), *Views* (System, Electrical, Power,
+4. **Sidebar.** *Model* (Overview, Setup), *Views* (System, Electrical, Power,
    Software), *Records* (Interfaces, Requirements, Faults, Decisions, Power &
    checks, BOM), *Project* (Issues, Docs, Media). The grey number is how many
-   items each holds. **Now** gathers what needs you next: issues in progress,
-   in review and todo (must first), requirements that failed or still wait for
-   a test, faults no requirement or decision covers, and the other gaps. It is
-   built from the records, so there is nothing to keep up to date there: set an
-   issue to *In progress* to put it at the top.
+   items each holds.
 5. **Tiles**: subsystems and parts, connections (the bar splits signal and
    power), ROS nodes and topics, requirements verified (and failed), faults by
    severity.
-6. **Architecture coverage**: parts per subsystem and kind group (section 6).
-7. **Problems**: everything the commit check would stop on. When the wiring is
+6. **Problems**: everything the commit check would stop on. When the wiring is
    consistent it says *Architecture matches the facts*.
+7. **What needs you next**, gathered from the records so there is nothing
+   to keep up to date: issues in progress, in review and todo (must first),
+   requirements that failed or still wait for a test, faults no requirement or
+   decision covers, and the other gaps. Set an issue to *In progress* to put it
+   at the top.
+8. **Architecture coverage**: parts per subsystem and kind group (section 6).
 
 Below them, the **gaps**:
 
