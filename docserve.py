@@ -573,6 +573,35 @@ class Server:
                 doc.ensure_labels([sub])
                 self.gh("issue", "edit", str(n), *args)
             msg, then = f"#{n} → {sub.upper()}", None
+        elif op == "issue_edit":  # title, the text sections of the form, subsystem and priority
+            title = str(f.get("title") or "").strip()
+            if not title:
+                raise doc.OpError("The title is required")
+            order = json.loads(f.get("order") or "[]")
+            sub, prio = str(f.get("sub") or "").strip().lower(), str(f.get("prio") or "").strip().lower()
+            parts = [str(f.get("pre") or "").strip()] if str(f.get("pre") or "").strip() else []
+            for h in order:
+                t = str(f.get("sec:" + h) or "").strip()
+                if h.lower() == "subsystem" and sub:
+                    t = sub
+                if h.lower() == "priority" and prio:
+                    t = prio
+                parts.append(f"### {h}\n\n{t or '_No response_'}" if h else t)
+            body = "\n\n".join(p for p in parts if p).strip()
+            known, prios = doc.subsystems(), ("must", "should", "could")
+            want = ([sub] if sub else []) + ([prio] if prio else [])
+            drop = [l for l in iss["labels"] if (sub and l.lower() in known and l.lower() != sub) or (prio and l.lower() in prios and l.lower() != prio)]
+            add = [l for l in want if l not in iss["labels"]]
+            if title == iss["title"] and body == (iss.get("body") or "").strip() and not drop and not add:
+                raise doc.OpError("No change.")
+            args = ["--title", title, "--body", body] + [x for l in drop for x in ("--remove-label", l)] + [x for l in add for x in ("--add-label", l)]
+            iss.update(title=title, body=body, labels=[l for l in iss["labels"] if l not in drop] + add)
+
+            def work():
+                if add:
+                    doc.ensure_labels(add)
+                self.gh("issue", "edit", str(n), *args)
+            msg, then = f"#{n} edited", None
         elif op == "issue_delete":
             work, msg, then = (lambda: self.gh("issue", "delete", str(n), "--yes")), f"#{n} deleted", None
         else:

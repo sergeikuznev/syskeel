@@ -1375,7 +1375,7 @@ function showIssue(n) { panelAt(() => showIssue(n), "Issue:" + n); if (!n) retur
   const closed = i.state === "closed";
   openDrawer(`<div class="dsub">${i.kind === "bug" ? "Bug" : i.kind === "idea" ? "Idea" : "Issue"} · <a href="${H(i.url)}" target="_blank">GitHub ↗</a></div><div class="dh">${H(i.title)} <span style="color:var(--faint);font-weight:400">#${n}</span></div>
     <div class="links" style="margin:8px 0">${stPill(i)}${i.labels.filter(l => !l.startsWith("status: ")).map(l => labChip(l, (i.colors || {})[l])).join("")}</div>
-    <div class="links">${i.subsystems.map(subChip).join("")}${SERVED && i.number ? `<button class="act" data-form="issue_sub" data-n="${n}">${i.subsystems.length ? "Change subsystem" : "Set subsystem"}</button>` : ""}${i.reqs.map(r => reqChip(reqById[r])).join("")}</div>
+    <div class="links">${i.subsystems.map(subChip).join("")}${SERVED && i.number ? `<button class="act" data-form="issue_edit" data-n="${n}">Edit</button>` : ""}${i.reqs.map(r => reqChip(reqById[r])).join("")}</div>
     <div class="tl2"><div class="tc">${avatar(i.author)}<div class="box"><div class="hd"><b>${H(i.author)}</b> opened ${tm(i.created)}</div><div class="bd">${i.body ? mdLite(i.body) : `<span class="dsub">No description.</span>`}</div></div></div>
       <div id="tlev"><div class="dsub" style="margin-left:42px">Loading activity…</div></div></div>
     ${SERVED ? `<h4>Add a comment</h4><div class="ed" id="ed"><div class="bar"><button class="tab on" data-tab="w">Write</button><button class="tab" data-tab="p">Preview</button>
@@ -1874,6 +1874,17 @@ function formSpec(kind, d) {
       fld("sub", "Subsystem", "Without one, the fault belongs to the subsystem of its requirement.", sel("sub", PREFIXES(), f.sub, "from its requirement")), extra: {fid: f.id}};
     case "move_req": return {title: `Move ${r.id} to another subsystem`, sub: "It gets the next ID there (e.g. SYS-004). Faults, pinned parts, decisions and procedures that name it follow; the old ID stays as Deleted so it is never reused, and the change log records the move.", html:
       `<div class="dsub" style="margin-bottom:12px">${H(r.text)}</div>` + fld("prefix", "New subsystem", "", sel("prefix", PREFIXES().filter(([k]) => k !== r.prefix))), extra: {rid: r.id}};
+    case "issue_edit": { const i = (M.issues || []).find(x => x.number === +d.n), labs = LABELS(), body = (i.body || "").replace(/\r\n/g, "\n");
+      // the issue form's sections (### What, ### Why, …) become one field each; text before them stays as it is
+      const at = body.search(/^### /m), pre = at < 0 ? body : body.slice(0, at), secs = at < 0 ? [] : body.slice(at).split(/^### /m).filter(Boolean).map(x => {
+        const nl = x.indexOf("\n"); const h = (nl < 0 ? x : x.slice(0, nl)).trim(); const t = nl < 0 ? "" : x.slice(nl + 1).trim(); return {h, t: t === "_No response_" ? "" : t}; });
+      if (!secs.length) secs.push({h: "", t: pre.trim()});
+      const curSub = (i.labels.find(l => labs.some(([k]) => k === l.toLowerCase())) || "").toLowerCase(), curPrio = (i.labels.find(l => ["must", "should", "could"].includes(l.toLowerCase())) || "").toLowerCase();
+      const fields = secs.filter(x => !/^(subsystem|priority)$/i.test(x.h)).map(x => fld("sec:" + x.h, x.h || "Description", "", area("sec:" + x.h, x.t, "")).replace("<textarea", '<textarea rows="' + Math.min(14, Math.max(3, x.t.split("\n").length + 1)) + '"')).join("");
+      return {title: `Edit #${i.number}`, sub: "Saved to the issue on GitHub.", wide: true, html:
+        fld("title", "Title", "", inp("title", i.title)) +
+        `<div class="two">${fld("sub", "Subsystem", "", sel("sub", labs, curSub, "none"))}${fld("prio", "Priority", "", sel("prio", [["must", "must"], ["should", "should"], ["could", "could"]], curPrio, "none"))}</div>` + fields,
+        extra: {number: i.number, order: JSON.stringify(secs.map(x => x.h)), pre: at < 0 ? "" : pre.trim()}}; }
     case "issue_sub": { const i = (M.issues || []).find(x => x.number === +d.n), labs = LABELS(); const cur = (i.labels.find(l => labs.some(([k]) => k === l.toLowerCase())) || "").toLowerCase();
       return {title: `Subsystem of #${i.number}`, sub: "Swaps the subsystem label on GitHub.", html: `<div class="dsub" style="margin-bottom:12px">${H(i.title)}</div>` + fld("sub", "Subsystem", "", sel("sub", labs, cur)), extra: {number: i.number}, narrow: true}; }
     case "update_req": return {title: `Edit ${r.id}`, sub: "Every change is written to the change log at the bottom of requirements.md.", html:
