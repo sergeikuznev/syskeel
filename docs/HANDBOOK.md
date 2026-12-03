@@ -84,40 +84,49 @@ An idea moves through four stages:
 
 ### One feature, start to finish
 
-| Step | You do | You write |
-|---|---|---|
-| Idea | Notice the robot cannot tell how far it moved | Issue #3 "Odometry from encoders + IMU" |
-| Decide | Compare encoders only vs. encoders fused with IMU | `decisions/001-fuse-encoders-and-imu.md` |
-| Commit | Decide to build it | NAV-001 in `requirements.md` |
-| Faults | Ask what happens if an encoder stops | FM-001 in `fdir.md` |
-| Build | Write the code | `feat(nav): add odometry, fixes #3` |
-| Test | Drive a square: 0.6 m error, loose connector | NAV-001 Failed + checklist line |
-| Fix and retest | Secure connector: 0.08 m error | NAV-001 Verified, evidence added |
-| Procedure | Calibration took an hour to figure out | `procedures/calibrating_the_imu.md` |
-| Week ends | | Devlog entry |
+LED floodlights, so the cameras can see in caves:
+
+| Step | You do | You write | Issue |
+|---|---|---|---|
+| Idea | Notice the cameras are blind in the dark | Issue "LED floodlights" (GNC) | Backlog |
+| Commit | Pick it at the weekly review | | Todo |
+| Need | Say what the lights must achieve, before looking at any model | GNC-005 *light 0.5–3 m ahead and behind, enough for the cameras to detect obstacles*; EP-004 *lighting ≤ 10 W*; STR-002 *fits 40 × 40 mm at each spot*. Draft, then Approved | In progress |
+| Choose | Compare placements and models against those three | Decision 002 *front and back*; decision 003 *TM100: the only one that meets all three*. Accepted | In progress |
+| Derived | The TM100 runs hot in a closed shell | EP-005 *dim the LEDs when the driver exceeds 70 °C* | In progress |
+| Faults | Ask what happens if a driver overheats anyway | FM-009, covered by EP-005 | In progress |
+| Build | Mount, wire, write the switching code | Parts (TM100 with its datasheet values as details), wires, power checks | In progress |
+| Test | Dark room, box at 3 m; thermal run for 30 min | Test results on GNC-005, EP-004, EP-005 | In review |
+| Done | All pass | Requirements Verified; close the issue | Done |
+| Lesson | An LED cable rubbed on a track | Checklist line | |
+
+The order matters: **need → requirements → decision → derived requirements**.
+The requirements are what you choose the model *by*, so they come first and
+survive a change of model. The decision then names the model and says why.
+Its downsides (here, heat) become new requirements of their own.
 
 One feature touched every document, a few minutes each, with no separate
-documentation day. See [../examples/](../examples/) for the resulting files.
+documentation day.
 
 Three chains you will see again and again:
 
-### Chain 1: a decision creates requirements
+### Chain 1: requirements drive a decision, and the decision creates new ones
 
 From [examples/power-system](../examples/power-system/docs/):
 
 1. **Issue #12:** "The robot needs a battery for 30-minute test sessions."
-2. **Decision 001:** *Use a 3S LiPo battery instead of NiMH.* NiMH is robust but
-   twice as heavy; only LiPo fits 30 minutes into the 400 g mass budget. The
-   downside: LiPo cells are destroyed if over-discharged.
-3. The decision creates **two requirements**:
-   - **PWR-001:** *The robot shall drive for at least 30 min on flat ground from
-     one full battery charge.* This is the promise that justified choosing LiPo.
-   - **PWR-002:** *The robot shall stop all motors within 1 s when any battery
-     cell drops below 3.3 V under load.* This is the LiPo downside turned into a
-     safety rule.
+2. **The need first. PWR-001:** *The robot shall drive for at least 30 min on
+   flat ground from one full battery charge.* With the 400 g mass budget, this
+   is what any battery has to meet.
+3. **Decision 001:** *Use a 3S LiPo battery instead of NiMH.* NiMH is robust but
+   twice as heavy; only LiPo meets PWR-001 within 400 g. The downside: LiPo
+   cells are destroyed if over-discharged.
+4. **The downside becomes a derived requirement. PWR-002:** *The robot shall
+   stop all motors within 1 s when any battery cell drops below 3.3 V under
+   load.* It could not be written before choosing LiPo.
 
-The decision says **why LiPo**. The requirements say **what LiPo must deliver,
-and what must protect it**. When PWR-001 passes its test, the decision is proven right.
+PWR-001 says **what any battery must deliver**; the decision says **why LiPo**;
+PWR-002 says **what must protect it**. When PWR-001 passes its test, the
+decision is proven right.
 
 ### Chain 2: a fault creates a requirement
 
@@ -184,25 +193,31 @@ Every week or two, go through the Backlog and move a few to Todo.
 
 An issue is a piece of **work**; a requirement is a **promise** about the
 system; a decision records **why** one way was chosen. A done issue does not
-turn into a requirement: they live side by side and move together. Example:
-autonomous docking.
+turn into a requirement: they live side by side and move together. The
+floodlights from section 2:
 
-| Issue status | What happens | Decision | Requirement |
+| Issue status | What happens | Requirements | Decisions |
 |---|---|---|---|
-| Backlog | "Autonomous docking" noted | none yet | none yet |
-| Todo | You commit to it | *Proposed*: AprilTag vs ArUco vs IR beacon | *Draft*: "The rover shall dock within 20 mm and 5°" |
-| In progress | Research, prototype, choose | *Accepted*: AprilTag | *Approved*: the numbers are settled |
-| In review | Docking works; test it on the rover | | test result: *Verified* or *Failed* |
-| Done | Test passed; close the issue | stays as the why | stays *Verified* |
-| Not planned | Feature dropped | *Rejected*, or never written | marked deleted, with the reason |
+| Backlog | "LED floodlights" noted | none yet | none yet |
+| Todo | You commit to it | | |
+| In progress | Say what they must achieve, then compare options | GNC-005, EP-004, STR-002: *Draft* → *Approved* | 002 placement, 003 model: *Proposed* → *Accepted*; EP-005 derived from 003 |
+| In review | Built; test them on the rover | test results recorded | |
+| Done | Tests passed; close the issue | *Verified* | stay as the why |
+| Not planned | Feature dropped | marked deleted, with the reason | *Rejected*, or never written |
+
+An issue that is only a question ("which model of floodlight?") ends when its
+decision is *Accepted*. A feature issue goes on until its requirements are
+*Verified*. Ask a question inside the feature's issue (its open questions);
+give it an issue of its own only when it stands alone or affects several
+features.
 
 - **An issue is not Done while its requirement is unverified.** Done means the
   promise is proven, not that you stopped working on it. Closing an issue does
   not verify anything; recording a test result does.
-- **The requirement says what, not how.** "Dock within 20 mm and 5°", not "dock
-  with AprilTag": the method is the decision, and can change without
-  rewriting the promise.
-- **Mention the requirement's ID in the issue** (`verifies GNC-004`): the page
+- **The requirement says what, not how.** "Light 0.5–3 m ahead", not "use the
+  TM100": the model is the decision, and can change without rewriting the
+  promise. Test: does the requirement still make sense with another model?
+- **Mention the requirement's ID in the issue** (`verifies GNC-005`): the page
   then shows the issue on the requirement and the requirement on the issue.
 - **Small issues skip the chain.** A typo or a small tweak is Backlog to Done
   with nothing else. The full chain is for features that change what the
@@ -232,7 +247,7 @@ which GPIO lights an LED).
 | Part | Weak | Strong |
 |---|---|---|
 | Title | "Battery" | "Use a 3S LiPo battery instead of NiMH" |
-| Context | "We need a battery" | "Must drive 30 min; battery mass budget 400 g; motors draw up to 6 A on stall" |
+| Context | "We need a battery" | "Must meet PWR-001 (drive 30 min); battery mass budget 400 g; motors draw up to 6 A on stall" |
 | Options | Only the winner listed | NiMH **and** LiPo, each with honest pros and cons |
 | Deciding factor | "LiPo is better" | "Only LiPo fits 30 min of driving into 400 g" |
 | Consequences | (missing) | "Need a per-cell cutoff (PWR-002), a balance charger, fire-safe storage. Revisit if runtime needs grow" |
@@ -240,7 +255,8 @@ which GPIO lights an LED).
 The **deciding factor** is the most valuable line: if it ever stops being true,
 you know the decision should be revisited.
 
-**Connects to:** the issue it came from (Related), the requirements it creates
+**Connects to:** the issue it came from and the requirements it was chosen to
+meet (Related, Context), the derived requirements its downsides create
 (Consequences), and a newer decision that supersedes it.
 
 **Common mistakes:** writing it weeks later and inventing a tidy story;

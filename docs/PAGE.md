@@ -1071,9 +1071,9 @@ then file a bug (**+ New → Bug**) with the same photo.
 ### C. From an idea to a verified requirement
 
 1. **+ New → Idea**: what, why, subsystem. It becomes a GitHub issue and shows in **Issues** and on the subsystem.
-2. Compare options, then **+ New → Decision** with the options, pros and cons and the deciding factor. Put the issue number on the Related line.
-3. **+ New → Requirement**: the measurable promise (*The system shall stop within 0.5 s of losing the command link*). It lands in its subsystem.
-4. **+ New → Fault** for what happens if it breaks, covered by that requirement.
+2. **+ New → Requirement** for what it must achieve, before choosing how (*The system shall stop within 0.5 s of losing the command link*). It lands in its subsystem.
+3. Compare the options against those requirements, then **+ New → Decision** with the options, pros and cons and the deciding factor. Put the issue number and the requirements on the Related line.
+4. If the chosen option has a downside, **+ New → Requirement** for what must protect against it (a derived requirement), and **+ New → Fault** for what happens if it breaks anyway.
 5. If a single part carries it, open the requirement and **Pin to a part**.
 6. Build it, then **Record test** (workflow B). Close the issue with `fixes #N` in the commit.
 
