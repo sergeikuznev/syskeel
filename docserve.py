@@ -319,6 +319,11 @@ class Server:
                                                    need("decision"), need("factor"), lines("consequences"))
             warnings += notes
             msg = f"doc: decision {os.path.basename(writes[0][0])[:3]}"
+        elif op == "update_req" and f.get("field") == "subsystem":  # Edit › Subsystem: the move
+            rid = need("rid").upper()
+            writes, new = D.op_move_requirement(rid, need("prefix"))
+            preview = f"{rid} -> {new}\n" + "\n".join(self._show(w[0]) for w in writes)
+            msg = f"doc: move {rid} to {new}"
         elif op == "update_req":
             rid = need("rid").upper()
             row = D._req_row(rid)

@@ -960,7 +960,7 @@ lists it.
 | Checklist lines | one or more checks (one per line), why, section; or ✕ on a line to remove it | `docs/procedures/pre_power_checklist.md`; the reason goes in the commit message. In Docs the checklist has tick boxes (kept in your browser) and Clear buttons per section and for all |
 | Devlog entry | a date (today by default) and what happened: done, broke or learned, next | a dated box at the top of `docs/devlog.md`. In Docs › devlog each entry has **Edit** and **Delete**, and **+ Entry** adds one |
 | Edit requirement | status, text, rationale or method; *Mark deleted* asks why | the row, plus a line in the change log (the full log is at the bottom of requirements.md in Docs; each requirement's own lines show under **History** in its panel) |
-| Move requirement | the new subsystem | the next ID there (`EPS-001` → `SYS-005`); the old ID stays as *Deleted* (never reused), faults, pins, decisions and procedures follow, and the change log records the move |
+| Move requirement (Edit › Subsystem) | the new subsystem | the next ID there (`EPS-001` → `SYS-005`); the old ID stays as *Deleted* (never reused), faults, pins, decisions and procedures follow, and the change log records the move |
 | Edit fault | any column, including its subsystem (empty: the subsystem of its requirement) | the row |
 | Change an issue's subsystem | the new subsystem | the subsystem label on GitHub |
 | Change decision status | Proposed, Accepted, Rejected, Superseded by NNN, or the Related line | the decision file |
