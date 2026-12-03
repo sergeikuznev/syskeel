@@ -84,6 +84,7 @@ aside h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:va
 .ptab{width:100%;border-collapse:collapse;font-size:12.5px}.ptab td,.ptab th{padding:6px 6px;border-bottom:1px solid var(--hair);text-align:left;vertical-align:top}
 .ptab th{color:var(--faint);font-weight:600;font-size:11.5px}.ptab tr.off td{color:var(--faint)}.ptab tr.det td{background:var(--sunk);padding:8px 10px}
 .ptab .lnk{color:var(--accent);cursor:pointer}.ptab tr.row{cursor:pointer}.ptab tr.row:hover td{background:var(--sunk)}
+.nowr{align-items:center;cursor:pointer}.nowr:hover{background:var(--sunk)}.nowr .nt{flex:1;min-width:0}.nowr .k{min-width:64px;text-align:right;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}.nowr .chip{flex:none}
 .mini{display:flex;flex-direction:column;gap:6px}
 .mitem{border:1px solid var(--hair);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}.mitem:hover{border-color:var(--faint)}
 .mitem .h{display:flex;gap:8px;align-items:center}.mitem .id{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted)}
@@ -341,6 +342,7 @@ const kindCount = k => conns.filter(c => c.kind === k).length;
 
 // ------------------------------------------------------------------ chrome
 const NAVI = {  // [colour = the main colour of what the tab shows, 16px line icon]
+  now: ["var(--accent)", "M8 2a6 6 0 100 12A6 6 0 008 2zM8 4.5V8l2.5 1.5"],
   overview: ["var(--accent)", "M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z"],
   setup: ["var(--muted)", "M2 4.5h12M2 11.5h12M5.5 3v3M10.5 10v3"],
   system: ["var(--sig)", "M1.5 5h4.5v6H1.5zM10 5h4.5v6H10zM6 8h4"],
@@ -359,7 +361,7 @@ const NAVI = {  // [colour = the main colour of what the tab shows, 16px line ic
   cad: ["var(--ink)", "M8 1.5l6 3.25v6.5L8 14.5l-6-3.25v-6.5zM2 4.75L8 8l6-3.25M8 8v6.5"]};
 const navIcon = id => { const [c, d] = NAVI[id] || ["var(--faint)", "M4 4h8v8H4z"]; return `<svg class="navi" viewBox="0 0 16 16" width="16" height="16"><path d="${d}" fill="none" stroke="${c}" stroke-width="1.2" stroke-linecap="square" stroke-linejoin="miter"/></svg>`; };
 const VIEWS = [
-  ["Model", [["overview", "Overview", null, () => M.problems.length + M.gaps.length || ""], ...(SERVED ? [["setup", "Setup", null, () => ""]] : [])]],
+  ["Model", [["now", "Now", null, () => nowItems().count || ""], ["overview", "Overview", null, () => M.problems.length + M.gaps.length || ""], ...(SERVED ? [["setup", "Setup", null, () => ""]] : [])]],
   ["Views", [["system", "System", "var(--ink)", () => M.subsystems.length], ["electrical", "Electrical", "var(--sig)", () => kindCount("Signal")],
              ["power", "Power", "var(--pwr)", () => kindCount("Power")],
              ["software", "Software (ROS2)", "var(--arch)", () => M.nodes.length], ...(M.cad && M.cad.file ? [["cad", "3D", "var(--ink)", () => ""]] : [])]],
@@ -1084,6 +1086,31 @@ function page(html) { refit = null; $("#main").innerHTML = `<div class="page">${
   const a = $("#main .page h2 .h2acts"), l = $("#main .page > .lead"); if (a) { (l || a.closest("h2")).after(a); a.classList.add("prow2"); }
   groupButtons($("#main"));
   wire($("#main")); }
+// ------------------------------------------------------------------ now: what needs you, gathered from the records (nothing kept here)
+const PRIO = {must: 0, should: 1, could: 2};
+const prioOf = i => (i.labels.map(l => l.toLowerCase().replace(/^priority:\s*/, "")).find(l => l in PRIO)) || "";
+function nowItems() {
+  const ISO = {"in progress": 0, "in review": 1, "todo": 2};
+  const iss = (M.issues || []).filter(i => i.state === "open" && i.status in ISO)
+    .sort((a, b) => ISO[a.status] - ISO[b.status] || (PRIO[prioOf(a)] ?? 3) - (PRIO[prioOf(b)] ?? 3) || String(b.updated).localeCompare(String(a.updated)));
+  const reqs = [...M.requirements.filter(r => r.status === "Failed"), ...M.requirements.filter(r => r.status === "Approved")];
+  const decided = new Set(M.decisions.flatMap(d => d.faults || []));
+  const faults = M.faults.filter(f => !(f.reqs || []).length && !decided.has(f.id)).sort((a, b) => b.sev - a.sev);
+  const gaps = M.gaps.filter(g => !/^FM-\d+\b.*no requirement/.test(g.text));  // those are in Faults with no answer
+  return {iss, reqs, faults, gaps, count: iss.length + reqs.length + faults.length + gaps.length};
+}
+function nowPage() {
+  const n = nowItems(), sec = (t, sub, rows, none) => `<div class="panel nowp"><h3>${t} <span class="chip">${rows.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">${sub}</span></h3>${rows.join("") || `<div class="dsub">${none}</div>`}</div>`;
+  const subOf = i => i.labels.filter(l => LABELS().some(([k]) => k === l.toLowerCase())).map(l => l.toUpperCase());
+  page(`<h2>Now</h2><p class="lead">What needs you next, gathered from the issues, requirements, faults and gaps. Nothing is kept here: set an issue to <i>In progress</i> on GitHub to put it at the top, finish the record and it drops off.</p>
+  ${sec("Issues", "in progress, in review, then todo · must before should before could", n.iss.map(i => `<div class="issue nowr" data-issue="${i.number}">${stIcon(i.status)}<span class="mono">#${i.number}</span><span class="nt">${H(i.title)}</span>${prioOf(i) ? `<span class="k">${H(prioOf(i))}</span>` : ""}${subOf(i).map(x => `<span class="k">${H(x)}</span>`).join("")}<span class="k">${H((ST[i.status] || [i.status])[0])}</span></div>`),
+    "Nothing in Todo or In progress. Pick issues from the Backlog on the Issues page.")}
+  ${sec("Requirements to test", "failed first, then approved ones still waiting for a test", n.reqs.map(r => `<div class="issue nowr" data-req="${H(r.id)}">${reqChip(r)}<span class="nt">${H(r.text)}</span><span class="k">${H(METHOD[r.method] || r.method || "")}</span></div>`),
+    "None: every approved requirement has been tested.")}
+  ${sec("Faults with no answer", "no requirement and no decision covers them yet · worst first", n.faults.map(f => `<div class="issue nowr" data-fault="${H(f.id)}"><span class="chip" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${H(f.id)}</span><span class="nt">${H(f.failure)}</span><span class="sev" style="--sevc:var(--sev${f.sev})">S${H(f.sev)}</span></div>`),
+    "None: every fault has a requirement or a decision.")}
+  ${sec("Gaps", "questions a design review would ask", n.gaps.map(g => `<div class="issue nowr" ${g.refs.length ? `data-part="${g.refs[0]}"` : ""}><span class="k">${H(g.kind)}</span><span class="nt">${H(g.text)}</span></div>`), "None.")}`);
+}
 function overview() {
   const rs = M.requirements, st = s => rs.filter(r => r.status === s).length;
   const sevs = ["4", "3", "2", "1"].map(s => [s, M.faults.filter(f => f.sev === s).length]);
@@ -1233,7 +1260,7 @@ function drawCad() {
 }
 function render() {
   closeDrawer();
-  ({overview, interfaces, requirements, faults, decisions,
+  ({now: nowPage, overview, interfaces, requirements, faults, decisions,
     system: drawSystem,
     electrical: () => drawParts(["Signal"], "Electrical", "Buses and pins between modules. Port settings, pins and links are in each part's panel."),
     power: () => drawParts(["Power"], "Power", "Where power comes from and who draws it."),
