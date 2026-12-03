@@ -1235,9 +1235,12 @@ function drawCad() {
     msg.remove(); root = gltf.scene; scene.add(root);
     const J = gltf.parser.json, src = o => { const a = gltf.parser.associations.get(o); return a && a.nodes !== undefined ? J.nodes[a.nodes] : null; };
     let top = root; while (top.children.filter(x => !x.isCamera).length === 1 && !top.children.find(x => !x.isCamera).isMesh) top = top.children.find(x => !x.isCamera);
+    // every CAD part is a component, however deep in subassemblies: a node that carries a mesh, or a leaf
+    const leaves = [], dig = o => { if (o.isCamera) return; const n = src(o); if ((n && n.mesh !== undefined) || o.isMesh || !o.children.length) leaves.push(o); else o.children.forEach(dig); };
+    top.children.forEach(dig);
     const named = {};
-    top.children.filter(o => !o.isCamera).forEach(o => { const n = src(o); if (n && n.name && n.mesh !== undefined && !(n.mesh in named)) named[n.mesh] = n.name; });
-    top.children.filter(o => !o.isCamera).forEach((o, i) => {
+    leaves.forEach(o => { const n = src(o); if (n && n.name && n.mesh !== undefined && !(n.mesh in named)) named[n.mesh] = n.name; });
+    leaves.forEach((o, i) => {
       const n = src(o) || {}, name = n.name || (n.mesh in named ? named[n.mesh] + " (copy)" : o.name || `component ${i + 1}`), mats = [];
       o.traverse(x => { if (x.isMesh) { x.material = Array.isArray(x.material) ? x.material.map(m => m.clone()) : x.material.clone(); [].concat(x.material).forEach(m => m.emissive && mats.push(m)); } });
       comps.push({obj: o, name, part: cadPartFor(n.name || ""), mats});
