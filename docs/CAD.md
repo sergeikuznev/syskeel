@@ -33,6 +33,8 @@ Any `.glb` (binary glTF) export works: Fusion, Onshape, FreeCAD, Blender.
 
 Reload the page: the **3D** tab appears in VIEWS. With several `.glb` files
 in the repo, the view has a picker.
+**Background** switches between dark, grey and light (remembered in the
+browser): use grey or light when the model is dark.
 
 ---
 

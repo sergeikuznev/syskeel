@@ -1197,7 +1197,7 @@ function drawCad() {
   const c = M.cad || {};
   const pick = SERVED && (c.files || []).length > 1 ? `<select id="cadfile">${c.files.map(f => `<option${f === c.file ? " selected" : ""}>${H(f)}</option>`).join("")}</select>` : "";
   $("#main").innerHTML = `<div class="diagram"><div class="dtool"><div><h2>3D</h2><p class="lead">The CAD model <span class="mono">${H(c.file || "")}</span>. Drag to turn, scroll to zoom, right-drag to move. Click a component to open its part.</p></div>
-    <div class="dbtns">${pick}${G(`<button class="btn" id="cadfit" title="Show the whole model">Fit</button>`)}</div></div>
+    <div class="dbtns">${pick}${G(`<button class="btn" id="cadbg" title="Background: for dark parts use Grey or Light">Background</button><button class="btn" id="cadfit" title="Show the whole model">Fit</button>`)}</div></div>
     <div class="canvas cad3d" id="cad3d"><div class="cadtip" id="cadtip"></div><div class="cadmsg" id="cadmsg">Loading the model…</div></div></div>`;
   const fs = $("#cadfile");
   if (fs) fs.onchange = async () => { try { const r = await post("api/apply/cad_file", {file: fs.value}); toast(r.message); await refreshModel(); } catch (e) { toast(e.message, true); } };
@@ -1223,6 +1223,10 @@ function drawCad() {
     const r = Math.max(s.x, s.y, s.z) || 1; ctl.target.copy(ctr); cam.near = r / 1000; cam.far = r * 100;
     cam.position.copy(ctr).add(new THREE.Vector3(1, 0.7, 1.2).normalize().multiplyScalar(r * 2.3)); cam.updateProjectionMatrix(); ctl.update(); };
   $("#cadfit").onclick = fit;
+  const BGS = [["Dark", ""], ["Grey", "#5b6068"], ["Light", "#d9dce1"]];  // remembered in this browser
+  let bgi = (() => { try { return +localStorage.getItem("syskeel.cadbg") || 0; } catch (e) { return 0; } })() % BGS.length;
+  const setBg = () => { box.style.background = BGS[bgi][1]; $("#cadbg").textContent = "Background: " + BGS[bgi][0]; };
+  $("#cadbg").onclick = () => { bgi = (bgi + 1) % BGS.length; try { localStorage.setItem("syskeel.cadbg", bgi); } catch (e) {} setBg(); }; setBg();
   const done = gltf => {
     msg.remove(); root = gltf.scene; scene.add(root);
     const J = gltf.parser.json, src = o => { const a = gltf.parser.associations.get(o); return a && a.nodes !== undefined ? J.nodes[a.nodes] : null; };
