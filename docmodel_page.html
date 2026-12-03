@@ -1105,7 +1105,7 @@ function nowSections() {
     "Nothing in Todo or In progress. Pick issues from the Backlog on the Issues page.")}
   ${sec("Requirements to test", "failed first, then approved ones still waiting for a test", n.reqs.map(r => `<div class="issue nowr" data-req="${H(r.id)}">${reqChip(r)}<span class="nt">${H(r.text)}</span><span class="k">${H(METHOD[r.method] || r.method || "")}</span></div>`),
     "None: every approved requirement has been tested.")}
-  ${sec("Faults with no answer", "no requirement and no decision covers them yet · worst first", n.faults.map(f => `<div class="issue nowr" data-fault="${H(f.id)}"><span class="chip" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${H(f.id)}</span><span class="nt">${H(f.failure)}</span><span class="sev" style="--sevc:var(--sev${f.sev})">S${H(f.sev)}</span></div>`),
+  ${sec("Faults with no answer", "no requirement and no decision covers them yet · worst first", n.faults.map(f => `<div class="issue nowr" data-fault="${H(f.id)}"><span class="chip" data-fault="${H(f.id)}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${H(f.id)}</span><span class="nt">${H(f.failure)}</span><span class="sev" style="--sevc:var(--sev${f.sev})">S${H(f.sev)}</span></div>`),
     "None: every fault has a requirement or a decision.")}
   ${sec("Gaps", "questions a design review would ask", n.gaps.map(g => `<div class="issue nowr" ${g.refs.length ? `data-part="${g.refs[0]}"` : ""}><span class="k">${H(g.kind)}</span><span class="nt">${H(g.text)}</span></div>`), "None.")}`;
 }
