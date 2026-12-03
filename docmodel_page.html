@@ -111,6 +111,7 @@ aside h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:va
 .rgrid{display:grid;grid-template-columns:1fr;gap:12px}
 /* no scrollbars: scrolling works with the wheel and trackpad, and the page looks the same with or without a mouse connected */
 *{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height:0}
+.dtext{font-size:14px;line-height:1.55;color:var(--ink)}.dtext code{font-size:12.5px}
 .dochead{display:flex;align-items:center;gap:8px;margin-bottom:8px}.dochead .sp{flex:1}.modal .box.wide{width:min(1000px,96vw)}textarea.mdedit{display:block;width:100%;box-sizing:border-box;color:var(--ink)!important;padding:12px 14px;min-height:60vh;font-family:var(--mono,ui-monospace,monospace);font-size:13px;line-height:1.5}
 .srow{grid-template-columns:24px 1fr auto auto auto!important;align-items:center}.srow .sn{color:var(--muted);text-align:right}.srow .sph{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prose li img{display:block;max-width:min(460px,100%);margin:8px 0 4px;border-radius:8px;cursor:zoom-in}
@@ -442,7 +443,7 @@ function wire(root) {
   root.querySelectorAll("[data-unplan]").forEach(e => e.onclick = ev => { ev.stopPropagation(); const [node, topic] = e.dataset.unplan.split("|"); quick("ros_unplan", {node, topic}); });
   root.querySelectorAll("[data-node]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showNode(e.dataset.node); });
   root.querySelectorAll("[data-topic]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showTopic(e.dataset.topic); });
-  root.querySelectorAll("[data-dec]").forEach(e => e.onclick = ev => { ev.stopPropagation(); go("decisions"); setTimeout(() => document.getElementById("d" + e.dataset.dec)?.scrollIntoView({behavior: "smooth"}), 50); });
+  root.querySelectorAll("[data-dec]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showDecision(e.dataset.dec); });
   root.querySelectorAll("[data-form]").forEach(e => e.onclick = ev => { ev.stopPropagation(); openForm(e.dataset.form, {...e.dataset}); });
   root.querySelectorAll("[data-media]").forEach(e => e.onclick = ev => { if (ev.target.closest("button, .chip, [data-form]") && ev.target.closest("button, .chip, [data-form]") !== e) return; ev.stopPropagation(); lightbox(e.dataset.media, [...new Set([...(e.closest(".thumbs,.mgrid,.rcard,aside,main") || document).querySelectorAll("[data-media]")].map(x => x.dataset.media))]); });
   root.querySelectorAll("[data-issue]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showIssue(+e.dataset.issue); });
@@ -536,6 +537,15 @@ function showReq(id) { panelAt(() => showReq(id), "Req:" + id);
     <h4>Evidence</h4>${r.evidence.map(e => `<div class="ev" style="font-size:12.5px;border-left:2px solid var(--hair);padding-left:8px;margin-bottom:6px">${H(e)}</div>`).join("") || `<div class="dsub">None yet.</div>`}
     ${(r.media || []).length ? thumbs(r.media) : ""}
     <h4>Faults it covers</h4>${faultList(fs)}${ds.length ? `<h4>Decisions</h4><div class="mini">${ds.map(d => `<div class="mitem" data-dec="${d.num}"><span class="id">${d.num}</span> ${H(d.title)}</div>`).join("")}</div>` : ""}`);
+}
+// a decision in the side panel, like a requirement or a fault: the page behind stays where it is
+function showDecision(num) { panelAt(() => showDecision(num), "Decision:" + num);
+  const d = M.decisions.find(x => x.num === num); if (!d) return;
+  const sec = (h, t) => t ? `<h4>${h}</h4><div class="dtext">${mdLite(t)}</div>` : "";
+  openDrawer(`<div class="dsub">Decision · ${H(d.status || "no status")}${d.date ? " · " + H(d.date) : ""}</div><div class="dh"><span class="mono" style="color:var(--muted)">${H(d.num)}</span> ${H(d.title)}</div>
+    ${SERVED ? `<div class="links" style="margin:8px 0 4px"><button class="act" data-form="update_decision" data-num="${d.num}">Change status</button></div>` : ""}
+    ${sec("Decision", d.decision)}${sec("Why", d.why)}${sec("Context", d.context)}${sec("Options", d.options)}${sec("Consequences", d.consequences)}
+    ${d.parts.length + d.reqs.length + (d.faults || []).length + (d.issues || []).length ? `<h4>Related</h4><div class="links">${d.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${d.reqs.map(x => reqChip(reqById[x])).join("")}${(d.faults || []).map(x => { const f = M.faults.find(y => y.id === x); return `<span class="chip" data-fault="${x}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${x}</span>`; }).join("")}${(d.issues || []).map(n => `<span class="chip" data-issue="${n}">#${n}</span>`).join("")}</div>` : ""}`);
 }
 function showFault(id) { panelAt(() => showFault(id), "Fault:" + id);
   const f = M.faults.find(x => x.id === id);

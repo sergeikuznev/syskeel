@@ -525,7 +525,8 @@ def load_docs(root):
             title = re.search(r"^#\s*\d+\.\s*(.*)$", text, re.M)
             decisions.append({"num": m.group(1), "file": fn, "title": title.group(1) if title else fn,
                               "status": field("Status"), "date": field("Date"), "related": field("Related"),
-                              "decision": sect("Decision"), "why": sect("Why") or sect("Rationale")})
+                              "decision": sect("Decision"), "why": sect("Why") or sect("Rationale"),
+                              "context": sect("Context"), "options": sect("Options"), "consequences": sect("Consequences")})
     return reqs, faults, decisions
 
 
