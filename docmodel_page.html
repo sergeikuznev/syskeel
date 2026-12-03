@@ -1186,11 +1186,11 @@ function cadPartFor(name) {
 function showCadComp(name) { panelAt(() => showCadComp(name), "Cad:" + name);
   const opts = Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, k.split(".").slice(1).join(".")]);
   openDrawer(`<div class="dsub">3D component</div><div class="dh">${H(name)}</div>
-    <p class="dsub" style="margin:0 0 12px">Not tied to a part: it is shown as structure. Tie it to the part it is, and clicking it opens that part.</p>
-    ${SERVED ? `<div class="fld"><label>Part</label>${sel("cadpart", opts, "")}</div><div class="links"><button class="act" id="cadtie">Tie to this part</button></div>` : ""}`);
+    <p class="dsub" style="margin:0 0 12px">Shown as structure: brackets, lids and plates stay like that, nothing to do. If this is one of the parts in the System view (a board, a motor, a sensor), tie it to that part: clicking it then opens the part's panel, and the part's panel can show it in 3D.</p>
+    ${SERVED ? `<div class="fld"><label>It is this part from the System view</label>${sel("cadpart", opts, "", "choose a part…")}</div><div class="links"><button class="act" id="cadtie">Tie to this part</button></div>` : ""}`);
   const b = $("#cadtie");
   if (b) { document.querySelectorAll("#drawer select").forEach(s => enhanceSelect(s));
-    b.onclick = async () => { const path = $("#drawer select[name=cadpart]").value;
+    b.onclick = async () => { const path = $("#drawer select[name=cadpart]").value; if (!path) return toast("Choose a part first", true);
       try { const r = await post("api/apply/cad_link", {path, cad: name}); toast(r.message); await refreshModel(); if (window.syncNow) syncNow(); } catch (e) { toast(e.message, true); } }; }
 }
 function drawCad() {
