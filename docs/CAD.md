@@ -46,9 +46,9 @@ Click a component in the 3D view.
   spaces, punctuation and the SolidWorks instance number, so the component
   `Motor A-1` matches the part `motor_a`, and `TB6612FNG<1>` matches
   `tb6612fng`.
-- **Anything else** shows as *structure* (frames, brackets). Its panel has a
-  part list and **Tie to this part**: use it when a component is a part under
-  another name. The tie is saved on the part as `attribute cad = "…";`.
+- **Anything else** shows as *structure* (frames, brackets). Its panel has
+  **Tie to part**, which opens a window to choose the part: use it when a
+  component is a part under another name. The tie is saved on the part as `attribute cad = "…";`.
 
 Ties hold across re-exports as long as the component keeps its name in CAD.
 
@@ -112,7 +112,7 @@ SolidWorks, refresh the browser on the Mac.
 | The model does not load | Draco compression, or not a binary `.glb` | Export again without Draco |
 | Saving does not update the model | The macro is not running, or the assembly has no `GLB folder` | Check the status bar for *GLB export on*; check the Custom property |
 | "GLB export: folder not found" | The `GLB folder` path is wrong or the share is off | Fix the path; check Parallels sharing |
-| A component opens nothing | Its name does not match a part | Rename it in CAD, or **Tie to this part** |
+| A component opens nothing | Its name does not match a part | Rename it in CAD, or **Tie to part** |
 | Every save takes a few seconds longer | The export runs on each save | Suppress small hardware to shrink the model |
 
 The static `system.html` carries the model inside it (up to 40 MB), so it still
