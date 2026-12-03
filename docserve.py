@@ -404,6 +404,11 @@ class Server:
         elif op == "check_delete":
             writes, preview = D.op_check_delete(need("section"), need("item"))
             msg = f"doc: remove checklist line ({need('item')[:50]})"
+        elif op in ("log_entry", "log_delete"):
+            idx = f.get("index")
+            idx = int(idx) if str(idx or "").strip() not in ("", "None") else None
+            writes, preview = D.op_log_entry(f.get("text", ""), str(f.get("date") or ""), idx, delete=op == "log_delete")
+            msg = "doc: devlog" + (" (edit)" if idx is not None and op == "log_entry" else " (delete)" if op == "log_delete" else "")
         elif op == "log":
             writes, preview = D.op_log({k: lines(k) for k in ("done", "broke", "next", "media")})
             msg = "doc: devlog"

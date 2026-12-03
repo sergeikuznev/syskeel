@@ -493,13 +493,37 @@ def _table(path, header):
     return rows
 
 
+def devlog_entries(src):
+    """devlog.md as entries: each '## heading' block (a date, or 'Week of ...') until the next heading or ---."""
+    out, cur = [], None
+    for l in src.splitlines():
+        if l.startswith("## "):
+            cur = {"heading": l[3:].strip(), "lines": []}
+            out.append(cur)
+        elif l.strip() == "---":
+            cur = None
+        elif cur is not None:
+            cur["lines"].append(l)
+    for i, e in enumerate(out):
+        e["index"], e["src"] = i, "\n".join(e.pop("lines")).strip()
+        e["html"] = md_html(e["src"])[0] if e["src"] else ""
+    return out
+
+
 def load_docs(root):
     reqs = []
     for r in _table(os.path.join(root, "docs", "requirements.md"), REQ_HEADER):
         r += [""] * (6 - len(r))
         reqs.append({"id": r[0], "text": r[1], "rationale": r[2], "method": r[3], "status": r[4] or "Draft",
                      "evidence": [e.strip() for e in r[5].split("<br>") if e.strip()],
-                     "prefix": r[0].rsplit("-", 1)[0]})
+                     "prefix": r[0].rsplit("-", 1)[0], "history": []})
+    for c in _table(os.path.join(root, "docs", "requirements.md"), "| Date | ID | Change |"):  # the change log, onto each requirement
+        c += [""] * (3 - len(c))
+        for r in reqs:
+            if r["id"] == c[1].strip():
+                r["history"].append({"date": c[0], "change": c[2]})
+    for r in reqs:
+        r["history"].sort(key=lambda h: h["date"], reverse=True)
     faults = []
     fpath = os.path.join(root, "docs", "fdir.md")
     for f in _table(fpath, FDIR_HEADER) + _table(fpath, FDIR_HEADER_OLD):
@@ -1808,7 +1832,8 @@ def collect_extras(root, m, with_issues=True):
             docs.append({"group": group, "file": os.path.relpath(path, root) if group != "How to use SysKeel" else f"syskeel/{f}",
                          "title": title, "html": body, "toc": [h for h in heads if h[0] in (2, 3)],
                          # free-text docs can be edited on the page; records with their own forms cannot
-                         **({"src": src} if group == "Procedures" or (group == "Project" and f in ("README.md", "devlog.md")) else {})})
+                         **({"src": src} if group == "Procedures" or (group == "Project" and f in ("README.md", "devlog.md")) else {}),
+                         **({"entries": devlog_entries(src)} if f == "devlog.md" else {})})
     media, media_folders = [], []
     mdir = os.path.join(root, "docs", "media")
     if os.path.isdir(mdir):

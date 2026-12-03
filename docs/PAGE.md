@@ -957,10 +957,10 @@ lists it.
 | Fault | what fails, effect, detection, response, recovery, severity, covering requirement | `docs/fdir.md`, next FM-ID |
 | Decision | title, status, related IDs, what it replaces, context, options with pros and cons, the decision, deciding factor, consequences | `docs/decisions/NNN-title.md` |
 | Procedure | title, applies to (picked from parts and requirements), time, tools, steps (each with an optional photo, shown under the step), warnings | `docs/procedures/<title>.md` |
-| Edit a doc | **Edit** above a procedure, `docs/README.md` or the devlog in Docs: the Markdown in a large box. **Insert photo** uploads a picture and puts it under the step the cursor is on. Procedures also have **Delete** | the file, one commit. Requirements, faults and decisions keep their own forms |
+| Edit a doc | **Edit** above a procedure or `docs/README.md` in Docs: the Markdown in a large box. **Insert photo** uploads a picture and puts it under the step the cursor is on. Procedures also have **Delete** | the file, one commit. Requirements, faults and decisions keep their own forms |
 | Checklist lines | one or more checks (one per line), why, section; or ✕ on a line to remove it | `docs/procedures/pre_power_checklist.md`; the reason goes in the commit message. In Docs the checklist has tick boxes (kept in your browser) and Clear buttons per section and for all |
-| Devlog | done, broke or learned, next, media | this week's entry in `docs/devlog.md` |
-| Edit requirement | status, text, rationale or method; *Mark deleted* asks why | the row, plus a line in the change log |
+| Devlog entry | a date (today by default) and what happened: done, broke or learned, next | a dated box at the top of `docs/devlog.md`. In Docs › devlog each entry has **Edit** and **Delete**, and **+ Entry** adds one |
+| Edit requirement | status, text, rationale or method; *Mark deleted* asks why | the row, plus a line in the change log (the full log is at the bottom of requirements.md in Docs; each requirement's own lines show under **History** in its panel) |
 | Move requirement | the new subsystem | the next ID there (`EPS-001` → `SYS-005`); the old ID stays as *Deleted* (never reused), faults, pins, decisions and procedures follow, and the change log records the move |
 | Edit fault | any column, including its subsystem (empty: the subsystem of its requirement) | the row |
 | Change an issue's subsystem | the new subsystem | the subsystem label on GitHub |
@@ -1107,7 +1107,7 @@ message; commit with the fix from the page, or `git commit --no-verify` and fix 
 2. **Requirements → Failed** and **Approved** (approved but not yet tested).
 3. **Faults**: any warning lines.
 4. **Issues**: what is open in each subsystem.
-5. **+ New → Devlog**: what was done, what broke, what is next.
+5. **+ New → Devlog entry**: what was done, what broke, what is next.
 
 ### H. Showing the project to someone
 

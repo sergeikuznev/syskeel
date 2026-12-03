@@ -597,6 +597,45 @@ def op_check_delete(section, item):
         del lines[h:end]
     return [(path, "\n".join(lines).rstrip() + "\n")], f"- {section}: {item}"
 
+def _devlog_split(text):
+    """(head, entries): the text before the first entry, and each entry as its list of lines (from '## ' to before the next one)."""
+    lines = text.splitlines()
+    starts = [i for i, l in enumerate(lines) if l.startswith("## ")]
+    if not starts:
+        return lines, []
+    ents = [lines[a:b] for a, b in zip(starts, starts[1:] + [len(lines)])]
+    return lines[:starts[0]], ents
+
+def _devlog_entry(date, text):
+    return [f"## {date}", "", *str(text).strip().splitlines(), "", "---", ""]
+
+def op_log_entry(text, date="", index=None, delete=False):
+    """Devlog entries, newest first. A new entry goes at the top; index edits or deletes an existing one."""
+    path = p("docs", "devlog.md")
+    date = (date or datetime.date.today().isoformat()).strip()
+    if not delete and not str(text).strip():
+        raise OpError("Write what happened first")
+    base = read(path) if os.path.exists(path) else "# Devlog\n\nNewest entry at the top.\n\n---\n"
+    head, ents = _devlog_split(base)
+    if index is None:
+        ents.insert(0, _devlog_entry(date, text))
+        preview = f"## {date}\n\n{str(text).strip()}"
+    else:
+        if not 0 <= index < len(ents):
+            raise OpError("That entry no longer exists; reload the page")
+        if delete:
+            preview = "delete: " + ents[index][0][3:]
+            del ents[index]
+        else:
+            ents[index] = _devlog_entry(date, text)
+            preview = f"## {date}\n\n{str(text).strip()}"
+    while head and not head[-1].strip():
+        head.pop()
+    if head and head[-1].strip() != "---":
+        head += ["", "---"]
+    out = head + [""] + [l for e in ents for l in (e if e[-2:] == ["---", ""] or (e and e[-1].strip() == "---") else e + ["", "---"])]
+    return [(path, re.sub(r"\n{3,}", "\n\n", "\n".join(out)).rstrip() + "\n")], preview
+
 LOG_SECTIONS = [("**Done**", "done"), ("**Broke / learned**", "broke"), ("**Next**", "next"), ("**Media**", "media")]
 
 def op_log(answers):

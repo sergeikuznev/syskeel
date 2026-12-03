@@ -112,6 +112,8 @@ aside h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:va
 /* no scrollbars: scrolling works with the wheel and trackpad, and the page looks the same with or without a mouse connected */
 *{scrollbar-width:none}::-webkit-scrollbar{display:none;width:0;height:0}
 .dtext{font-size:14px;line-height:1.55;color:var(--ink)}.dtext code{font-size:12.5px}
+.logcard{background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:14px 18px;margin:12px 0}.loghead{display:flex;align-items:center;gap:8px;margin-bottom:6px}.loghead .sp{flex:1}.loghead b{font-size:15px}.logbody>:first-child{margin-top:0}.logbody>:last-child{margin-bottom:0}
+.rhist{display:grid;gap:6px}.rhist>div{display:grid;grid-template-columns:92px 1fr;gap:10px;font-size:13px}.rhist .mono{color:var(--muted)}
 .dochead{display:flex;align-items:center;gap:8px;margin-bottom:8px}.dochead .sp{flex:1}.modal .box.wide{width:min(1000px,96vw)}textarea.mdedit{display:block;width:100%;box-sizing:border-box;color:var(--ink)!important;padding:12px 14px;min-height:60vh;font-family:var(--mono,ui-monospace,monospace);font-size:13px;line-height:1.5}
 .srow{grid-template-columns:24px 1fr auto auto auto!important;align-items:center}.srow .sn{color:var(--muted);text-align:right}.srow .sph{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prose li img{display:block;max-width:min(460px,100%);margin:8px 0 4px;border-radius:8px;cursor:zoom-in}
@@ -536,7 +538,8 @@ function showReq(id) { panelAt(() => showReq(id), "Req:" + id);
     ${SERVED ? `<div class="links" style="margin:10px 0"><button class="act" data-form="satisfy" data-rid="${H(r.id)}">${r.parts.length ? "Pin to other parts" : "Pin to a part"}</button><button class="act" data-form="test" data-rid="${H(r.id)}">Record test</button><button class="act" data-form="update_req" data-rid="${H(r.id)}">Edit</button><button class="act" data-form="move_req" data-rid="${H(r.id)}">Move to subsystem</button><button class="act dz" data-form="delete_req" data-rid="${H(r.id)}">Mark deleted</button></div>` : ""}
     <h4>Evidence</h4>${r.evidence.map(e => `<div class="ev" style="font-size:12.5px;border-left:2px solid var(--hair);padding-left:8px;margin-bottom:6px">${H(e)}</div>`).join("") || `<div class="dsub">None yet.</div>`}
     ${(r.media || []).length ? thumbs(r.media) : ""}
-    <h4>Faults it covers</h4>${faultList(fs)}${ds.length ? `<h4>Decisions</h4><div class="mini">${ds.map(d => `<div class="mitem" data-dec="${d.num}"><span class="id">${d.num}</span> ${H(d.title)}</div>`).join("")}</div>` : ""}`);
+    <h4>Faults it covers</h4>${faultList(fs)}${ds.length ? `<h4>Decisions</h4><div class="mini">${ds.map(d => `<div class="mitem" data-dec="${d.num}"><span class="id">${d.num}</span> ${H(d.title)}</div>`).join("")}</div>` : ""}
+    <h4>History</h4>${(r.history || []).length ? `<div class="rhist">${r.history.map(h => `<div><span class="mono">${H(h.date)}</span><span>${H(h.change)}</span></div>`).join("")}</div>` : `<div class="dsub">No changes since it was written. Edits made on the page are listed here and in the change log at the bottom of requirements.md.</div>`}`);
 }
 // a decision in the side panel, like a requirement or a fault: the page behind stays where it is
 function showDecision(num) { panelAt(() => showDecision(num), "Decision:" + num);
@@ -1462,6 +1465,15 @@ async function drawMermaid(pre) {
 const CK_KEY = () => "syskeel.checks." + M.top;
 const ckGet = () => { try { return new Set(JSON.parse(localStorage.getItem(CK_KEY()) || "[]")); } catch (e) { return new Set(); } };
 const ckPut = s => { try { localStorage.setItem(CK_KEY(), JSON.stringify([...s])); } catch (e) {} };
+// the devlog: one box per entry, newest first, each with its date; + Entry, Edit and Delete
+function devlogView(d) {
+  const intro = d.html.split(/<h2[\s>]/)[0];
+  $("#prose").innerHTML = intro + `<div class="cktools"><span class="dsub">${d.entries.length} entr${d.entries.length === 1 ? "y" : "ies"} · newest first</span><span class="sp"></span>${SERVED ? `<button class="act" data-form="log_entry">+ Entry</button>` : ""}</div>` +
+    (d.entries.map(e => `<div class="logcard"><div class="loghead"><b>${H(e.heading)}</b><span class="sp"></span>${SERVED ? `<button class="act" data-form="log_entry" data-index="${e.index}">Edit</button><button class="act dz" data-logdel="${e.index}" data-h="${H(e.heading)}">Delete</button>` : ""}</div><div class="logbody">${e.html || `<span class="dsub">Empty</span>`}</div></div>`).join("") || `<div class="empty">No entries yet.</div>`);
+  $("#prose").querySelectorAll("[data-logdel]").forEach(b => b.onclick = () => confirmBox(`Delete the entry "${b.dataset.h}"?`, async () => {
+    try { const r = await post("api/apply/log_delete", {index: b.dataset.logdel, text: ""}); toast(r.message); await refreshModel(); } catch (e) { toast(e.message, true); } }, "Delete"));
+  wire($("#prose"));
+}
 function checklistView(d) {
   const intro = d.html.split(/<h2[\s>]/)[0], ticks = ckGet(), key = (s, i) => s + "\u0001" + i;
   const total = M.checklist.reduce((a, c) => a + c.items.length, 0), done = M.checklist.reduce((a, c) => a + c.items.filter(i => ticks.has(key(c.section, i))).length, 0);
@@ -1489,13 +1501,14 @@ function docsPage() {
   const d = ds[curDoc] || ds[0];
   page(`<div class="docs"><div class="dlist">${groups.map(g => `<div class="g">${H(g)}</div>` + ds.map((x, i) => x.group === g ? `<button class="${i === curDoc ? "on" : ""}" data-doc="${i}">${H(x.title)}</button>` : "").join("")).join("")}
     ${d.toc.length ? `<div class="g">On this page</div><div class="toc">${d.toc.map(t => `<a href="#" data-anchor="${H(t[2])}" class="l${t[0]}">${H(t[1])}</a>`).join("")}</div>` : ""}</div>
-    <div><div class="dochead"><span class="dsub mono">${H(d.file)}</span><span class="sp"></span>${SERVED && d.src != null ? `<button class="act" data-form="doc_edit" data-file="${H(d.file)}">Edit</button>${/^docs\/procedures\//.test(d.file) && !/pre_power_checklist\.md$/.test(d.file) ? `<button class="act dz" id="docdel">Delete</button>` : ""}` : ""}</div><div class="prose" id="prose">${d.html}</div></div></div>`);
+    <div><div class="dochead"><span class="dsub mono">${H(d.file)}</span><span class="sp"></span>${SERVED && d.src != null && !d.entries ? `<button class="act" data-form="doc_edit" data-file="${H(d.file)}">Edit</button>${/^docs\/procedures\//.test(d.file) && !/pre_power_checklist\.md$/.test(d.file) ? `<button class="act dz" id="docdel">Delete</button>` : ""}` : ""}</div><div class="prose" id="prose">${d.html}</div></div></div>`);
   if ($("#docdel")) $("#docdel").onclick = () => confirmBox(`Delete the procedure "${d.title}"?`, async () => {
     try { const r = await post("api/apply/doc_delete", {file: d.file}); toast(r.message); curDoc = 0; await refreshModel(); } catch (e) { toast(e.message, true); } }, "Delete");
   document.querySelectorAll("[data-doc]").forEach(b => b.onclick = () => { keepScroll(); curDoc = +b.dataset.doc; docsPage(); restoreScroll(); });
   document.querySelectorAll("[data-anchor]").forEach(a => a.onclick = ev => { ev.preventDefault(); document.getElementById(a.dataset.anchor)?.scrollIntoView({behavior: "smooth"}); });
   document.querySelectorAll("#prose pre.code.mermaid").forEach(drawMermaid);
   if (/pre_power_checklist\.md$/.test(d.file) && M.checklist) checklistView(d);
+  if (/(^|\/)docs\/devlog\.md$/.test(d.file) && d.entries) devlogView(d);
   // requirement and fault IDs in the text become links
   const ids = new Set([...M.requirements.map(r => r.id), ...M.faults.map(f => f.id)]);
   const walker = document.createTreeWalker($("#prose"), NodeFilter.SHOW_TEXT), nodes = [];
@@ -1624,7 +1637,7 @@ function newMenu() {
   m.innerHTML = [["idea", "Idea", "I got an idea (GitHub issue)"], ["bug", "Bug", "Something behaves wrong (GitHub issue)"], ["req", "Requirement", "I committed to building something"],
     ["test", "Test result", "I tested a requirement"], ["fault", "Fault", "I asked 'what if this breaks?'"], ["decision", "Decision", "I chose between options"],
     ["procedure", "Procedure", "I assembled / set up something with steps"], ["check", "Checklist line", "Something broke or nearly broke"],
-    ["log", "Devlog", "End of the week"], ["part", "Part", "A module, sensor, board or computer in the robot"]]
+    ["log_entry", "Devlog entry", "What happened today: done, broke, next"], ["part", "Part", "A module, sensor, board or computer in the robot"]]
     .map(([k, t, d]) => `<button data-form="${k}">${t}<small>${d}</small></button>`).join("");
   document.body.appendChild(m); wire(m); m.querySelectorAll("button").forEach(b => b.addEventListener("click", () => m.remove()));
   setTimeout(() => document.addEventListener("click", function off(ev) { if (!m.contains(ev.target)) { m.remove(); } document.removeEventListener("click", off); }), 0);
@@ -1838,6 +1851,12 @@ function formSpec(kind, d) {
       fld("item", "Checks, one per line, each something you can tick", 'e.g. "All terminal block wires have ferrules (tug test)"', area("item")) +
       fld("why", "Why it was added (what broke or nearly broke)", "Optional, but it is the only record of why the line exists.", inp("why")) +
       `<div class="two">${fld("section", "Section", "", sel("section", [...(M.checklist || []).map(x => [x.section, x.section]), ["+new", "+ new section"]], d.section || ""))}<div id="newsec" style="display:none">${fld("new_section", "New section name", "", inp("new_section"))}</div></div>`};
+    case "log_entry": { const doc = (M.docs || []).find(x => /(^|\/)docs\/devlog\.md$/.test(x.file)), e = d.index != null && doc ? doc.entries[+d.index] : null;
+      const day = e && /^\d{4}-\d{2}-\d{2}$/.test(e.heading) ? e.heading : e ? e.heading : new Date().toISOString().slice(0, 10);
+      return {title: e ? `Edit ${e.heading}` : "New devlog entry", sub: "One box in the devlog, newest first. Markdown: - for a bullet, **bold**.", wide: true, html:
+        fld("date", "Date", e ? "" : "Today, unless you are catching up.", inp("date", day)) +
+        fld("text", "What happened", "What was done, what broke or what you learned, what is next.", area("text", e ? e.src : "", "")).replace("<textarea", '<textarea class="mdedit" style="min-height:40vh"'),
+        extra: e ? {index: e.index} : {}}; }
     case "log": return {title: "Devlog: this week", sub: "Added to this week's entry in docs/devlog.md (created if needed).", html:
       fld("done", "Done this week", "One per line.", area("done")) + fld("broke", "What broke or what you learned", "Optional.", area("broke")) +
       fld("next", "Next steps", "Optional.", area("next")) + fld("media", "Photos / videos saved (file names)", "Optional.", area("media"))};
