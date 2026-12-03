@@ -1200,7 +1200,7 @@ function showCadComp(name) { panelAt(() => showCadComp(name), "Cad:" + name);
 function drawCad() {
   const c = M.cad || {};
   const pick = SERVED && (c.files || []).length > 1 ? `<select id="cadfile">${c.files.map(f => `<option${f === c.file ? " selected" : ""}>${H(f)}</option>`).join("")}</select>` : "";
-  $("#main").innerHTML = `<div class="diagram"><div class="dtool"><div><h2>3D</h2><p class="lead">The CAD model <span class="mono">${H(c.file || "")}</span>. Hold the wheel and move to turn, roll the wheel to zoom, Ctrl + hold the wheel to move. Click a component to open its part.</p></div>
+  $("#main").innerHTML = `<div class="diagram"><div class="dtool"><div><h2>3D</h2><p class="lead">The CAD model <span class="mono">${H(c.file || "")}</span>. Mouse: hold the wheel to turn, roll it to zoom, Ctrl + hold the wheel to move. Trackpad: click-drag to turn, pinch to zoom, Shift + click-drag to move. Click a component to open its part.</p></div>
     <div class="dbtns">${pick}${G(`<button class="btn" id="cadbg" title="Background: for dark parts use Grey or Light">Background</button><button class="btn" id="cadfit" title="Show the whole model">Fit</button>`)}</div></div>
     <div class="canvas cad3d" id="cad3d"><div class="cadtip" id="cadtip"></div><div class="cadmsg" id="cadmsg">Loading the model…</div></div></div>`;
   const fs = $("#cadfile");
@@ -1217,7 +1217,7 @@ function drawCad() {
   if (THREE.RoomEnvironment) { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture; }  // so metal shows
   const key = new THREE.DirectionalLight(0xffffff, 0.55); key.position.set(1, 1.5, 2); cam.add(key);
   const ctl = new THREE.OrbitControls(cam, renderer.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.12;
-  ctl.mouseButtons = {LEFT: -1, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: -1};  // wheel button turns, Ctrl + wheel button moves (OrbitControls pans on Ctrl), left click picks
+  ctl.mouseButtons = {LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: -1};  // wheel button or click-drag (trackpad) turns; with Shift or Ctrl it moves (OrbitControls pans then); a click without dragging picks
   const resize = () => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(box); resize();
   let comps = [], hover = null, root = null;
