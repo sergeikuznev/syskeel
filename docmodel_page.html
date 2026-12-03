@@ -1184,14 +1184,9 @@ function cadPartFor(name) {
   return hit ? hit[0] : null;
 }
 function showCadComp(name) { panelAt(() => showCadComp(name), "Cad:" + name);
-  const opts = Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, k.split(".").slice(1).join(".")]);
   openDrawer(`<div class="dsub">3D component</div><div class="dh">${H(name)}</div>
     <p class="dsub" style="margin:0 0 12px">Shown as structure: brackets, lids and plates stay like that, nothing to do. If this is one of the parts in the System view (a board, a motor, a sensor), tie it to that part: clicking it then opens the part's panel, and the part's panel can show it in 3D.</p>
-    ${SERVED ? `<div class="fld"><label>It is this part from the System view</label>${sel("cadpart", opts, "", "choose a part…")}</div><div class="links"><button class="act" id="cadtie">Tie to this part</button></div>` : ""}`);
-  const b = $("#cadtie");
-  if (b) { document.querySelectorAll("#drawer select").forEach(s => enhanceSelect(s));
-    b.onclick = async () => { const path = $("#drawer select[name=cadpart]").value; if (!path) return toast("Choose a part first", true);
-      try { const r = await post("api/apply/cad_link", {path, cad: name}); toast(r.message); await refreshModel(); if (window.syncNow) syncNow(); } catch (e) { toast(e.message, true); } }; }
+    ${SERVED ? `<div class="links"><button class="act" data-form="cad_tie" data-cad="${H(name)}">Tie to part</button></div>` : ""}`);
 }
 function drawCad() {
   const c = M.cad || {};
@@ -1933,6 +1928,8 @@ function formSpec(kind, d) {
         fld("title", "Title", "", inp("title", i.title)) +
         `<div class="two">${fld("sub", "Subsystem", "", sel("sub", labs, curSub, "none"))}${fld("prio", "Priority", "", sel("prio", [["must", "must"], ["should", "should"], ["could", "could"]], curPrio, "none"))}</div>` + fields,
         extra: {number: i.number, order: JSON.stringify(secs.map(x => x.h)), pre: at < 0 ? "" : pre.trim()}}; }
+    case "cad_tie": return {title: "Tie to part", sub: `<span class="mono">${H(d.cad)}</span><br>Clicking it in 3D then opens this part.`, op: "cad_link", extra: {cad: d.cad},
+      html: fld("path", "Part from the System view", "", sel("path", Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, k.split(".").slice(1).join(".")]), ""))};
     case "issue_sub": { const i = (M.issues || []).find(x => x.number === +d.n), labs = LABELS(); const cur = (i.labels.find(l => labs.some(([k]) => k === l.toLowerCase())) || "").toLowerCase();
       return {title: `Subsystem of #${i.number}`, sub: "Swaps the subsystem label on GitHub.", html: `<div class="dsub" style="margin-bottom:12px">${H(i.title)}</div>` + fld("sub", "Subsystem", "", sel("sub", labs, cur)), extra: {number: i.number}, narrow: true}; }
     case "update_req": return {title: `Edit ${r.id}`, sub: "Every change is written to the change log at the bottom of requirements.md.", html:
