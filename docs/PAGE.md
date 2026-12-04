@@ -346,11 +346,11 @@ The forms suggest the common ones, and **+ Field** adds any field you like.
 
 | On | Suggested fields | Used by |
 |---|---|---|
-| a part | part_number, manufacturer, supplier, link, unit_cost, quantity, i2c_address | BOM, I²C check |
+| a part | part_number, manufacturer, supplier, link, unit_cost, quantity, i2c_address, fuse (its rating, on a fuse) | BOM, I²C check, fuse check |
 | a power port | voltage, max_current (what it can supply), current (what it draws) | power budget, voltage check |
 | an I²C port | address, pins | I²C check, Pins view |
 | a bus port (SPI, UART, CAN, encoder, PWM) | pins: the module's own names for its signals, `MOSI=SDI, MISO=SDO` | Pins view |
-| a wire | colour (its own menu), gauge, length, connector, cable | drawing, BOM, Interfaces |
+| a wire | colour (its own menu), gauge, ampacity, length, connector, cable | drawing, BOM, Interfaces, wire check |
 
 In the part form, **Details** next to a port opens its fields. Ports that
 come from a board's `.ioc` or a part's type keep their name and type, but take
@@ -780,11 +780,26 @@ what is available. Flagged (also among the Overview's gaps):
 
 - a rail drawing more than its sources supply;
 - a rail joining ports with different voltages (a 5 V output wired to a 3.3 V input);
-- two devices with the same address on one I²C bus.
+- two devices with the same address on one I²C bus;
+- a power wire carrying more than its gauge allows;
+- a fuse at or below the load it protects (it blows in normal use), or above
+  what the thinnest wire after it carries (the wire overheats first).
 
 Ports with no current set are listed under each rail, so you see what is
-still missing. A regulator's input draw is entered by hand (from its output
-load and efficiency).
+still missing. A part that feeds a rail draws it from its input: a switch,
+fuse or monitor passes the current through, a regulator scales it by
+Vout/Vin at 90 % efficiency. Shown as *from its output*; a current set on the
+port wins.
+
+**Wires and fuses.** Each rail lists its wires: the current each one carries
+(to one load: that load's draw; otherwise the whole rail, the safe side) and
+what its *gauge* can carry (`18 AWG`, `0.75 mm2`). The table is conservative
+hookup wire in a small bundle (22 AWG 5 A, 18 AWG 10 A, 16 AWG 13 A,
+14 AWG 17 A, 12 AWG 23 A); set *ampacity* on a wire to use its datasheet
+value (silicone wire carries more). A fuse is any part with the detail
+*fuse* = its rating; the **Fuses** table checks load < fuse < thinnest wire.
+This table is the analysis that verifies a requirement such as "a short on
+any power branch shall not damage the battery or its wiring".
 
 ### BOM
 

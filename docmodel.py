@@ -1334,12 +1334,12 @@ def build(root, overrides=None):
     kinds = kinds_of(cfg)
     assign_kinds(parts, kinds)
     architecture_checks(parts, connections, gap)
-    power, i2c = electrical(parts, connections, gap)
+    power, i2c, fuses = electrical(parts, connections, gap)
     bom = build_bom(cfg, parts, connections)
     return {"name": name, "top": top["name"], "subsystems": subsystems, "parts": parts, "connections": connections, "ros_links": ros_links,
             "kinds": kinds, "kind_groups": KIND_GROUPS, "kinds_own": bool(cfg.get("kind")), "kicad": cfg.get("kicad") or {},
            "cad": _cad(root, cfg),
-            "power": power, "i2c": i2c, "bom": bom, "launches": launches,
+            "power": power, "fuses": fuses, "i2c": i2c, "bom": bom, "launches": launches,
             "boards": boards, "nodes": nodes, "topics": sorted(topics.values(), key=lambda t: t["topic"]),
             "requirements": reqs, "faults": faults, "decisions": decisions, "icd": icd, "gaps": gaps,
             "problems": problems, "notes": notes, "arch_file": afile,
@@ -1388,25 +1388,80 @@ def _nets(connections, keep):
     return list(groups.values())
 
 
+AMPACITY = {30: 0.5, 28: 1.0, 26: 2.2, 24: 3.5, 22: 5.0, 20: 7.5, 18: 10.0, 16: 13.0, 14: 17.0, 12: 23.0, 10: 33.0, 8: 46.0, 6: 60.0}
+MM2_AWG = {0.05: 30, 0.08: 28, 0.14: 26, 0.25: 24, 0.35: 22, 0.5: 20, 0.75: 18, 1.0: 18, 1.5: 16, 2.5: 14, 4.0: 12, 6.0: 10, 10.0: 8, 16.0: 6}
+
+
+def ampacity(attrs):
+    """Safe continuous current of a wire, A: its own `ampacity` detail, else from `gauge` ('18 AWG', '18AWG', '0.75 mm2').
+    Conservative values for hookup wire in a small bundle; set ampacity on the wire to use the datasheet value."""
+    a = attrs or {}
+    if num(a.get("ampacity")) is not None:
+        return num(a.get("ampacity"))
+    g = str(a.get("gauge") or "").lower().replace(" ", "")
+    m = re.match(r"^(\d+)(awg|ga)$", g) or re.match(r"^awg(\d+)$", g)
+    if m:
+        return AMPACITY.get(int(m.group(1)))
+    m = re.match(r"^(\d*\.?\d+)(mm2|mm²|sqmm)$", g)
+    if m:
+        mm = float(m.group(1))
+        return AMPACITY.get(MM2_AWG.get(min(MM2_AWG, key=lambda x: abs(x - mm))))
+    return None
+
+
 def electrical(parts, connections, gap):
     def port(full):
         p, _, n = full.rpartition(".")
         return p, next((q for q in parts[p]["ports"] if q["name"] == n), {})
     power = []
-    for net in _nets(connections, lambda c: c["kind"] == "Power"):
+    nets = _nets(connections, lambda c: c["kind"] == "Power")
+    allrows = []
+    for net in nets:
         rows = []
         for full in sorted(net):
             p, q = port(full)
             a = q.get("attrs") or {}
             rows.append({"port": full, "part": p, "voltage": num(a.get("voltage")), "max_current": num(a.get("max_current")),
                          "current": num(a.get("current"))})
+        allrows.append(rows)
+    # a part that feeds one rail draws it from another: its input carries what its output supplies
+    # (a switch, fuse or monitor passes the current through; a converter scales it by Vout/Vin at 90 %)
+    for _ in range(8):
+        changed = False
+        for rows in allrows:
+            out = [r for r in rows if r["max_current"] is not None]
+            load = sum(r["current"] for r in rows if r["current"] is not None and r["max_current"] is None)
+            for o in out:
+                for rows2 in allrows:
+                    for r in rows2:
+                        if r["part"] == o["part"] and r is not o and r["max_current"] is None and (r["current"] is None or r.get("derived")) and rows2 is not rows:
+                            v = load if not (o["voltage"] and r["voltage"] and o["voltage"] != r["voltage"]) else load * o["voltage"] / r["voltage"] / 0.9
+                            v = round(v, 3)
+                            if load and r["current"] != v:
+                                r["current"], r["derived"], changed = v, True, True
+        if not changed:
+            break
+    for net, rows in zip(nets, allrows):
         src = [r for r in rows if r["max_current"] is not None]
         loads = [r for r in rows if r["current"] is not None and r["max_current"] is None]
         volts = sorted({r["voltage"] for r in rows if r["voltage"] is not None})
         cap = sum(r["max_current"] for r in src) if src else None
         load = sum(r["current"] for r in loads)
         name = (src[0] if src else rows[0])["port"]
-        rail = {"name": name, "ports": rows, "voltage": volts[0] if len(volts) == 1 else None, "voltages": volts,
+        draw = {r["port"]: r["current"] for r in loads}
+        wires = []
+        for c in connections:  # each wire of the rail: the current it carries and what it can carry
+            a, b = ".".join(c["a"]), ".".join(c["b"])
+            if not (c["ok"] and c["kind"] == "Power" and a in net):
+                continue
+            ends = [x for x in (a, b) if x in draw]
+            amps = draw[ends[0]] if len(ends) == 1 else load if load else None  # to one load: its draw; else the whole rail (safe side)
+            w = {"a": a, "b": b, "gauge": (c.get("attrs") or {}).get("gauge", ""), "current": amps, "ampacity": ampacity(c.get("attrs"))}
+            wires.append(w)
+            if w["ampacity"] is not None and amps is not None and amps > w["ampacity"]:
+                gap("power", f"Wire {a.split('.', 1)[-1]} → {b.split('.', 1)[-1]} ({w['gauge'] or 'its ampacity'}, {w['ampacity']:g} A) "
+                    f"carries {amps:g} A: use a thicker wire", [c["a"][0], c["b"][0]])
+        rail = {"name": name, "ports": rows, "voltage": volts[0] if len(volts) == 1 else None, "voltages": volts, "wires": wires,
                 "capacity": cap, "load": load, "unknown": [r["port"] for r in rows if r not in src and r not in loads]}
         power.append(rail)
         short = name.split(".", 1)[-1]
@@ -1416,6 +1471,25 @@ def electrical(parts, connections, gap):
         if cap is not None and load > cap:
             gap("power", f"Rail {short} is overloaded: {load:g} A drawn, {cap:g} A available", [src[0]["part"]])
     power.sort(key=lambda r: (r["capacity"] is None and not r["load"] and not r["voltages"], r["name"]))
+    fuses = []  # a part with the detail fuse = its rating: load < fuse < the thinnest wire after it
+    for path, p in parts.items():
+        rating = num((p.get("attrs") or {}).get("fuse"))
+        if rating is None:
+            continue
+        rails = [r for r in power if any(q["part"] == path for q in r["ports"])]
+        after = [r for r in rails if r["capacity"] is None] or rails  # the side with no source is the protected branch
+        load = max((r["load"] for r in after), default=None) if after else None
+        ws = [w for r in after for w in r["wires"] if w["ampacity"] is not None]
+        thin = min(ws, key=lambda w: w["ampacity"]) if ws else None
+        short = path.split(".", 1)[-1]
+        fuses.append({"part": path, "rating": rating, "load": load, "wire": thin, "unrated": sum(1 for r in after for w in r["wires"] if w["ampacity"] is None)})
+        if not rails:
+            gap("power", f"Fuse {short} ({rating:g} A) is not wired to any power rail", [path])
+        if load and load >= rating:
+            gap("power", f"Fuse {short} ({rating:g} A) is at or below the load it protects ({load:g} A): it will blow in normal use", [path])
+        if thin and rating >= thin["ampacity"]:
+            gap("power", f"Fuse {short} ({rating:g} A) is above what its thinnest wire carries ({thin['gauge'] or 'ampacity'}, "
+                f"{thin['ampacity']:g} A): the wire overheats before the fuse blows", [path])
     i2c = []
     for net in _nets(connections, lambda c: c["type"] == "I2cBus"):
         devs = []
@@ -1432,7 +1506,7 @@ def electrical(parts, connections, gap):
                     gap("electrical", f"I2C address {d['address']} used twice on one bus: {seen[key].split('.', 1)[-1]} and "
                         f"{d['port'].split('.', 1)[-1]}", [d["part"]])
                 seen[key] = d["port"]
-    return power, i2c
+    return power, i2c, fuses
 
 
 BOM_CORE = ["part_number", "manufacturer", "supplier", "link", "unit_cost"]
