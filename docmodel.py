@@ -1428,30 +1428,96 @@ def electrical(parts, connections, gap):
             rows.append({"port": full, "part": p, "voltage": num(a.get("voltage")), "max_current": num(a.get("max_current")),
                          "current": num(a.get("current"))})
         allrows.append(rows)
-    # a part that feeds one rail draws it from another: its input carries what its output supplies
-    # (a switch, fuse or monitor passes the current through; a converter scales it by Vout/Vin at 90 %)
-    for _ in range(8):
+    # how power flows between rails: from the rails with a source (max_current), through parts on two rails.
+    # A converter (kind power_conversion) makes its own rail; any other part (fuse, breaker, switch, the shunt of a
+    # current sensor) passes the rail on: the rail after it gets its voltage, the current available before it
+    # (capped by its fuse rating), and its input draws what the rail after it draws.
+    kind = lambda pp: (parts.get(pp) or {}).get("pkind") or ((parts.get(pp) or {}).get("attrs") or {}).get("kind", "")
+    pv = lambda rows: {r["voltage"] for r in rows if r["voltage"] is not None}
+    on = {}
+    for i, rows in enumerate(allrows):
+        for r in rows:
+            on.setdefault(r["part"], []).append(i)
+    srcs = [i for i, rows in enumerate(allrows) if any(r["max_current"] is not None for r in rows)]
+    srcs.sort(key=lambda i: not any(kind(r["part"]) == "power_source" for r in allrows[i]))  # batteries first
+    parent, order, seen = {}, [], set(srcs)
+    for s0 in srcs:  # walk from each source in turn, the batteries first, so a regulator's rail does not claim the battery's
+        order.append(s0)
+        k = len(order) - 1
+        while k < len(order):
+            i = order[k]
+            k += 1
+            for r in allrows[i]:
+                if r["max_current"] is not None or kind(r["part"]) == "power_conversion":
+                    continue
+                for j in on.get(r["part"], []):
+                    if j in seen or any(x["max_current"] is not None for x in allrows[j]):
+                        continue
+                    # passes power on only between ports alike: both at the same voltage, or both without one
+                    # (a current sensor's shunt passes VBAT on; its own 3.3 V supply pin does not)
+                    other = next((x for x in allrows[j] if x["part"] == r["part"]), None)
+                    if other is None or other["voltage"] != r["voltage"]:
+                        continue
+                    seen.add(j)
+                    parent[j] = (i, r["part"])
+                    order.append(j)
+    order += [i for i in range(len(allrows)) if i not in seen]
+    rvolt, rcap = {}, {}
+    for i in order:  # voltage and available current, downstream
+        v = sorted({r["voltage"] for r in allrows[i] if r["voltage"] is not None})
+        caps = [r["max_current"] for r in allrows[i] if r["max_current"] is not None]
+        rvolt[i] = v[0] if len(v) == 1 else None
+        rcap[i] = sum(caps) if caps else None
+        if i in parent:
+            up, pp = parent[i]
+            if rvolt[i] is None and not v and rvolt.get(up) is not None:
+                rvolt[i] = rvolt[up]
+                for r in allrows[i]:
+                    if r["voltage"] is None:
+                        r["voltage"], r["vderived"] = rvolt[up], True
+            if rcap[i] is None and rcap.get(up) is not None:
+                fz = num((parts.get(pp, {}).get("attrs") or {}).get("fuse"))
+                rcap[i] = min(rcap[up], fz) if fz is not None else rcap[up]
+    for _ in range(10):  # current, upstream: an input draws what its part puts out
         changed = False
-        for rows in allrows:
-            out = [r for r in rows if r["max_current"] is not None]
-            load = sum(r["current"] for r in rows if r["current"] is not None and r["max_current"] is None)
-            for o in out:
-                for rows2 in allrows:
-                    for r in rows2:
-                        if r["part"] == o["part"] and r is not o and r["max_current"] is None and (r["current"] is None or r.get("derived")) and rows2 is not rows:
+        loadof = lambda rows: sum(r["current"] for r in rows if r["current"] is not None and r["max_current"] is None)
+        for i, rows in enumerate(allrows):
+            load = loadof(rows)
+            for o in [r for r in rows if r["max_current"] is not None]:  # a converter's output: its input draws Vout/Vin at 90 %
+                for i2 in on.get(o["part"], []):
+                    if i2 == i:
+                        continue
+                    for r in allrows[i2]:
+                        if r["part"] == o["part"] and r["max_current"] is None and (r["current"] is None or r.get("derived")):
                             v = load if not (o["voltage"] and r["voltage"] and o["voltage"] != r["voltage"]) else load * o["voltage"] / r["voltage"] / 0.9
                             v = round(v, 3)
                             if load and r["current"] != v:
                                 r["current"], r["derived"], changed = v, True, True
+            if i in parent:  # passed through: the part's port upstream draws this rail's load
+                up, pp = parent[i]
+                for r in allrows[up]:
+                    if r["part"] == pp and r["max_current"] is None and (r["current"] is None or r.get("derived")):
+                        v = round(load, 3)
+                        if load and r["current"] != v:
+                            r["current"], r["derived"], changed = v, True, True
         if not changed:
             break
-    for net, rows in zip(nets, allrows):
+    for ri, (net, rows) in enumerate(zip(nets, allrows)):
         src = [r for r in rows if r["max_current"] is not None]
         loads = [r for r in rows if r["current"] is not None and r["max_current"] is None]
         volts = sorted({r["voltage"] for r in rows if r["voltage"] is not None})
-        cap = sum(r["max_current"] for r in src) if src else None
+        cap = sum(r["max_current"] for r in src) if src else rcap.get(ri)
+        via = parent[ri][1] if ri in parent else None
         load = sum(r["current"] for r in loads)
-        name = (src[0] if src else rows[0])["port"]
+        def feeder():  # a rail without a source is named after what feeds it: the part it comes through, or the converter
+            if ri in parent:  # whose other rail is at a higher voltage (the buck, not the regulator that it also feeds)
+                return next((r for r in rows if r["part"] == parent[ri][1]), rows[0])
+            mine = max(volts) if volts else 0
+            for r in rows:
+                if kind(r["part"]) == "power_conversion" and any(max(pv(allrows[j]) or {0}) > mine for j in on.get(r["part"], []) if j != ri):
+                    return r
+            return next((r for r in rows if kind(r["part"]) in ("power_conversion", "connector")), rows[0])
+        name = (src[0] if src else feeder())["port"]
         draw = {r["port"]: r["current"] for r in loads}
         wires = []
         for c in connections:  # each wire of the rail: the current it carries and what it can carry
@@ -1465,16 +1531,19 @@ def electrical(parts, connections, gap):
             if w["ampacity"] is not None and amps is not None and amps > w["ampacity"]:
                 gap("power", f"Wire {a.split('.', 1)[-1]} → {b.split('.', 1)[-1]} ({w['gauge'] or 'its ampacity'}, {w['ampacity']:g} A) "
                     f"carries {amps:g} A: use a thicker wire", [c["a"][0], c["b"][0]])
-        rail = {"name": name, "ports": rows, "voltage": volts[0] if len(volts) == 1 else None, "voltages": volts, "wires": wires,
-                "capacity": cap, "load": load, "unknown": [r["port"] for r in rows if r not in src and r not in loads]}
+        rail = {"name": name, "ports": rows, "voltage": volts[0] if len(volts) == 1 else None, "voltages": volts, "wires": wires, "via": via, "_i": ri,
+                "capacity": cap, "load": round(load, 2), "unknown": [r["port"] for r in rows if r not in src and r not in loads]}
         power.append(rail)
         short = name.split(".", 1)[-1]
         if len(volts) > 1:
             gap("power", f"Rail {short} joins ports of different voltages ({', '.join(f'{v:g} V' for v in volts)})",
                 sorted({r["part"] for r in rows}))
         if cap is not None and load > cap:
-            gap("power", f"Rail {short} is overloaded: {load:g} A drawn, {cap:g} A available", [src[0]["part"]])
-    power.sort(key=lambda r: (r["capacity"] is None and not r["load"] and not r["voltages"], r["name"]))
+            gap("power", f"Rail {short} is overloaded: {load:g} A drawn, {cap:g} A available", [(src[0] if src else rows[0])["part"]])
+    rank = {allrows_i: k for k, allrows_i in enumerate(order)}  # in the order power flows: battery first, then what it feeds
+    power.sort(key=lambda r: (rank.get(r["_i"], 10 ** 6), r["name"]))
+    for r in power:
+        r.pop("_i", None)
     fuses = []  # a part with the detail fuse = its rating: load < fuse < the thinnest wire after it
     for path, p in parts.items():
         rating = num((p.get("attrs") or {}).get("fuse"))

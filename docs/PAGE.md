@@ -783,7 +783,11 @@ sensing, actuation, power, comms, interconnect, safety, structure.
 
 ![Power and checks](images/checks.png)
 
-Every group of wired power ports is a **rail**. Ports with *max_current*
+Every group of wired power ports is a **rail**, listed in the order power
+flows (battery first); each is one line (voltage, load against what is
+available) that opens on a click to its ports and wires, and opens by itself
+when something is wrong. A rail after a fuse, switch, breaker or shunt takes
+the voltage and available current from the rail before it (*after …*). Ports with *max_current*
 supply it, ports with *current* draw from it; the bar shows the load against
 what is available. Flagged (also among the Overview's gaps):
 
