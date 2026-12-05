@@ -1438,10 +1438,27 @@ def electrical(parts, connections, gap):
     for i, rows in enumerate(allrows):
         for r in rows:
             on.setdefault(r["part"], []).append(i)
+    # a converter's output rail: where its port supplies (max_current), else its lower-voltage rail (a buck's 5 V, not its 24 V)
+    conv_out = {}
+    for pp, rs in on.items():
+        rs = sorted(set(rs))
+        if kind(pp) != "power_conversion" or len(rs) < 2:
+            continue
+        mine = [(i, r) for i in rs for r in allrows[i] if r["part"] == pp]
+        sup = [i for i, r in mine if r["max_current"] is not None]
+        if sup:
+            conv_out[pp] = sup[0]
+        else:
+            withv = [(r["voltage"], i) for i, r in mine if r["voltage"] is not None]
+            if len(withv) >= 2 and min(withv)[0] != max(withv)[0]:
+                conv_out[pp] = min(withv)[1]
     srcs = [i for i, rows in enumerate(allrows) if any(r["max_current"] is not None for r in rows)]
+    srcs += [i for i in conv_out.values() if i not in srcs]
     srcs.sort(key=lambda i: not any(kind(r["part"]) == "power_source" for r in allrows[i]))  # batteries first
     parent, order, seen = {}, [], set(srcs)
-    for s0 in srcs:  # walk from each source in turn, the batteries first, so a regulator's rail does not claim the battery's
+    queue = list(srcs)
+    while queue:  # walk from each source in turn, the batteries first, so a regulator's rail does not claim the battery's
+        s0 = queue.pop(0)
         order.append(s0)
         k = len(order) - 1
         while k < len(order):
@@ -1461,6 +1478,15 @@ def electrical(parts, connections, gap):
                     seen.add(j)
                     parent[j] = (i, r["part"])
                     order.append(j)
+        if not queue:  # a converter fed from a rail walked so far: its other rail is its output, a new source
+            for pp, rs in on.items():
+                if kind(pp) == "power_conversion" and pp not in conv_out:
+                    fed = [i for i in set(rs) if i in seen]
+                    rest = [i for i in set(rs) if i not in seen]
+                    if fed and len(rest) == 1:
+                        conv_out[pp] = rest[0]
+                        seen.add(rest[0])
+                        queue.append(rest[0])
     order += [i for i in range(len(allrows)) if i not in seen]
     LINEAR = re.compile(r"\b(ldo|linear|ams1117|lm1117|ld1117|lm78\d*|78\d\d|7805|ht7333|mcp1700|ap2112|xc6206)\b", re.I)
 
@@ -1497,7 +1523,7 @@ def electrical(parts, connections, gap):
         loadof = lambda rows: sum(r["current"] for r in rows if r["current"] is not None and r["max_current"] is None)
         for i, rows in enumerate(allrows):
             load = loadof(rows)
-            for o in [r for r in rows if r["max_current"] is not None]:  # a converter's output: its input draws Vout/Vin at 90 %
+            for o in [r for r in rows if (r["max_current"] is not None and kind(r["part"]) != "power_source") or conv_out.get(r["part"]) == i]:  # a converter's output: its input draws Vout·Iout / (Vin·eff)
                 for i2 in on.get(o["part"], []):
                     if i2 == i:
                         continue
@@ -1557,6 +1583,7 @@ def electrical(parts, connections, gap):
             gap("power", f"Rail {short} is overloaded: {load:g} A drawn, {cap:g} A available", [(src[0] if src else rows[0])["part"]])
     rank = {allrows_i: k for k, allrows_i in enumerate(order)}  # in the order power flows: battery first, then what it feeds
     power.sort(key=lambda r: (rank.get(r["_i"], 10 ** 6), r["name"]))
+    railmap = {r["_i"]: r for r in power}
     for r in power:
         r.pop("_i", None)
     fuses = []  # a part with the detail fuse = its rating: load < fuse < the thinnest wire after it
@@ -1565,7 +1592,8 @@ def electrical(parts, connections, gap):
         if rating is None:
             continue
         rails = [r for r in power if any(q["part"] == path for q in r["ports"])]
-        after = [r for r in rails if r["capacity"] is None] or rails  # the side with no source is the protected branch
+        after = [railmap[j] for j, (_, via_p) in parent.items() if via_p == path and j in railmap] \
+            or [r for r in rails if r["capacity"] is None] or rails  # the rail after it is the protected branch
         load = max((r["load"] for r in after), default=None) if after else None
         ws = [w for r in after for w in r["wires"] if w["ampacity"] is not None]
         thin = min(ws, key=lambda w: w["ampacity"]) if ws else None
@@ -1621,7 +1649,7 @@ def electrical(parts, connections, gap):
             continue
         done.add(pp)
         mine = [(i, r) for i in on[pp] for r in allrows[i] if r["part"] == pp]
-        outs = [x for x in mine if x[1]["max_current"] is not None] or sorted(mine, key=lambda x: x[1]["voltage"] or 1e9)[:1]
+        outs = [x for x in mine if x[0] == conv_out.get(pp)] or [x for x in mine if x[1]["max_current"] is not None] or sorted(mine, key=lambda x: x[1]["voltage"] or 1e9)[:1]
         oi, o = outs[0]
         ii, inp = next(((i, r) for i, r in mine if i != oi), (None, None))
         eff = efficiency(pp)
