@@ -747,12 +747,12 @@ Worst severity first.
 
 1. **+ Decision.**
 2. **Number, status and date.**
-3. **Options** compared; the title or *details* opens the whole record
-   (pros and cons, context, consequences) in the side panel.
-4. **The decision** and its **deciding factor**.
-5. **Links** to the parts and requirements on its Related line, and
-   **Edit**: every field of the form, the options included; the number and
-   date stay. To reverse a decision once it is acted on, supersede it with a
+3. **The decision**, in one or two sentences.
+4. **Links** to the parts, requirements, faults and issues on its Related
+   line. Click the title for the whole record in the side panel: deciding
+   factor, context, options with their pros and cons, consequences, and
+   **Edit** (every field of the form, the options included; the number and
+   date stay). To reverse a decision once it is acted on, supersede it with a
    new one instead, so the old reasoning stays readable.
 
 ### Architecture checks and coverage
