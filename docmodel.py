@@ -547,9 +547,13 @@ def load_docs(root):
                 x = re.search(rf"^## {name}\s*\n(.*?)(?=\n## |\Z)", text, re.S | re.M)
                 return x.group(1).strip() if x else ""
             title = re.search(r"^#\s*\d+\.\s*(.*)$", text, re.M)
+            dec, why = sect("Decision"), sect("Why") or sect("Rationale")
+            x = re.search(r"\n*\*\*(?:Deciding factor|Why):\*\*\s*(.*)\Z", dec, re.S)  # the form writes the deciding factor under the decision
+            if x:
+                dec, why = dec[:x.start()].strip(), why or x.group(1).strip()
             decisions.append({"num": m.group(1), "file": fn, "title": title.group(1) if title else fn,
                               "status": field("Status"), "date": field("Date"), "related": field("Related"),
-                              "decision": sect("Decision"), "why": sect("Why") or sect("Rationale"),
+                              "decision": dec, "why": why,
                               "context": sect("Context"), "options": sect("Options"), "consequences": sect("Consequences")})
     return reqs, faults, decisions
 

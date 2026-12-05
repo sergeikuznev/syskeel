@@ -312,6 +312,7 @@ header{padding:10px 14px;gap:10px}header .sub{display:none}.counters{gap:6px}.co
 aside:not(.open){display:none}aside.open{position:fixed;inset:0;width:auto;z-index:30}aside .in{width:auto}.page{padding:16px 14px 50px}
 .dtool{flex-wrap:wrap;padding:10px 12px;gap:8px}.dtool .lead{display:none}.dtool .legend{order:3;width:100%;flex-wrap:wrap;gap:10px}
 .rgrid{grid-template-columns:1fr}.chain{grid-template-columns:1fr}.chain .ar{display:none}.filters input{min-width:0;width:100%}}
+.dcard .sec p{margin:0}.dcard .sec p+p{margin-top:6px}
 </style></head><body>
 <header><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div><div class="counters" id="counters"></div></header>
 <div class="shell"><nav id="nav"></nav><main id="main"></main><aside id="drawer"><div class="in" id="drawer-in"></div></aside></div>
@@ -557,7 +558,7 @@ function showDecision(num) { panelAt(() => showDecision(num), "Decision:" + num)
   const sec = (h, t) => t ? `<h4>${h}</h4><div class="dtext">${mdLite(t)}</div>` : "";
   openDrawer(`<div class="dsub">Decision · ${H(d.status || "no status")}${d.date ? " · " + H(d.date) : ""}</div><div class="dh"><span class="mono" style="color:var(--muted)">${H(d.num)}</span> ${H(d.title)}</div>
     ${SERVED ? `<div class="links" style="margin:8px 0 4px"><button class="act" data-form="update_decision" data-num="${d.num}">Change status</button></div>` : ""}
-    ${sec("Decision", d.decision)}${sec("Why", d.why)}${sec("Context", d.context)}${sec("Options", d.options)}${sec("Consequences", d.consequences)}
+    ${sec("Decision", d.decision)}${sec("Deciding factor", d.why)}${sec("Context", d.context)}${sec("Options", d.options)}${sec("Consequences", d.consequences)}
     ${d.parts.length + d.reqs.length + (d.faults || []).length + (d.issues || []).length ? `<h4>Related</h4><div class="links">${d.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${d.reqs.map(x => reqChip(reqById[x])).join("")}${(d.faults || []).map(x => { const f = M.faults.find(y => y.id === x); return `<span class="chip" data-fault="${x}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${x}</span>`; }).join("")}${(d.issues || []).map(n => `<span class="chip" data-issue="${n}">#${n}</span>`).join("")}</div>` : ""}`);
 }
 function showFault(id) { panelAt(() => showFault(id), "Fault:" + id);
@@ -1174,8 +1175,9 @@ function faults() {
 }
 function decisions() {
   page(`<h2>Decisions${addB([["decision", "Decision"]])}</h2><p class="lead">From docs/decisions/. Linked to parts and requirements through their Related line.</p>
-    ${M.decisions.map(d => `<div class="dcard" id="d${d.num}"><div class="num">${d.num}</div><div><div class="t">${H(d.title)}</div><div class="meta">${H(d.status)}${d.date ? " · " + H(d.date) : ""}</div>
-      ${d.decision ? `<div class="sec"><b>Decision</b><div>${H(d.decision)}</div></div>` : ""}${d.why ? `<div class="sec"><b>Why</b><div>${H(d.why)}</div></div>` : ""}
+    ${M.decisions.map(d => `<div class="dcard" id="d${d.num}"><div class="num">${d.num}</div><div><div class="t ilink" data-dec="${d.num}" title="Open: options, context, consequences">${H(d.title)}</div><div class="meta">${H(d.status)}${d.date ? " · " + H(d.date) : ""}</div>
+      ${(o => o.length ? `<div class="sec"><b>Options</b><div>${o.map(x => H(x)).join(" · ")} <span class="xref" data-dec="${d.num}">details</span></div></div>` : "")([...(d.options || "").matchAll(/^\s*\d+\.\s*(?:\*\*)?([^*\n]+?)(?:\*\*)?\s*$/gm)].map(m => m[1]))}
+      ${d.decision ? `<div class="sec"><b>Decision</b><div>${mdLite(d.decision)}</div></div>` : ""}${d.why ? `<div class="sec"><b>Deciding factor</b><div>${mdLite(d.why)}</div></div>` : ""}
       <div class="links" style="margin-top:10px">${d.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${d.reqs.map(x => reqChip(reqById[x])).join("")}${(d.faults || []).map(x => { const f = M.faults.find(y => y.id === x); return `<span class="chip" data-fault="${x}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${x}</span>`; }).join("")}${(d.issues || []).map(n => `<span class="chip" data-issue="${n}">#${n}</span>`).join("")}
       ${SERVED ? `<button class="act" data-form="update_decision" data-num="${d.num}">Change status</button>` : ""}</div></div></div>`).join("") || `<div class="empty">No decisions yet.</div>`}`);
 }
