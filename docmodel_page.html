@@ -524,7 +524,7 @@ function showPart(path) {
       const det = q.settings && q.settings.length;
       h += `<tr class="${to.length ? "" : "off"} ${det ? "row" : ""}" data-i="${i}"><td class="mono">${det ? "▸ " : ""}${H(q.name)}</td><td><span class="kdot" style="background:${KCOL[q.kind]}"></span>${H(q.meaning || q.type)}${Object.keys(q.attrs || {}).length ? `<div class="dsub" style="margin:2px 0 0">${Object.entries(q.attrs).map(([k, v]) => `${H(k.replace(/_/g, " "))} ${H(v)}`).join(" · ")}</div>` : ""}</td>
         <td class="mono">${(q.pins || []).map(x => `<span${pinTip(x)}>${H(bpin(x[0]))}</span> <span style="color:var(--faint)">${H(x[1])}</span>`).join("<br>") || "—"}</td>
-        <td>${to.map(t => { const cw = conns.find(c => [c.a.join("."), c.b.join(".")].sort().join() === [path + "." + q.name, t.join(".")].sort().join()); const wa = cw && cw.attrs || {};
+        <td>${to.map(t => { const cw = conns.find(c => [c.a.join("."), c.b.join(".")].sort().join() === [path + "." + q.name, t.join(".")].sort().join()); const wa = Object.fromEntries(Object.entries(cw && cw.attrs || {}).filter(([k]) => k !== "kicad" && !/^w_\w+__/.test(k)));
           return `<span class="lnk mono" data-part="${t[0]}">${H(short(t[0]))}.${H(t[1])}</span>${Object.keys(wa).length ? `<div class="dsub" style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${Object.entries(wa).map(([k, v]) => k === "color" && wireColor(v) ? `<span title="${H(WIRE_NAME(v))}">${wireSwatch(v, 34)}</span>` : H(v)).join(" · ")}</div>` : ""}${WIREV() ? ` <button class="act" style="padding:0 6px" title="Wire details" data-form="wire" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">wire</button>` : ""}${WIREV() ? ` <button class="act dz" style="padding:0 6px" title="Remove this connection" data-form="disconnect" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">✕</button>` : ""}`; }).join("<br>") || "—"}</td></tr>`;
       if (det) h += `<tr class="det" data-d="${i}" style="display:none"><td colspan="4"><div class="kv">${q.settings.map(s => `<div>${H(s[0])}</div><div>${SETV(s)}</div>`).join("")}</div></td></tr>`;
     });
@@ -722,6 +722,9 @@ function buildElectrical(kinds) {
       : sa ? sa.map(x => [`${A}#${x.key}`, B]) : sb ? sb.map(x => [A, `${B}#${x.key}`]) : [[A, B]];
     pairs.forEach(([s, t], j) => {
       const edge = {id: `e${i}_${j}`, sources: [s], targets: [t], c};
+      const key = (s.includes("#") ? s : t.includes("#") ? t : "").split("#")[1];
+      if (key) edge.sig = key;  // Pins: one wire of a bus, with its own colour and details
+      else if (view === "electrical" && pa && SPLIT.has(pa.type)) edge.bus = true;  // Buses: the bus as a whole, no colour
       if (sideOf(M.parts[c.a[0]], pa) === "WEST") { edge.sources = [t]; edge.targets = [s]; }
       lca(c.a[0], c.b[0]).edges.push(edge);
     });
@@ -888,8 +891,8 @@ function drawEdges(root, out, abs, cls) {
       let hit = null;
       if (editing && e.c && e.c.ok !== undefined) { hit = el("path", {d: "M" + pts.join(" L"), class: "ehit"}, root);
         el("title", {}, hit).textContent = e.c.ok ? "Click for wire details, or to remove it" : "Click to remove this broken connection";
-        hit.addEventListener("click", ev => { ev.stopPropagation(); openForm(e.c.ok ? "wire" : "disconnect", {a: e.c.a.join("."), b: e.c.b.join(".")}); }); }
-      const wc = e.c && wireColor((e.c.attrs || {}).color), d = "M" + pts.join(" L"), ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : "";
+        hit.addEventListener("click", ev => { ev.stopPropagation(); openForm(e.c.ok ? "wire" : "disconnect", {a: e.c.a.join("."), b: e.c.b.join("."), sig: e.sig || "", bus: e.bus ? "1" : ""}); }); }
+      const wa = (e.c && e.c.attrs) || {}, wc = e.c && (e.sig ? wireColor(wa[sigKey(e.sig, "color")] || wa.color) : e.bus ? null : wireColor(wa.color)), d = "M" + pts.join(" L"), ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : "";
       if (wc && wc.casing) el("path", {d, class: cls(e) + " ecase"}, root).dataset.ends = ends;
       const path = el("path", {d, class: cls(e) + (wc ? " wc" : "")}, root);
       if (wc) { path.style.stroke = wc.base; if (wc.stripe) el("path", {d, class: cls(e) + " wc estripe"}, root).dataset.ends = ends; }
@@ -1772,6 +1775,7 @@ function wireColor(v) { const m = String(v || "").trim().toLowerCase().match(/^(
 function wireSwatch(v, w = 70) { const c = wireColor(v), y = 6, ln = (col, sw, extra = "") => `<line x1="3" y1="${y}" x2="${w - 3}" y2="${y}" stroke="${col}" stroke-width="${sw}" ${extra}/>`;
   return `<svg width="${w}" height="12" viewBox="0 0 ${w} 12" aria-label="${H(WIRE_NAME(v))}">${!c ? ln("var(--muted)", 1.6)
     : (c.casing ? ln("#8c8c8c", 5.6, 'stroke-linecap="round"') : "") + ln(c.base, 4, 'stroke-linecap="round"') + (c.stripe ? ln("#151515", 4, 'stroke-dasharray="5 5"') : "")}</svg>`; }
+const sigKey = (sig, k) => `w_${String(sig).toLowerCase().replace(/\W+/g, "_")}__${k}`;  // a bus wire's own detail, e.g. w_scl__color
 const wireSel = cur => { const v = wireColor(cur) ? String(cur).trim().toLowerCase() : ""; return `<select name="wcolor" class="wsel">${WIRE_OPTS.map(o => `<option value="${o}"${o === v ? " selected" : ""}>${H(WIRE_NAME(o))}</option>`).join("")}</select>`; };
 function kvBox(attrs, sugg, id, nolist) { const list = (nolist ? "nolist" : "dl") + Math.random().toString(36).slice(2, 8);
   const rows = Object.entries(attrs || {}); sugg.forEach(k => { if (!rows.some(r => r[0] === k)) rows.push(["", "", k]); });
@@ -1844,10 +1848,17 @@ function formSpec(kind, d) {
       fld("path", "Folder", "Absolute, ~/…, or relative to the project (e.g. docs/model/parts).", folderInput("path", "")) +
       `<div class="fld"><label><input type="checkbox" name="default" ${(SET().library?.folders || []).length ? "" : "checked"}>Make it the default folder</label></div>`};
     case "wire": { const c = M.connections.find(x => x.a && x.b && [x.a.join("."), x.b.join(".")].sort().join() === [d.a, d.b].sort().join());
-      return {title: "Wire", sub: `${H(short(d.a))} ↔ ${H(short(d.b))} · ${H(c?.type || "")}`, html:
-      fld("wcolor", "Colour", "How the wire is drawn in Electrical and Power.", wireSel(c?.attrs?.color)) +
-      `<div class="fld"><label>Details</label><div class="hint">Gauge, length, connector, cable… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table.</div>${kvBox(Object.fromEntries(Object.entries(c?.attrs || {}).filter(([k]) => k !== "kicad" && (k !== "color" || !wireColor(c.attrs.color)))), SUGGEST.wire, "pattr")}</div>
-       <button class="act dz" type="button" onclick="document.querySelector('.modal').remove();openForm('disconnect', {a: '${H(d.a)}', b: '${H(d.b)}'})">Remove this connection…</button>`, extra: {a: d.a, b: d.b}}; }
+      const ca = c?.attrs || {}, own = k => k === "kicad" || /^w_\w+__/.test(k);
+      if (d.sig) { const pre = sigKey(d.sig, ""), mine = Object.fromEntries(Object.entries(ca).filter(([k]) => k.startsWith(pre)).map(([k, v]) => [k.slice(pre.length), v]));
+        const bus = Object.entries(ca).filter(([k]) => !own(k) && k !== "color");
+        return {title: `Wire ${H(d.sig)}`, sub: `One wire of the bus ${H(short(d.a))} ↔ ${H(short(d.b))} · ${H(c?.type || "")}`, html:
+        fld("wcolor", "Colour", "This wire only.", wireSel(mine.color || "")) +
+        `<div class="fld"><label>Details of this wire</label><div class="hint">Only what differs from the bus${bus.length ? ` (the bus has ${bus.map(([k, v]) => `${H(k.replace(/_/g, " "))} ${H(v)}`).join(", ")})` : ""}: its length, a different gauge, notes…</div>${kvBox(Object.fromEntries(Object.entries(mine).filter(([k]) => k !== "color")), ["length", "gauge", "notes"], "pattr")}</div>`,
+        extra: {a: d.a, b: d.b, sig: d.sig}}; }
+      return {title: d.bus ? "Bus" : "Wire", sub: `${H(short(d.a))} ↔ ${H(short(d.b))} · ${H(c?.type || "")}${d.bus ? " · switch to Pins to set each wire's colour" : ""}`, html:
+      (d.bus ? "" : fld("wcolor", "Colour", "How the wire is drawn in Electrical and Power.", wireSel(ca.color))) +
+      `<div class="fld"><label>${d.bus ? "Details shared by all its wires" : "Details"}</label><div class="hint">${d.bus ? "Gauge, cable, connector, length… for every wire of the bus; a wire's own details (Pins) win over these." : "Gauge, length, connector, cable… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table."}</div>${kvBox(Object.fromEntries(Object.entries(ca).filter(([k]) => !own(k) && (k !== "color" || !wireColor(ca.color)))), SUGGEST.wire, "pattr")}</div>
+       <button class="act dz" type="button" onclick="document.querySelector('.modal').remove();openForm('disconnect', {a: '${H(d.a)}', b: '${H(d.b)}'})">Remove this connection…</button>`, extra: {a: d.a, b: d.b, bus: d.bus || ""}}; }
     case "part_delete": return {title: `Delete ${short(d.path)}`, sub: "Removes the part, its connections, and the links of requirements and ROS nodes to it. The preview lists them.", html: "", extra: {path: d.path}};
     case "connect": { const ports = leafParts().flatMap(p => p.ports.filter(q => !q.missing).map(q => [`${p.path}.${q.name}`, portLabel(p.path, q)]));
       return {title: "Connect two ports", sub: "Both ends must have the same type. Wires crossing subsystems appear in the Interfaces page automatically.", html:
@@ -2250,6 +2261,13 @@ function openForm(kind, data = {}) {
     if ($("#pattr")) o.attrs = kvCollect($("#pattr"));
     if (kind === "procedure") o.steps = [...document.querySelectorAll("#steps .srow")].map(r => ({text: r.querySelector("[data-st]").value.trim(), photo: r.dataset.photo || ""})).filter(x => x.text || x.photo);
     if ("wcolor" in o) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "color"), ...(o.wcolor ? [{key: "color", value: o.wcolor}] : [])]; delete o.wcolor; }
+    if (kind === "wire") {  // the form shows one level (the bus, or one of its wires): keep the other level's details as they are
+      const c = M.connections.find(x => x.a && x.b && [x.a.join("."), x.b.join(".")].sort().join() === [o.a, o.b].sort().join()), ca = (c && c.attrs) || {};
+      if (o.sig) { const pre = sigKey(o.sig, "");
+        o.attrs = [...Object.entries(ca).filter(([k]) => !k.startsWith(pre)).map(([key, value]) => ({key, value})), ...(o.attrs || []).filter(x => x.key && x.value).map(x => ({key: pre + x.key, value: x.value}))]; }
+      else { const keep = Object.entries(ca).filter(([k]) => /^w_\w+__/.test(k) || (o.bus && k === "color")).map(([key, value]) => ({key, value}));
+        o.attrs = [...(o.attrs || []).filter(x => !keep.some(y => y.key === x.key)), ...keep]; }
+      delete o.sig; delete o.bus; }
     if (kind === "part" && o.pkind) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "kind"), {key: "kind", value: o.pkind}]; delete o.pkind; }
     if (kind === "ros_paths" && !o.paths) o.paths = [];
     if (kind === "bom_columns" && !o.columns) o.columns = [];

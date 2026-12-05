@@ -560,6 +560,9 @@ channels named A and B. Where the module's silkscreen says something else, give 
 `pins` detail in the part form, e.g. `SCK=SCLK, MISO=SDO, MOSI=SDI` or
 `SDA=GPIO2 (pin 3), SCL=GPIO3 (pin 5)`: those names are shown in cyan next to the signal.
 The page remembers your choice. USB, Ethernet and camera links stay one wire: they are cables.
+Clicking a wire edits it at the level shown: in **Buses**, the bus as a whole (gauge, cable,
+connector, length: shared by all its wires; no colour); in **Pins**, one wire (its own colour, and
+only what differs from the bus, e.g. its length). Stored on the connection as `w_<signal>__<detail>`.
 7. **A part** you added; its band is the colour of its kind.
 8. **Ports not in this view**, e.g. its power input, drawn in Power.
 
