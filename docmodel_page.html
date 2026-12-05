@@ -1765,7 +1765,7 @@ function typeOpts(v) {
   return Object.entries(groups).map(([k, ts]) => `<optgroup label="${H(k)}">${ts.map(t => `<option value="${H(t.name)}" ${t.name === v ? "selected" : ""}>${H(t.meaning)} (${H(t.name)})</option>`).join("")}</optgroup>`).join("");
 }
 const SUGGEST = {part: ["part_number", "manufacturer", "supplier", "link", "unit_cost", "quantity", "i2c_address", "fuse", "notes"],
-  Power: ["voltage", "max_current", "current", "v_min", "v_max"], I2cBus: ["address", "pins"], wire: ["gauge", "ampacity", "length", "connector", "cable", "ros", "notes"], port: ["pins", "notes"]};
+  Power: ["voltage", "max_current", "current", "v_min", "v_max"], I2cBus: ["address", "pins"], wire: ["gauge", "ampacity", "length", "connector", "cable", "notes"], port: ["pins", "notes"]};
 const kvRow = (k = "", v = "", list = "", ph = "") => `<div class="kvr"><input data-k placeholder="${H(ph || "field")}" value="${H(k)}" ${list && !list.startsWith("nolist") ? `list="${list}"` : ""}><input data-v placeholder="value" value="${H(v)}"><button class="act dz" type="button" data-rmkv>✕</button></div>`;
 const WIRE_C = {red: "#d8392b", black: "#1e1e1e", white: "#f1f1f1", yellow: "#f3c51b", green: "#2ea84a", blue: "#2f6fe2"};
 const WIRE_OPTS = ["", "red", "black", "white", "white/black", "yellow", "yellow/black", "green", "green/black", "blue", "blue/black"];
@@ -2303,10 +2303,12 @@ function openForm(kind, data = {}) {
 // ------------------------------------------------------------------ power budget and electrical checks
 const fmt = (x, u) => x === null || x === undefined ? "—" : `${+x.toFixed(3)} ${u}`;
 // a cell of the power tables that edits the port's own detail: the part changes, and every view with it
-const RAILOPEN = new Set();  // rails opened on Power & checks: still open after an edit redraws the page
+const RAILOPEN = new Set();
+let SMALLHIDE = (() => { try { return localStorage.getItem("syskeel.smallhide") !== "0"; } catch (e) { return true; } })();  // rails opened on Power & checks: still open after an edit redraws the page
 const pcell = (p, key, v, unit, shown = "") => SERVED ? `<td class="pcell" data-port="${H(p.port)}" data-key="${key}" data-v="${v == null ? "" : H(v + " " + unit)}" title="Click to change ${key.replace("_", " ")} on ${H(short(p.port))}">${shown || (v == null ? `<span class="dsub">–</span>` : fmt(v, unit))}</td>` : `<td>${shown || fmt(v, unit)}</td>`;
 const acell = (part, key, v, shown = "") => SERVED ? `<td class="pcell" data-path="${H(part)}" data-key="${key}" data-v="${H(v)}" title="Click to change ${key}">${shown || H(v)}</td>` : `<td>${shown || H(v)}</td>`;
 function wirePcells() {
+  const sb = $("#smallb"); if (sb) sb.onclick = () => { SMALLHIDE = !SMALLHIDE; try { localStorage.setItem("syskeel.smallhide", SMALLHIDE ? "1" : "0"); } catch (e) {} budgetPage(); };
   document.querySelectorAll("#main details.rail").forEach(d => d.ontoggle = () => d.open ? RAILOPEN.add(d.dataset.rail) : RAILOPEN.delete(d.dataset.rail));
   document.querySelectorAll("#main .pcell").forEach(td => td.onclick = () => {
     if (td.querySelector("input")) return;
@@ -2343,9 +2345,11 @@ function budgetPage() {
         <div class="tot"><b>${fmt(b.load, "A")}</b> of ${ed(b.port, "max_current", b.capacity, "A", "set its max current")} <span class="dsub">· ${W(b.voltage, b.load)} at </span>${ed(b.port, "voltage", b.voltage, "V", "set its voltage")}<span class="dsub">${b.capacity ? ` · ${pct.toFixed(0)}%` : ""}</span></div>
         <div class="meter"><span style="width:${pct}%;background:${col}"></span></div>
         <div class="dsub">Everything below, converted back to the battery: a buck's input is its output power over its efficiency; an LDO's input current equals its output current.</div></div>`; }).join("")}
-    <div class="panel"><h3>Consumption per part <span class="chip">${cons.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">click a value to change it</span></h3>
-      ${cons.length ? `<table class="ptab"><tr><th>Part</th><th>Port</th><th>Voltage</th><th>Draws</th><th>Power</th></tr>${cons.map(c => `<tr><td><span class="lnk" data-part="${H(c.part)}">${H(short(c.part))}</span></td><td class="mono dsub">${H(c.port.split(".").pop())}</td>${pcell(c, "voltage", c.voltage, "V")}${pcell(c, "current", c.current, "A")}<td>${W(c.voltage, c.current)}</td></tr>`).join("")}</table>`
-        : `<div class="dsub">Nothing draws power yet.</div>`}</div>
+    ${(() => { const pw = c => c.power != null ? c.power : c.current != null && c.voltage ? c.current * c.voltage : null, tot = cons.reduce((t, c) => t + (pw(c) || 0), 0);
+      const tiny = cons.filter(c => pw(c) != null && tot > 0 && pw(c) < 0.01 * tot), shown = SMALLHIDE ? cons.filter(c => !tiny.includes(c)) : cons; return `
+    <div class="panel"><h3>Consumption per part <span class="chip">${cons.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">click a value to change it</span><span style="flex:1"></span>${tiny.length ? `<button class="act" id="smallb" title="Parts under 1 % of the total power">${SMALLHIDE ? `Show ${tiny.length} small` : `Hide ${tiny.length} small`}</button>` : ""}</h3>
+      ${cons.length ? `<table class="ptab"><tr><th>Part</th><th>Port</th><th>Voltage</th><th>Draws</th><th>Power</th></tr>${shown.map(c => `<tr><td><span class="lnk" data-part="${H(c.part)}">${H(short(c.part))}</span></td><td class="mono dsub">${H(c.port.split(".").pop())}</td>${pcell(c, "voltage", c.voltage, "V")}${pcell(c, "current", c.current, "A")}<td>${W(c.voltage, c.current)}</td></tr>`).join("")}</table>${SMALLHIDE && tiny.length ? `<div class="dsub" style="margin-top:6px">${tiny.length} part${tiny.length > 1 ? "s" : ""} under 1 % of the total hidden (${fmt(Math.round(tiny.reduce((t, c) => t + pw(c), 0) * 100) / 100, "W")} together).</div>` : ""}`
+        : `<div class="dsub">Nothing draws power yet.</div>`}</div>`; })()}
     ${conv.length ? `<div class="panel"><h3>Converters <span class="chip">${conv.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">output → input current, with efficiency</span></h3>
       <table class="ptab"><tr><th>Converter</th><th>Output</th><th>Can supply</th><th>Input</th><th>Efficiency</th><th>Lost as heat</th></tr>${conv.map(v => `<tr><td><span class="lnk" data-part="${H(v.part)}">${H(short(v.part))}</span></td>
         <td>${v.vout ? fmt(v.vout, "V") : "?"} · ${fmt(v.iout, "A")}</td>${pcell({port: v.out}, "max_current", v.imax, "A")}<td>${v.vin ? fmt(v.vin, "V") : "–"} · ${v.iin != null ? fmt(v.iin, "A") : "–"}</td>
