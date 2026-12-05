@@ -495,7 +495,7 @@ function showPart(path) {
     <div class="dh">${H(p.name)}${p.depth === 1 && (M.prefix_names || {})[p.name] ? ` <span style="font-weight:400;color:var(--muted)">${H(M.prefix_names[p.name])}</span>` : ""}</div>`;
   h += `<div class="links" style="margin:6px 0 4px"><span class="chip" style="color:var(--${p.source})">${p.source === "facts" ? "board, from its .ioc" : p.depth === 1 ? "subsystem" : "part"}</span>${DVIEWS[view] && p.depth >= 2 && !p.children.length ? `<button class="act" data-hidepart="${H(path)}" title="Hide it in this view only; the Hidden menu brings it back">Hide in ${H(view[0].toUpperCase() + view.slice(1))}</button>` : ""}</div>`;
   if (p.depth === 1) h += `<div class="links" style="margin:10px 0">${SERVED && view === "system" ? `<button class="act" data-form="part" data-parent="${H(path)}">+ Part here</button><button class="act" onclick="go('setup')">Edit in Setup</button>` : ""}<button class="act" data-focus="${H(p.name)}">Open in Electrical</button></div>`;
-  if (SERVED && p.depth >= 2 && view === "electrical") h += `<div class="links" style="margin:10px 0"><button class="act" data-form="part" data-orig="${H(path)}">Edit part</button><button class="act" data-form="template" data-from="${H(path)}">Save to parts library</button><button class="act dz" data-form="part_delete" data-path="${H(path)}">Delete</button></div>`;
+  if (SERVED && p.depth >= 2 && (view === "electrical" || view === "power" || view === "mechanical" || view === "budget")) h += `<div class="links" style="margin:10px 0"><button class="act" data-form="part" data-orig="${H(path)}">Edit part</button><button class="act" data-form="template" data-from="${H(path)}">Save to parts library</button><button class="act dz" data-form="part_delete" data-path="${H(path)}">Delete</button></div>`;
   if (p.doc) h += `<p>${H(p.doc)}</p>`;
   if (view === "cad" && p.depth >= 2 && cadSel && cadSel.part === path) {  // the 3D component this part was opened from
     const byTie = (p.attrs || {}).cad === cadSel.name;
@@ -903,7 +903,7 @@ async function drawParts(kinds, title, lead) {
   const extra = `<div class="legend">${kinds.map(k => `<span><i style="border-color:${KCOL[k]}${k === "Mechanical" ? ";border-top-style:dashed" : ""}"></i>${k}</span>`).join("")}${[...new Set(Object.values(M.parts).filter(p => p.depth >= 2).map(partKind))].map(k => `<span><i class="box" style="background:${kindCol(k)}"></i>${H(k)}</span>`).join("")}</div>` +
     (focus ? `<span class="chip focus" id="unfocus">Focus: ${H(focus)} ✕</span>` : "");
   const nh = hiddenIn(view).size;
-  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Parts are added and edited in Electrical.");
+  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details); new parts are added in Electrical.");
   if ($("#unfocus")) $("#unfocus").onclick = () => { focus = null; render(); };
   $("#hidb").onclick = ev => { ev.stopPropagation(); hideMenu($("#hidb")); };
   const {graph} = buildElectrical(kinds);
