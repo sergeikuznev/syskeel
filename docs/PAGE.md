@@ -829,7 +829,11 @@ any power branch shall not damage the battery or its wiring".
 
 1. **+ Item** for things that are not parts in the diagram (screws,
    heat-shrink, zip ties); **+ Column** adds your own column, filled from the
-   part detail of the same name; **Edit** turns the table into a form (below).
+   part detail of the same name; **Edit** turns the table into a form (below). In it, a part's
+   **Qty** can be raised above the number in the model, for spares or for
+   things outside it (the ground station's radio): shown as *(1 extra)*,
+   stored on the part as `bom_extra`. Something with no part in the model
+   (the ground station's ESP32) is a **+ Item**.
 2. **Currency**: RM, US$ or ¥ for unit cost and total. Every price carries its
    sign, so nobody mistakes one currency for another. The choice is remembered
    in your browser.

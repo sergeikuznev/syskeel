@@ -2381,7 +2381,7 @@ function bomTable() {
   const conv = p => p ? (p.cur === show ? p.n : toRM(p, rates) / (show === "MYR" ? 1 : rates[show])) : NaN;
   const cols = [...BOM_STD, ...(B.columns || []).map(c => [c, c.replace(/_/g, " ")]), ["category", "Category"], ["where", "Where"]];
   const rows = (B.rows || []).map(r => { const v = r.values || {}, pr = parsePrice(v.unit_cost, base), cost = conv(pr);
-    const qty = r.kind === "wire" ? (r.length ? `${+r.length.toFixed(2)} m${r.unmeasured ? ` + ${r.unmeasured} unmeasured` : ""}` : `${r.qty} wire(s)`) : r.qty;
+    const qty = r.kind === "wire" ? (r.length ? `${+r.length.toFixed(2)} m${r.unmeasured ? ` + ${r.unmeasured} unmeasured` : ""}` : `${r.qty} wire(s)`) : r.extra && !bomEdit ? `${r.qty} (${r.extra} extra)` : r.qty;
     const tot = isFinite(cost) && typeof r.qty === "number" ? cost * r.qty : NaN;
     return {r, num: tot, cost, src: pr && pr.cur !== show ? `${money(pr.n, pr.cur)} as entered` : "", cells: cols.map(([k]) => k === "qty" ? qty : k === "item" ? r.item : k === "total" ? money(tot, show) : k === "unit_cost" ? money(cost, show)
       : k === "category" ? (r.category || (r.kind === "wire" || r.kind === "connector" ? "Interconnect" : "")) : k === "where" ? (r.parts.length ? r.parts.map(short).join(", ") : r.kind === "extra" ? "extra item" : r.kind) : (v[k] ?? ""))}; });
@@ -2391,7 +2391,7 @@ function bomTable() {
 function bomPage() {
   const {cols, rows, total, show, base, rates} = bomTable();
   const EDITABLE = new Set(["part_number", "manufacturer", "supplier", "link", "unit_cost", ...(M.bom?.columns || [])]);
-  const canEdit = (r, k) => bomEdit && (r.kind === "part" || r.kind === "extra") && (EDITABLE.has(k) || (r.kind === "extra" && (k === "item" || k === "qty")));
+  const canEdit = (r, k) => bomEdit && (r.kind === "part" || r.kind === "extra") && (EDITABLE.has(k) || k === "qty" || (r.kind === "extra" && k === "item"));
   const inp = (r, k, i) => { const raw = k === "item" ? r.item : k === "qty" ? r.qty : (r.values || {})[k] ?? "";
     return `<input class="bcell" data-row="${i}" data-k="${k}" data-orig="${H(raw)}" value="${H(raw)}" placeholder="${k === "unit_cost" && i === 0 ? "e.g. ¥20" : ""}" ${k === "qty" ? 'inputmode="decimal" style="width:60px"' : ""}>`; };
   const priceInp = (r, i) => { const raw = (r.values || {}).unit_cost ?? "", pr = parsePrice(raw, base), cur = pr ? pr.cur : base;

@@ -949,6 +949,24 @@ def op_bom_edit(cfg, A, f, ctx):
                 raise EditError(f"{field} cannot be edited here")
             changed += 1
             continue
+        if field == "qty":  # a part row: copies bought on top of those in the model (spares, a ground station's radio)
+            ps = [node(A, split_path(tn, full)) for full in ch.get("parts") or []]
+            if not ps or any(p is None for p in ps):
+                raise EditError("that BOM row no longer exists; reload")
+            if not re.fullmatch(r"\d+", val or "x"):
+                raise EditError("Qty must be a whole number")
+            def own(p):
+                q = (p.get("attrs") or {}).get("quantity")
+                return int(float(q)) if q and re.fullmatch(r"\d+(\.\d+)?", str(q).strip()) else 1
+            inmodel = sum(own(p) for p in ps)
+            if int(val) < inmodel:
+                raise EditError(f"{int(val)} is fewer than the {inmodel} in the model: delete a part to buy fewer")
+            for p in ps:
+                (p.get("attrs") or {}).pop("bom_extra", None)
+            if int(val) > inmodel:
+                ps[0].setdefault("attrs", {})["bom_extra"] = str(int(val) - inmodel)
+            changed += 1
+            continue
         if field not in allowed:
             raise EditError(f"{field} cannot be edited in the BOM; edit the part")
         for full in ch.get("parts") or []:

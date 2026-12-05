@@ -1684,6 +1684,8 @@ def build_bom(cfg, parts, connections):
                                     "subsystems": [], "values": {}, "category": dict(KIND_GROUPS).get(p.get("pgroup"), "")})
         q = num(a.get("quantity")) or 1
         g["qty"] += int(q) if float(q).is_integer() else q
+        g["qty"] += int(num(a.get("bom_extra")) or 0)  # bought on top of the model: spares, a ground station's radio
+        g["extra"] = g.get("extra", 0) + int(num(a.get("bom_extra")) or 0)
         g["parts"].append(k)
         if p["subsystem"] not in g["subsystems"]:
             g["subsystems"].append(p["subsystem"])
