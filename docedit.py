@@ -1278,7 +1278,7 @@ def op_kicad_import(cfg, A, f, ctx):
         c = sel[ref]
         if node(A, segs) is None:
             k = info[ref]
-            node(A, [segs[0]])["parts"].append({"name": segs[1], "type": None, "doc": " ".join(x for x in (k["value"], k["part"] if k["part"] != k["value"] else "") if x),
+            node(A, [segs[0]])["parts"].append({"name": segs[1], "type": None, "doc": k["value"] or k["part"],  # the component's value; the library symbol's name is no description
                                                 "ports": [], "parts": [], "attrs": {}})
         p = node(A, segs)
         k = info[ref]
