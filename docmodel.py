@@ -1465,7 +1465,7 @@ def electrical(parts, connections, gap):
             i = order[k]
             k += 1
             for r in allrows[i]:
-                if r["max_current"] is not None or kind(r["part"]) == "power_conversion":
+                if r["max_current"] is not None or kind(r["part"]) in ("power_conversion", "actuator"):  # a motor uses the power, its other terminal is the return
                     continue
                 for j in on.get(r["part"], []):
                     if j in seen or any(x["max_current"] is not None for x in allrows[j]):
@@ -1534,8 +1534,9 @@ def electrical(parts, connections, gap):
                             v = round(v, 3)
                             if load and r["current"] != v:
                                 r["current"], r["derived"], changed = v, True, True
-            if i in parent:  # passed through: the part's port upstream draws this rail's load
+            if i in parent:  # passed through: the part's port upstream draws what all its rails after it draw
                 up, pp = parent[i]
+                load = sum(loadof(allrows[j]) for j, (u2, p2) in parent.items() if u2 == up and p2 == pp)
                 for r in allrows[up]:
                     if r["part"] == pp and r["max_current"] is None and (r["current"] is None or r.get("derived")):
                         v = round(load, 3)
@@ -1625,7 +1626,7 @@ def electrical(parts, connections, gap):
     # what each part draws, and what each converter turns into what. Listed whether set or not, so the page can ask for it.
     through = set()  # (part, rail) where a part only passes power on: both ends of a fuse, switch, breaker, shunt, jumper
     for pp, rails_of in on.items():
-        if kind(pp) in ("power_conversion", "power_source"):
+        if kind(pp) in ("power_conversion", "power_source", "actuator"):
             continue
         mine = [(i, r) for i in set(rails_of) for r in allrows[i] if r["part"] == pp]
         for i, r in mine:
@@ -1633,8 +1634,14 @@ def electrical(parts, connections, gap):
             if any(i2 != i and ov(r2) == ov(r) for i2, r2 in mine):
                 through.add((pp, i))
     consumers, converters, done = [], [], set()
-    for i, rows in enumerate(allrows):
+    listed_act = set()
+    for i in order:  # in the order power flows, so a motor is listed at the terminal it is fed on, not its return
+        rows = allrows[i]
         for r in rows:
+            if kind(r["part"]) == "actuator":
+                if r["part"] in listed_act:
+                    continue
+                listed_act.add(r["part"])
             if r["max_current"] is not None or (r["part"], i) in through or kind(r["part"]) in ("power_conversion", "power_source"):
                 continue
             if len(on.get(r["part"], [])) == 1 and kind(r["part"]) == "connector":  # a rail / bus bar: no load of its own
