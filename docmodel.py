@@ -1654,7 +1654,8 @@ def build_bom(cfg, parts, connections):
         item = a.get("part_number") or re.sub(r"\s+-\s+from\s+.+\.ioc$", "", p["doc"] or "") or p["type"] or p["name"]  # a board: just its chip
         g = groups.setdefault(key, {"kind": "part", "item": item, "qty": 0, "parts": [],
                                     "subsystems": [], "values": {}, "category": dict(KIND_GROUPS).get(p.get("pgroup"), "")})
-        g["qty"] += num(a.get("quantity")) or 1
+        q = num(a.get("quantity")) or 1
+        g["qty"] += int(q) if float(q).is_integer() else q
         g["parts"].append(k)
         if p["subsystem"] not in g["subsystems"]:
             g["subsystems"].append(p["subsystem"])

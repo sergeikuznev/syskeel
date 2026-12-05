@@ -1282,6 +1282,12 @@ def op_kicad_import(cfg, A, f, ctx):
                                                 "ports": [], "parts": [], "attrs": {}})
         p = node(A, segs)
         k = info[ref]
+        old_ref = (p.get("attrs") or {}).get("kicad_ref")
+        if old_ref and old_ref != ref and not (mparts.get(f"{tn}.{'.'.join(segs)}") or {}).get("board"):
+            # this part was another component before: its description and buying details were that one's, not this one's
+            p["doc"] = k["value"] or k["part"]
+            for fk in BOM_FIELDS + ("footprint",):
+                (p.get("attrs") or {}).pop(fk, None)
         p["attrs"] = {**(p.get("attrs") or {}), "kicad_ref": ref}
         if not (mparts.get(f"{tn}.{'.'.join(segs)}") or {}).get("board"):
             p["attrs"].setdefault("part_number", k["value"])
