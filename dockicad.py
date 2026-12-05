@@ -138,14 +138,33 @@ def power_port(name):
     return n if re.match(r"^[A-Za-z_]", n) else "pwr_" + re.sub(r"\W+", "_", n)
 
 
-def power_flow(nets, kinds, boards=()):
+def motor_nets(nets, kinds, boards=()):
+    """Nets that carry motor current though their names say nothing (M1A, M1A_S): a net that reaches an actuator,
+    or one between a driver and parts that are on such nets (the shunt of a current sensor in the motor line)."""
+    act = set()
+    for n in nets:
+        refs = {x["ref"] for x in n["nodes"] if x["ref"] in kinds}
+        if not is_power(n["name"]) and not refs & set(boards) and any(kinds.get(r) == "actuator" for r in refs):
+            act.add(n["name"])
+    on_act = {x["ref"] for n in nets if n["name"] in act for x in n["nodes"]}
+    out = set(act)
+    for n in nets:
+        refs = {x["ref"] for x in n["nodes"] if x["ref"] in kinds}
+        if n["name"] in out or is_power(n["name"]) or len(refs) < 2 or refs & set(boards):
+            continue
+        if refs <= on_act and any(kinds.get(r) == "driver" for r in refs):
+            out.add(n["name"])
+    return out
+
+
+def power_flow(nets, kinds, boards=(), extra=()):
     """Which part feeds each power net, walking from the batteries: a converter feeds its other rails; any other part
     on two rails (fuse, breaker, switch, shunt of a current sensor, jumper) passes power on to a rail of the same voltage.
     Returns ({net: feeding ref}, {net: distribution ref}): a distribution part (a rail, bus bar or terminal block on
     one rail only) is where the rest of that net is wired from."""
     rails, on = {}, {}
     for n in nets:
-        if is_power(n["name"]) and not is_ground(n["name"]):
+        if (is_power(n["name"]) or n["name"] in extra) and not is_ground(n["name"]):
             refs = list(dict.fromkeys(x["ref"] for x in n["nodes"] if x["ref"] in kinds))
             on[n["name"]] = refs
             for r in refs:

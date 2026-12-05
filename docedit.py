@@ -1347,9 +1347,12 @@ def op_kicad_import(cfg, A, f, ctx):
         notes.append(f"Removed {len(removed)} part(s) left out of this import: {', '.join(removed[:8])}{'…' if len(removed) > 8 else ''}")
     # which end of a power rail feeds it: a power_out pin, a battery, or a converter's output (its other rail is its input)
     kind_of = {r: (sel[r].get("kind") or (node(A, path[r]).get("attrs") or {}).get("kind") or "") for r in path}
+    boards_ = {r for r in path if is_board(path[r])}
+    motor = K.motor_nets(nets, {r: kind_of.get(r, "") for r in path}, boards_)  # M1A, M1A_S…: motor current, so power
+    is_pw = lambda n: K.is_power(n["name"]) or n["name"] in motor
     rails = {}
     for n in nets:
-        if K.is_power(n["name"]) and not K.is_ground(n["name"]):
+        if is_pw(n) and not K.is_ground(n["name"]):
             for x in n["nodes"]:
                 rails.setdefault(x["ref"], set()).add(n["name"])
     rank = lambda nm: 1000 if K.SUPPLY_IN.search(K.short_net(nm)) else float((K.voltage(nm) or "0").split()[0])
@@ -1369,7 +1372,7 @@ def op_kicad_import(cfg, A, f, ctx):
             if len(fed) == 1:
                 through[r] = fed[0]
 
-    flow_hub, flow_dist = K.power_flow(nets, {r: kind_of.get(r, "") for r in path}, {r for r in path if is_board(path[r])})
+    flow_hub, flow_dist = K.power_flow(nets, {r: kind_of.get(r, "") for r in path}, boards_, motor)
 
     def feeds(r, n):
         if n["name"] in flow_hub:  # walked from the battery: the part that feeds this rail
@@ -1383,7 +1386,7 @@ def op_kicad_import(cfg, A, f, ctx):
         if len(refs) < 2:
             continue
         nm = K.short_net(n["name"])
-        if K.is_power(n["name"]):
+        if is_pw(n):
             if K.is_ground(n["name"]) and not gnd:
                 continue
             v = K.voltage(n["name"])
