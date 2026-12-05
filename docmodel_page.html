@@ -1759,7 +1759,7 @@ function typeOpts(v) {
   return Object.entries(groups).map(([k, ts]) => `<optgroup label="${H(k)}">${ts.map(t => `<option value="${H(t.name)}" ${t.name === v ? "selected" : ""}>${H(t.meaning)} (${H(t.name)})</option>`).join("")}</optgroup>`).join("");
 }
 const SUGGEST = {part: ["part_number", "manufacturer", "supplier", "link", "unit_cost", "quantity", "i2c_address", "fuse", "notes"],
-  Power: ["voltage", "max_current", "current"], I2cBus: ["address", "pins"], wire: ["gauge", "ampacity", "length", "connector", "cable", "ros", "notes"], port: ["pins", "notes"]};
+  Power: ["voltage", "max_current", "current", "v_min", "v_max"], I2cBus: ["address", "pins"], wire: ["gauge", "ampacity", "length", "connector", "cable", "ros", "notes"], port: ["pins", "notes"]};
 const kvRow = (k = "", v = "", list = "", ph = "") => `<div class="kvr"><input data-k placeholder="${H(ph || "field")}" value="${H(k)}" ${list && !list.startsWith("nolist") ? `list="${list}"` : ""}><input data-v placeholder="value" value="${H(v)}"><button class="act dz" type="button" data-rmkv>✕</button></div>`;
 const WIRE_C = {red: "#d8392b", black: "#1e1e1e", white: "#f1f1f1", yellow: "#f3c51b", green: "#2ea84a", blue: "#2f6fe2"};
 const WIRE_OPTS = ["", "red", "black", "white", "white/black", "yellow", "yellow/black", "green", "green/black", "blue", "blue/black"];
@@ -1777,7 +1777,7 @@ const kvCollect = box => box ? [...box.querySelectorAll(":scope > .kvr")].map(r 
 const typeKind = t => (SET().port_types.find(x => x.name === t) || {}).kind;
 const portSugg = t => typeKind(t) === "Power" ? SUGGEST.Power : t === "I2cBus" ? SUGGEST.I2cBus : SUGGEST.port;
 const prow = (q = {}, locked = false) => `<div class="prow" data-was="${H(q.name || "")}" ${locked ? "data-locked" : ""}><input data-pn placeholder="port name, e.g. usb_pi5_stm32" value="${H(q.name || "")}" ${locked ? "disabled" : ""}><select data-pt ${locked ? "disabled" : ""}><option value="">select…</option>${typeOpts(q.type)}</select><span style="white-space:nowrap"><button class="act" type="button" data-pa title="Details: voltage, current, address…">${Object.keys(q.attrs || {}).length ? "Details •" : "Details"}</button>${locked ? "" : `<button class="act dz" type="button" data-rm>✕</button>`}</span>
-  <div class="pattrs" style="display:none;grid-column:1/-1">${kvBox(q.attrs, portSugg(q.type))}</div></div>`;
+  <div class="pattrs" style="display:none;grid-column:1/-1">${kvBox(Object.fromEntries(Object.entries(q.attrs || {}).filter(([k]) => k !== "kicad")), portSugg(q.type))}</div></div>`;
 const folderInput = (name, val) => { const id = "fl" + Math.random().toString(36).slice(2, 7), L = SET().library || {};
   const opts = [...new Set([...(L.recent || []), ...(L.folders || []).map(f => f.path)])];
   return `<div style="display:flex;gap:8px"><input name="${name}" list="${id}" value="${H(val)}" placeholder="e.g. docs/model/parts or ~/robotics/parts" autocomplete="off" style="flex:1"><button class="btn" type="button" onclick="pickFolder(this.previousElementSibling)">Browse…</button></div><datalist id="${id}">${opts.map(o => `<option value="${H(o)}">`).join("")}</datalist>`; };
@@ -1843,7 +1843,7 @@ function formSpec(kind, d) {
     case "wire": { const c = M.connections.find(x => x.a && x.b && [x.a.join("."), x.b.join(".")].sort().join() === [d.a, d.b].sort().join());
       return {title: "Wire", sub: `${H(short(d.a))} ↔ ${H(short(d.b))} · ${H(c?.type || "")}`, html:
       fld("wcolor", "Colour", "How the wire is drawn in Electrical and Power.", wireSel(c?.attrs?.color)) +
-      `<div class="fld"><label>Details</label><div class="hint">Gauge, length, connector, cable… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table.</div>${kvBox(Object.fromEntries(Object.entries(c?.attrs || {}).filter(([k]) => k !== "color" || !wireColor(c.attrs.color))), SUGGEST.wire, "pattr")}</div>
+      `<div class="fld"><label>Details</label><div class="hint">Gauge, length, connector, cable… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table.</div>${kvBox(Object.fromEntries(Object.entries(c?.attrs || {}).filter(([k]) => k !== "kicad" && (k !== "color" || !wireColor(c.attrs.color)))), SUGGEST.wire, "pattr")}</div>
        <button class="act dz" type="button" onclick="document.querySelector('.modal').remove();openForm('disconnect', {a: '${H(d.a)}', b: '${H(d.b)}'})">Remove this connection…</button>`, extra: {a: d.a, b: d.b}}; }
     case "part_delete": return {title: `Delete ${short(d.path)}`, sub: "Removes the part, its connections, and the links of requirements and ROS nodes to it. The preview lists them.", html: "", extra: {path: d.path}};
     case "connect": { const ports = leafParts().flatMap(p => p.ports.filter(q => !q.missing).map(q => [`${p.path}.${q.name}`, portLabel(p.path, q)]));

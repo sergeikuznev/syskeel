@@ -647,8 +647,10 @@ def _ports_from_form(rows, known_types, old, inherited=()):
             raise EditError(f"port {nm}: pick a type")
         was = str(r.get("was") or "")
         prev = next((x for x in old if x["name"] == was), None)
-        out.append({"name": nm, "type": typ, "conj": prev["conj"] if prev and prev["type"] == typ else False,
-                    "attrs": _attrs(r.get("attrs"))})
+        at = _attrs(r.get("attrs"))
+        if prev and (prev.get("attrs") or {}).get("kicad") and "kicad" not in at:  # the import's marker, not shown in the form
+            at["kicad"] = prev["attrs"]["kicad"]
+        out.append({"name": nm, "type": typ, "conj": prev["conj"] if prev and prev["type"] == typ else False, "attrs": at})
         if prev and was != nm:
             renames.append((was, nm))
     kept = {r for r in (str(x.get("was") or "") for x in rows or []) if r} | set(inherited)
@@ -720,7 +722,8 @@ def op_wire(cfg, A, f, ctx):
     c = next((c for c in A["connects"] if sorted([c[0], c[1]]) == sorted([a, b])), None)
     if c is None:
         raise EditError("no such connection")
-    c[2] = _attrs(f.get("attrs"))
+    keep = {k: v for k, v in (c[2] or {}).items() if k == "kicad"}  # the import's marker, not shown in the form
+    c[2] = {**_attrs(f.get("attrs")), **keep}
     return f"wire {'.'.join(a)} ↔ {'.'.join(b)}", []
 
 
