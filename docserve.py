@@ -316,9 +316,9 @@ class Server:
                                  [x.strip() for x in o.get("cons", "").splitlines() if x.strip()]))
             writes, preview, notes = D.op_decision(need("title"), f.get("status") or "Accepted", f.get("related", "").strip(),
                                                    f.get("supersedes", "").strip(), lines("context"), opts,
-                                                   need("decision"), need("factor"), lines("consequences"))
+                                                   need("decision"), need("factor"), lines("consequences"), f.get("num") or None)
             warnings += notes
-            msg = f"doc: decision {os.path.basename(writes[0][0])[:3]}"
+            msg = f"doc: decision {os.path.basename(writes[0][0])[:3]}" + (" edited" if f.get("num") else "")
         elif op == "update_req" and f.get("field") == "subsystem":  # Edit › Subsystem: the move
             rid = need("rid").upper()
             writes, new = D.op_move_requirement(rid, need("prefix"))

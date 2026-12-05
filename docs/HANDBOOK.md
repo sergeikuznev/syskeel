@@ -439,7 +439,7 @@ Projects change. The record should show how, not hide it.
 | A requirement's number turns out wrong | Change it; the old text goes in the change log; retest if it was Verified | Edit |
 | A requirement is no longer needed | Mark it **Deleted** with a reason. Never reuse the ID | Mark deleted |
 | You change your mind about a decision | Write a **new** decision that supersedes the old one; the old one is marked "Superseded by NNN" | + New → Decision, "Replaces" |
-| A proposed decision is agreed | Change its status to Accepted | Change status |
+| A proposed decision is agreed | Change its status to Accepted | Edit |
 | A fault now has a requirement covering it | Fill in the Req column | Edit on the fault |
 | A subsystem is renamed | Change its name; its prefix stays, because requirement IDs never change | Setup → Edit |
 
@@ -753,7 +753,7 @@ parts and wiring in [section 4](PAGE.md#4-building-the-system-parts-and-wiring).
 | You test a requirement | Evidence | Record test |
 | You do a task with steps you'd forget | Procedure | + New → Procedure |
 | Something breaks or nearly breaks | Checklist line | + New → Checklist line |
-| Something written earlier changes | Update | Edit, Mark deleted, Change status |
+| Something written earlier changes | Update | Edit, Mark deleted |
 | End of the week | Devlog entry | + New → Devlog |
 | You want the big picture | | Overview |
 | You add a module or a wire | Part, wire | System views → Edit |

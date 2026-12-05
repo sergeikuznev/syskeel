@@ -747,11 +747,13 @@ Worst severity first.
 
 1. **+ Decision.**
 2. **Number, status and date.**
-3. **The decision.**
-4. **Why.**
+3. **Options** compared; the title or *details* opens the whole record
+   (pros and cons, context, consequences) in the side panel.
+4. **The decision** and its **deciding factor**.
 5. **Links** to the parts and requirements on its Related line, and
-   **Change status**. Decisions are never rewritten: change the status, or
-   supersede with a new one.
+   **Edit**: every field of the form, the options included; the number and
+   date stay. To reverse a decision once it is acted on, supersede it with a
+   new one instead, so the old reasoning stays readable.
 
 ### Architecture checks and coverage
 
@@ -949,7 +951,7 @@ page, move them out first.
 3. **Part** opens the part form.
 
 Cards also have their own buttons: *Record test* and *Edit* on requirements,
-*Edit* on faults, *Change status* on decisions, *Mark deleted* in a
+*Edit* on faults and decisions, *Mark deleted* in a
 requirement's panel.
 
 ![A form](images/form.png)

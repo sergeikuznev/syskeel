@@ -557,7 +557,7 @@ function showDecision(num) { panelAt(() => showDecision(num), "Decision:" + num)
   const d = M.decisions.find(x => x.num === num); if (!d) return;
   const sec = (h, t) => t ? `<h4>${h}</h4><div class="dtext">${mdLite(t)}</div>` : "";
   openDrawer(`<div class="dsub">Decision · ${H(d.status || "no status")}${d.date ? " · " + H(d.date) : ""}</div><div class="dh"><span class="mono" style="color:var(--muted)">${H(d.num)}</span> ${H(d.title)}</div>
-    ${SERVED ? `<div class="links" style="margin:8px 0 4px"><button class="act" data-form="update_decision" data-num="${d.num}">Change status</button></div>` : ""}
+    ${SERVED ? `<div class="links" style="margin:8px 0 4px"><button class="act" data-form="decision" data-num="${d.num}">Edit</button></div>` : ""}
     ${sec("Decision", d.decision)}${sec("Deciding factor", d.why)}${sec("Context", d.context)}${sec("Options", d.options)}${sec("Consequences", d.consequences)}
     ${d.parts.length + d.reqs.length + (d.faults || []).length + (d.issues || []).length ? `<h4>Related</h4><div class="links">${d.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${d.reqs.map(x => reqChip(reqById[x])).join("")}${(d.faults || []).map(x => { const f = M.faults.find(y => y.id === x); return `<span class="chip" data-fault="${x}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${x}</span>`; }).join("")}${(d.issues || []).map(n => `<span class="chip" data-issue="${n}">#${n}</span>`).join("")}</div>` : ""}`);
 }
@@ -1179,7 +1179,7 @@ function decisions() {
       ${(o => o.length ? `<div class="sec"><b>Options</b><div>${o.map(x => H(x)).join(" · ")} <span class="xref" data-dec="${d.num}">details</span></div></div>` : "")([...(d.options || "").matchAll(/^\s*\d+\.\s*(?:\*\*)?([^*\n]+?)(?:\*\*)?\s*$/gm)].map(m => m[1]))}
       ${d.decision ? `<div class="sec"><b>Decision</b><div>${mdLite(d.decision)}</div></div>` : ""}${d.why ? `<div class="sec"><b>Deciding factor</b><div>${mdLite(d.why)}</div></div>` : ""}
       <div class="links" style="margin-top:10px">${d.parts.map(p => `<span class="chip" data-part="${p}">▣ ${H(short(p))}</span>`).join("")}${d.reqs.map(x => reqChip(reqById[x])).join("")}${(d.faults || []).map(x => { const f = M.faults.find(y => y.id === x); return `<span class="chip" data-fault="${x}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${x}</span>`; }).join("")}${(d.issues || []).map(n => `<span class="chip" data-issue="${n}">#${n}</span>`).join("")}
-      ${SERVED ? `<button class="act" data-form="update_decision" data-num="${d.num}">Change status</button>` : ""}</div></div></div>`).join("") || `<div class="empty">No decisions yet.</div>`}`);
+      ${SERVED ? `<button class="act" data-form="decision" data-num="${d.num}">Edit</button>` : ""}</div></div></div>`).join("") || `<div class="empty">No decisions yet.</div>`}`);
 }
 // ------------------------------------------------------------------ 3D: a .glb exported from CAD (SolidWorks: Save As › Extended Reality *.glb)
 // Each top-level component of the assembly is clickable. It is the part whose attribute cad names it, or a part of the
@@ -1956,14 +1956,16 @@ function formSpec(kind, d) {
       `<div class="dsub" style="margin-bottom:12px">${H(r.text)}</div>` + fld("why", "Why is it dropped?", "Required: future you will want to know.", inp("why")), op: "update_req", extra: {rid: r.id, field: "status", value: "Deleted"}};
     case "update_decision": return {title: `Decision ${dec.num}: ${dec.title}`, sub: "Decisions are never rewritten: change the status, or supersede with a new decision.", html:
       fld("field", "What changes?", "", sel("field", [["status", `Status (now ${dec.status || "-"})`], ["related", "Related requirements, faults and issues"]])) + `<div id="fv"></div>`, extra: {num: dec.num}};
-    case "decision": return {title: "New decision record", sub: "Written to docs/decisions/ with the next number.", html:
-      fld("title", "Title (state the decision itself)", 'e.g. "Use ROS2 Humble on all machines", not "ROS2 version"', inp("title")) +
-      `<div class="two">${fld("status", "Status", "", sel("status", [["Accepted", "Accepted"], ["Proposed", "Proposed"]]))}${fld("supersedes", "Replaces an older decision?", "", sel("supersedes", M.decisions.map(x => [x.num, `${x.num} · ${x.title}`]), "", "no"))}</div>` +
-      fld("related", "Related requirements, faults and issues", "Optional. Open the list and type an ID or words to find one.", relPick("related", "")) +
-      fld("context", "Context: what problem forced a choice, and what constraints matter?", "Facts only. One point per line.", area("context")) +
+    case "decision": { const e = d.num ? M.decisions.find(x => x.num === d.num) : null, li = t => (t || "").split("\n").map(x => x.replace(/^\s*[-*]\s+/, "").trim()).filter(Boolean).join("\n");
+      const sts = [["Accepted", "Accepted"], ["Proposed", "Proposed"], ...(e ? [["Rejected", "Rejected"]] : [])]; if (e && e.status && !sts.some(([k]) => k === e.status)) sts.push([e.status, e.status]);
+      return {title: e ? `Edit decision ${e.num}` : "New decision record", sub: e ? `Rewrites docs/decisions/${H(e.file)}; its number and date stay.` : "Written to docs/decisions/ with the next number.", extra: e ? {num: e.num} : {}, html:
+      fld("title", "Title (state the decision itself)", 'e.g. "Use ROS2 Humble on all machines", not "ROS2 version"', inp("title", e ? e.title : "")) +
+      `<div class="two">${fld("status", "Status", "", sel("status", sts, e ? e.status : "Accepted"))}${e ? "" : fld("supersedes", "Replaces an older decision?", "", sel("supersedes", M.decisions.map(x => [x.num, `${x.num} · ${x.title}`]), "", "no"))}</div>` +
+      fld("related", "Related requirements, faults and issues", "Optional. Open the list and type an ID or words to find one.", relPick("related", e ? e.related : "")) +
+      fld("context", "Context: what problem forced a choice, and what constraints matter?", "Facts only. One point per line.", area("context", e ? li(e.context) : "")) +
       `<div class="fld"><label>Options you compared</label><div class="hint">Optional.</div><div id="opts"></div><button class="act" id="addopt" type="button">+ Option</button></div>` +
-      fld("decision", "Decision in one or two sentences", "", area("decision", "", "")) + fld("factor", "Deciding factor (what tipped it?)", "", inp("factor")) +
-      fld("consequences", "Consequences: what gets easier, harder, what to do next, when to revisit", "One point per line.", area("consequences"))};
+      fld("decision", "Decision in one or two sentences", "", area("decision", e ? e.decision : "", "")) + fld("factor", "Deciding factor (what tipped it?)", "", inp("factor", e ? e.why : "")) +
+      fld("consequences", "Consequences: what gets easier, harder, what to do next, when to revisit", "One point per line.", area("consequences", e ? li(e.consequences) : ""))}; }
   }
 }
 // buttons that add something are green: every button whose label starts with "+"
@@ -2187,7 +2189,13 @@ function openForm(kind, data = {}) {
     frm.a.onchange = fill; frm.b_part.onchange = fill; frm.b_port.onchange = () => { $("#bnew").style.display = frm.b_port.value === "+new" ? "" : "none"; if (frm.b_port.value === "+new" && !frm.b_new.value) frm.b_new.value = frm.a.value.split(".").pop().replace(/\d+$/, ""); }; fill(); }
   if ($("#addopt")) { let n = 0; $("#addopt").onclick = () => { n++; const o = document.createElement("div"); o.className = "opts";
     o.innerHTML = fld(`o${n}_name`, `Option ${n}: name`, "", inp(`o${n}_name`)) + `<div class="two">${fld(`o${n}_pros`, "Pros", "", area(`o${n}_pros`))}${fld(`o${n}_cons`, "Cons", "", area(`o${n}_cons`))}</div>`;
-    $("#opts").appendChild(o); }; }
+    $("#opts").appendChild(o); };
+    const e = kind === "decision" && data.num ? M.decisions.find(x => x.num === data.num) : null;  // editing: the options as they are
+    if (e) (e.options || "").split(/\n(?=\s*\d+\.\s)/).map(b => b.trim()).filter(Boolean).forEach(b => {
+      const name = (b.match(/^\d+\.\s*(?:\*\*)?(.+?)(?:\*\*)?\s*$/m) || [])[1] || "", ls = b.split("\n").slice(1).map(x => x.trim().replace(/^[-*]\s*/, ""));
+      $("#addopt").click(); frm[`o${n}_name`].value = name;
+      frm[`o${n}_pros`].value = ls.filter(x => /^pro:/i.test(x)).map(x => x.replace(/^pro:\s*/i, "")).join("\n");
+      frm[`o${n}_cons`].value = ls.filter(x => /^con:/i.test(x)).map(x => x.replace(/^con:\s*/i, "")).join("\n"); }); }
   if (frm.shall || (kind === "update_req")) frm.addEventListener("input", () => { const t = frm.shall || (frm.field && frm.field.value === "text" ? frm.value : null); if (!t) return;
     const w = []; if (!/shall/i.test(t.value)) w.push('no "shall"'); if (!/\d/.test(t.value)) w.push("no number to measure");
     const box = $("#w_" + t.name); if (box) box.textContent = t.value && w.length ? "⚠ " + w.join(", ") + " (you can keep it anyway)" : ""; });

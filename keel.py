@@ -166,15 +166,27 @@ def req_text_problems(text):
         probs.append("no number to measure")
     return probs
 
-def op_decision(title, status, related, supersedes, context, options, decision_text, factor, consequences):
-    """options: list of (name, pros, cons). Returns (writes, text, notes)."""
+def op_decision(title, status, related, supersedes, context, options, decision_text, factor, consequences, edit=None):
+    """options: list of (name, pros, cons). Returns (writes, text, notes). edit: the number of a decision to rewrite in place
+    (its file, number, date and Supersedes line stay)."""
     folder = p("docs", "decisions")
     existing = [f for f in os.listdir(folder)] if os.path.isdir(folder) else []
     nums = [int(f[:3]) for f in existing if re.match(r"\d{3}-", f)]
     num = max([n for n in nums if n > 0], default=0) + 1
     if not title.strip() or not decision_text.strip() or not factor.strip():
         raise OpError("title, decision and deciding factor are required")
-    meta = [f"- **Date:** {today()}", f"- **Status:** {status}"]
+    date, old_path = today(), None
+    if edit:
+        match = [d for d in _decisions() if d[0] == str(edit).zfill(3)]
+        if not match:
+            raise OpError(f"No decision {edit}")
+        num, old_path = int(match[0][0]), p("docs", "decisions", match[0][1])
+        old = read(old_path)
+        x = re.search(r"\*\*Date:\*\*\s*([^\n]*)", old)
+        date = x.group(1).strip() if x else date
+        x = re.search(r"\*\*Supersedes:\*\*\s*(\d+)", old)
+        supersedes = x.group(1) if x else ""
+    meta = [f"- **Date:** {date}", f"- **Status:** {status}"]
     if related:
         meta.append(f"- **Related:** {related}")
     if supersedes:
@@ -188,6 +200,10 @@ def op_decision(title, status, related, supersedes, context, options, decision_t
     out += ["", "## Decision", decision_text, "", f"**Deciding factor:** {factor}",
             "", "## Consequences"] + [f"- {x}" for x in consequences]
     text = "\n".join(out) + "\n"
+    if old_path:
+        if text.strip() == read(old_path).strip():
+            raise OpError("No change.")
+        return [(old_path, text)], text, []
     writes = [(p("docs", "decisions", f"{num:03d}-{slugify(title)}.md"), text)]
     notes = []
     if supersedes:
