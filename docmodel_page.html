@@ -314,6 +314,7 @@ aside:not(.open){display:none}aside.open{position:fixed;inset:0;width:auto;z-ind
 .rgrid{grid-template-columns:1fr}.chain{grid-template-columns:1fr}.chain .ar{display:none}.filters input{min-width:0;width:100%}}
 .dcard .sec p{margin:0}.dcard .sec p+p{margin-top:6px}
 .dcard .dtx{margin-top:6px;color:var(--muted)}.dcard .dtx p{margin:0}.dcard .t.ilink:hover{color:var(--accent)}
+.hmenu2{min-width:280px}.hmenu2 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:default}.hmenu2 .hrow .act{padding:1px 8px}.hmenu2 .hsep{border-top:1px solid var(--hair);margin:4px 0}
 </style></head><body>
 <header><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div><div class="counters" id="counters"></div></header>
 <div class="shell"><nav id="nav"></nav><main id="main"></main><aside id="drawer"><div class="in" id="drawer-in"></div></aside></div>
@@ -452,6 +453,8 @@ function wire(root) {
   root.querySelectorAll("[data-dec]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showDecision(e.dataset.dec); });
   root.querySelectorAll("[data-form]").forEach(e => e.onclick = ev => { ev.stopPropagation(); openForm(e.dataset.form, {...e.dataset}); });
   root.querySelectorAll("[data-media]").forEach(e => e.onclick = ev => { if (ev.target.closest("button, .chip, [data-form]") && ev.target.closest("button, .chip, [data-form]") !== e) return; ev.stopPropagation(); lightbox(e.dataset.media, [...new Set([...(e.closest(".thumbs,.mgrid,.rcard,aside,main") || document).querySelectorAll("[data-media]")].map(x => x.dataset.media))]); });
+  root.querySelectorAll("[data-hidepart]").forEach(e => e.onclick = ev => { ev.stopPropagation(); const h = hideOf(view);
+    if (!h.parts.includes(e.dataset.hidepart)) h.parts.push(e.dataset.hidepart); hideSave(); closeDrawer(); selected = null; render(); toast(`${short(e.dataset.hidepart)} hidden in this view: Hidden ▾ shows it again`); });
   root.querySelectorAll("[data-issue]").forEach(e => e.onclick = ev => { ev.stopPropagation(); showIssue(+e.dataset.issue); });
   root.querySelectorAll("[data-focus]").forEach(e => e.onclick = ev => { ev.stopPropagation(); go(e.dataset.view || "electrical", {focus: e.dataset.focus, edit: e.dataset.edit ? true : undefined}); });
 }
@@ -490,7 +493,7 @@ function showPart(path) {
   conns.forEach(c => { if (c.a[0] === path) (linked[c.a[1]] ||= []).push(c.b); if (c.b[0] === path) (linked[c.b[1]] ||= []).push(c.a); });
   let h = `<div class="dsub">${p.depth === 1 ? "Subsystem" : p.depth === 0 ? "System" : `Part in <span class="lnk" data-part="${M.top}.${p.subsystem}">${H(p.subsystem)}</span>`}${p.type ? ` · <span class="mono">${H(p.type)}</span>` : ""}</div>
     <div class="dh">${H(p.name)}${p.depth === 1 && (M.prefix_names || {})[p.name] ? ` <span style="font-weight:400;color:var(--muted)">${H(M.prefix_names[p.name])}</span>` : ""}</div>`;
-  h += `<div class="links" style="margin:6px 0 4px"><span class="chip" style="color:var(--${p.source})">${p.source === "facts" ? "board, from its .ioc" : p.depth === 1 ? "subsystem" : "part"}</span></div>`;
+  h += `<div class="links" style="margin:6px 0 4px"><span class="chip" style="color:var(--${p.source})">${p.source === "facts" ? "board, from its .ioc" : p.depth === 1 ? "subsystem" : "part"}</span>${DVIEWS[view] && p.depth >= 2 && !p.children.length ? `<button class="act" data-hidepart="${H(path)}" title="Hide it in this view only; the Hidden menu brings it back">Hide in ${H(view[0].toUpperCase() + view.slice(1))}</button>` : ""}</div>`;
   if (p.depth === 1) h += `<div class="links" style="margin:10px 0">${SERVED && view === "system" ? `<button class="act" data-form="part" data-parent="${H(path)}">+ Part here</button><button class="act" onclick="go('setup')">Edit in Setup</button>` : ""}<button class="act" data-focus="${H(p.name)}">Open in Electrical</button></div>`;
   if (SERVED && p.depth >= 2 && view === "electrical") h += `<div class="links" style="margin:10px 0"><button class="act" data-form="part" data-orig="${H(path)}">Edit part</button><button class="act" data-form="template" data-from="${H(path)}">Save to parts library</button><button class="act dz" data-form="part_delete" data-path="${H(path)}">Delete</button></div>`;
   if (p.doc) h += `<p>${H(p.doc)}</p>`;
@@ -644,6 +647,36 @@ function leafNode(path, kinds, used) {
 }
 const ASM_PAD = {"elk.padding": "[top=36,left=12,bottom=12,right=12]", "elk.algorithm": "layered", "elk.direction": "RIGHT"};
 function allLeaves(n, out = []) { (n.children || []).forEach(c => (c.children && c.children.length) ? allLeaves(c, out) : out.push(c)); return out; }
+// parts hidden per diagram view (remembered in this browser): by hand, and, by default, the parts that are wired
+// in another view but not in this one (a breaker in Electrical). A part with no wires at all stays, so it can be wired.
+const DVIEWS = {electrical: ["Signal"], power: ["Power"], mechanical: ["Mechanical"]};
+let HIDE = (() => { try { return JSON.parse(localStorage.getItem("syskeel.hide." + M.name) || "{}"); } catch (e) { return {}; } })();
+const hideSave = () => { try { localStorage.setItem("syskeel.hide." + M.name, JSON.stringify(HIDE)); } catch (e) {} };
+const hideOf = v => HIDE[v] ||= {parts: [], auto: true};
+function autoHidden(v) {  // leaf parts wired elsewhere but not in this view
+  const ks = DVIEWS[v] || [], here = new Set(), any = new Set();
+  M.connections.forEach(c => { if (!c.ok) return; any.add(c.a[0]); any.add(c.b[0]); if (c.drawn && ks.includes(c.kind)) { here.add(c.a[0]); here.add(c.b[0]); } });
+  return Object.values(M.parts).filter(p => p.depth >= 2 && !p.children.length && any.has(p.path) && !here.has(p.path)).map(p => p.path);
+}
+function hiddenIn(v) { const h = hideOf(v); return new Set([...h.parts.filter(k => M.parts[k]), ...(h.auto ? autoHidden(v) : [])]); }
+function hideMenu(btn) {
+  const old = document.querySelector(".cmenu"); if (old) { old.remove(); if (old.dataset.for === "hide") return; }
+  const h = hideOf(view), auto = autoHidden(view), m = document.createElement("div"); m.className = "cmenu hmenu2"; m.dataset.for = "hide";
+  const row = (k, why, act) => `<div class="ci hrow"><span>${H(short(k))}<span class="dsub"> · ${why}</span></span>${act ? `<button class="act" data-show="${H(k)}">Show</button>` : ""}</div>`;
+  m.innerHTML = `<div class="ci" data-auto>${h.auto ? "✓ " : ""}Hide parts not wired in this view${auto.length ? ` (${auto.length})` : ""}</div>` +
+    (h.parts.length ? `<div class="ci" data-showall>Show all hidden by hand</div>` : "") +
+    (h.parts.length || (h.auto && auto.length) ? `<div class="hsep"></div>` : "") +
+    h.parts.filter(k => M.parts[k]).map(k => row(k, "hidden by hand", true)).join("") +
+    (h.auto ? auto.filter(k => !h.parts.includes(k)).map(k => row(k, "not wired here", false)).join("") : "") ||
+    `<div class="ci dis">Nothing hidden</div>`;
+  document.body.appendChild(m); const r = btn.getBoundingClientRect();
+  Object.assign(m.style, {left: Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + "px", top: r.bottom + 4 + "px"});
+  const close = () => { m.remove(); document.removeEventListener("pointerdown", out, true); }, out = ev => { if (!m.contains(ev.target) && ev.target !== btn) close(); };
+  setTimeout(() => document.addEventListener("pointerdown", out, true));
+  m.querySelector("[data-auto]").onclick = () => { h.auto = !h.auto; hideSave(); close(); render(); };
+  const sa = m.querySelector("[data-showall]"); if (sa) sa.onclick = () => { h.parts = []; hideSave(); close(); render(); };
+  m.querySelectorAll("[data-show]").forEach(b => b.onclick = ev => { ev.stopPropagation(); h.parts = h.parts.filter(x => x !== b.dataset.show); hideSave(); close(); render(); });
+}
 function buildElectrical(kinds) {
   const cs = M.connections.filter(c => c.drawn && kinds.includes(c.kind));
   let keep = null;
@@ -653,7 +686,8 @@ function buildElectrical(kinds) {
   const used = new Set(); const shown = cs.filter(c => !keep || (keep.has(c.a[0]) && keep.has(c.b[0])));
   shown.forEach(c => { used.add(c.a.join(".")); used.add(c.b.join(".")); });
   const hasUsed = k => M.parts[k].ports.some(q => used.has(`${k}.${q.name}`)) || M.parts[k].children.some(hasUsed);
-  const visible = k => !keep || keep.has(k);
+  const hid = DVIEWS[view] ? hiddenIn(view) : new Set();
+  const visible = k => (!keep || keep.has(k)) && !hid.has(k);
   const byId = {}, leafIds = new Set();
   const make = k => {
     const p = M.parts[k], kids = p.children.filter(visible);
@@ -868,8 +902,10 @@ function hot(path) { document.querySelectorAll("path.edge").forEach(p => { const
 async function drawParts(kinds, title, lead) {
   const extra = `<div class="legend">${kinds.map(k => `<span><i style="border-color:${KCOL[k]}${k === "Mechanical" ? ";border-top-style:dashed" : ""}"></i>${k}</span>`).join("")}${[...new Set(Object.values(M.parts).filter(p => p.depth >= 2).map(partKind))].map(k => `<span><i class="box" style="background:${kindCol(k)}"></i>${H(k)}</span>`).join("")}</div>` +
     (focus ? `<span class="chip focus" id="unfocus">Focus: ${H(focus)} ✕</span>` : "");
-  const cv = canvasShell(title, lead, extra, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Parts are added and edited in Electrical.");
+  const nh = hiddenIn(view).size;
+  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Parts are added and edited in Electrical.");
   if ($("#unfocus")) $("#unfocus").onclick = () => { focus = null; render(); };
+  $("#hidb").onclick = ev => { ev.stopPropagation(); hideMenu($("#hidb")); };
   const {graph} = buildElectrical(kinds);
   if (!graph.children.length) { cv.innerHTML = M.subsystems.length ? `<div class="empty">Nothing of this kind is wired yet.${SERVED ? `<br><br>${view === "electrical" ? `<button class="ebtn" data-form="part">+ Part</button> to add parts, then connect their ports here.` : `Add parts in the <span class="xref" onclick="go('electrical')">Electrical</span> view first.`}` : ""}</div>`
     : `<div class="empty">No subsystems yet.${SERVED ? ` <span class="xref" onclick="go('setup')">Open Setup</span> to add them.` : ""}</div>`; return; }

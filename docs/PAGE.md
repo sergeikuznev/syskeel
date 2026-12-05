@@ -565,6 +565,13 @@ The page remembers your choice. USB, Ethernet and camera links stay one wire: th
 
 Hover a part to highlight its wires.
 
+**Hiding parts** (Electrical, Power, Mechanical). A part wired in another view
+but not in this one (a breaker in Electrical, a sensor in Power) is hidden there
+by default; a part with no wires at all stays, so it can be wired. **Hide in
+Electrical** (or Power…) in a part's panel hides it by hand. **Hidden ▾** lists
+what is hidden in the view, shows a part again, and turns the automatic hiding
+of unwired parts on or off. Remembered per view in this browser.
+
 ### Power
 
 ![Power view](images/power.png)
