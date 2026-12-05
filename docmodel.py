@@ -1594,30 +1594,50 @@ def electrical(parts, connections, gap):
                     gap("electrical", f"I2C address {d['address']} used twice on one bus: {seen[key].split('.', 1)[-1]} and "
                         f"{d['port'].split('.', 1)[-1]}", [d["part"]])
                 seen[key] = d["port"]
-    # what each part draws, and what each converter turns into what
-    consumers, converters = [], []
-    for rows in allrows:
-        for r in rows:
-            if r["current"] is not None and r["max_current"] is None and not r.get("derived"):
-                consumers.append({"part": r["part"], "port": r["port"], "voltage": r["voltage"], "current": r["current"],
-                                  "power": round(r["current"] * r["voltage"], 2) if r["voltage"] else None})
+    # what each part draws, and what each converter turns into what. Listed whether set or not, so the page can ask for it.
+    through = set()  # (part, rail) where a part only passes power on: both ends of a fuse, switch, breaker, shunt, jumper
+    for pp, rails_of in on.items():
+        if kind(pp) in ("power_conversion", "power_source"):
+            continue
+        mine = [(i, r) for i in set(rails_of) for r in allrows[i] if r["part"] == pp]
+        for i, r in mine:
+            ov = lambda x: None if x.get("vderived") else x["voltage"]  # as set on the port, not passed on
+            if any(i2 != i and ov(r2) == ov(r) for i2, r2 in mine):
+                through.add((pp, i))
+    consumers, converters, done = [], [], set()
     for i, rows in enumerate(allrows):
-        load = sum(r["current"] for r in rows if r["current"] is not None and r["max_current"] is None)
-        for o in rows:
-            if o["max_current"] is None or kind(o["part"]) != "power_conversion":
+        for r in rows:
+            if r["max_current"] is not None or (r["part"], i) in through or kind(r["part"]) in ("power_conversion", "power_source"):
                 continue
-            inp = next((r for i2 in on.get(o["part"], []) if i2 != i for r in allrows[i2] if r["part"] == o["part"] and r["max_current"] is None), None)
-            eff = efficiency(o["part"])
-            pin = inp["current"] * inp["voltage"] if inp and inp["current"] is not None and inp["voltage"] else None
-            pout = load * o["voltage"] if o["voltage"] else None
-            converters.append({"part": o["part"], "out": o["port"], "vout": o["voltage"], "iout": round(load, 3), "in": inp["port"] if inp else None,
-                               "vin": inp["voltage"] if inp else None, "iin": inp["current"] if inp else None,
-                               "efficiency": eff, "set": bool(((parts.get(o["part"]) or {}).get("attrs") or {}).get("efficiency")),
-                               "loss": round(pin - pout, 2) if pin is not None and pout is not None else None})
-    consumers.sort(key=lambda c: -(c["power"] or c["current"] or 0))
-    battery = [{"port": r["port"], "part": r["part"], "voltage": r["voltage"], "capacity": r["max_current"],
-                "load": round(sum(x["current"] for x in rows if x["current"] is not None and x["max_current"] is None), 2)}
-               for rows in allrows for r in rows if r["max_current"] is not None and kind(r["part"]) == "power_source"]
+            if len(on.get(r["part"], [])) == 1 and kind(r["part"]) == "connector":  # a rail / bus bar: no load of its own
+                continue
+            if r.get("derived"):
+                continue
+            consumers.append({"part": r["part"], "port": r["port"], "voltage": r["voltage"], "current": r["current"],
+                              "power": round(r["current"] * r["voltage"], 2) if r["current"] is not None and r["voltage"] else None})
+    railload = lambda rows: sum(x["current"] for x in rows if x["current"] is not None and x["max_current"] is None)
+    for pp in parts:
+        if kind(pp) != "power_conversion" or pp in done or len(on.get(pp, [])) < 2:
+            continue
+        done.add(pp)
+        mine = [(i, r) for i in on[pp] for r in allrows[i] if r["part"] == pp]
+        outs = [x for x in mine if x[1]["max_current"] is not None] or sorted(mine, key=lambda x: x[1]["voltage"] or 1e9)[:1]
+        oi, o = outs[0]
+        ii, inp = next(((i, r) for i, r in mine if i != oi), (None, None))
+        eff = efficiency(pp)
+        load = railload(allrows[oi])
+        pin = inp["current"] * inp["voltage"] if inp and inp["current"] is not None and inp["voltage"] else None
+        pout = load * o["voltage"] if o["voltage"] else None
+        converters.append({"part": pp, "out": o["port"], "vout": o["voltage"], "iout": round(load, 3), "imax": o["max_current"],
+                           "in": inp["port"] if inp else None, "vin": inp["voltage"] if inp else None, "iin": inp["current"] if inp else None,
+                           "efficiency": eff, "set": bool(((parts.get(pp) or {}).get("attrs") or {}).get("efficiency")),
+                           "loss": round(pin - pout, 2) if pin is not None and pout is not None else None})
+    consumers.sort(key=lambda c: (c["current"] is None, -(c["power"] or c["current"] or 0), c["part"]))
+    battery = [{"port": r["port"], "part": r["part"], "voltage": r["voltage"], "capacity": r["max_current"], "row": r,
+                "load": round(railload(rows), 2)}
+               for rows in allrows for r in rows if kind(r["part"]) == "power_source"]
+    for b in battery:
+        b.pop("row")
     return power, i2c, fuses, {"consumers": consumers, "converters": converters, "battery": battery}
 
 

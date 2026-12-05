@@ -318,6 +318,7 @@ aside:not(.open){display:none}aside.open{position:fixed;inset:0;width:auto;z-ind
 .pcell{cursor:pointer;border-radius:4px}.pcell:hover{background:var(--sunk);box-shadow:inset 0 0 0 1px var(--hair)}.pcell .pin{width:100%;min-width:80px;box-sizing:border-box;padding:3px 6px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--accent);border-radius:4px;outline:none}
 details.rail>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;flex-wrap:wrap}details.rail>summary::-webkit-details-marker{display:none}details.rail>summary::before{content:'▸';color:var(--faint);font-size:11px}details.rail[open]>summary::before{content:'▾'}details.rail[open]>summary{margin-bottom:10px}details.rail .rn{font-weight:600}details.rail .rs{font-size:13px}details.rail .meter.sm{width:120px;height:5px;margin:0;display:inline-block}details.rail .rc{margin-left:auto}details.rail{padding:10px 18px}
 .tot{font-size:15px;margin:4px 0}.tot b{font-size:22px}
+.pcell.ib{display:inline-block;padding:0 4px}
 </style></head><body>
 <header><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div><div class="counters" id="counters"></div></header>
 <div class="shell"><nav id="nav"></nav><main id="main"></main><aside id="drawer"><div class="in" id="drawer-in"></div></aside></div>
@@ -2316,19 +2317,20 @@ function budgetPage() {
   ${fusePanel()}
   ${g.length ? `<div class="panel" style="border-color:var(--warn)"><h3>Flags <span class="chip">${g.length}</span></h3>${g.map(x => `<div class="issue"><span class="k">${H(x.kind)}</span><span class="${x.refs.length ? "g" : ""}" ${x.refs.length ? `data-part="${x.refs[0]}"` : ""}>${H(x.text)}</span></div>`).join("")}</div>` : ""}
   ${(() => { const B = M.budget || {}, bat = B.battery || [], cons = B.consumers || [], conv = B.converters || [];
-    if (!bat.length && !cons.length && !conv.length) return `<div class="empty">No power wiring yet. Wire power ports in the Power view, then set the battery's voltage and max_current and each part's current here.</div>`;
+    if (!bat.length && !cons.length && !conv.length) return `<div class="empty">No power wiring yet. Wire power ports in the Power view first.</div>`;
     const W = (v, i) => v && i != null ? fmt(Math.round(v * i * 100) / 100, "W") : "–";
-    return `${bat.map(b => { const pct = b.capacity ? Math.min(100, b.load / b.capacity * 100) : 0, col = b.load > b.capacity ? "var(--crit)" : pct > 80 ? "var(--warn)" : "var(--good)";
+    const ed = (port, key, v, unit, ph) => SERVED ? `<span class="pcell ib" data-port="${H(port)}" data-key="${key}" data-v="${v == null ? "" : H(v + " " + unit)}" title="Click to set ${key.replace("_", " ")}">${v == null ? `<span class="dsub">${ph}</span>` : fmt(v, unit)}</span>` : (v == null ? "?" : fmt(v, unit));
+    return `${bat.length ? "" : `<div class="panel"><h3>Total</h3><div class="dsub">No battery yet: give the battery part the kind <i>power_source</i> and wire it in the Power view.</div></div>`}${bat.map(b => { const pct = b.capacity ? Math.min(100, b.load / b.capacity * 100) : 0, col = b.load > b.capacity ? "var(--crit)" : pct > 80 ? "var(--warn)" : "var(--good)";
       return `<div class="panel"><h3>Total from <span class="lnk mono" data-part="${H(b.part)}">${H(short(b.part))}</span></h3>
-        <div class="tot"><b>${fmt(b.load, "A")}</b> of ${fmt(b.capacity, "A")} <span class="dsub">· ${W(b.voltage, b.load)} at ${fmt(b.voltage, "V")} · ${pct.toFixed(0)}%</span></div>
+        <div class="tot"><b>${fmt(b.load, "A")}</b> of ${ed(b.port, "max_current", b.capacity, "A", "set its max current")} <span class="dsub">· ${W(b.voltage, b.load)} at </span>${ed(b.port, "voltage", b.voltage, "V", "set its voltage")}<span class="dsub">${b.capacity ? ` · ${pct.toFixed(0)}%` : ""}</span></div>
         <div class="meter"><span style="width:${pct}%;background:${col}"></span></div>
         <div class="dsub">Everything below, converted back to the battery: a buck's input is its output power over its efficiency; an LDO's input current equals its output current.</div></div>`; }).join("")}
     <div class="panel"><h3>Consumption per part <span class="chip">${cons.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">click a value to change it</span></h3>
       ${cons.length ? `<table class="ptab"><tr><th>Part</th><th>Port</th><th>Voltage</th><th>Draws</th><th>Power</th></tr>${cons.map(c => `<tr><td><span class="lnk" data-part="${H(c.part)}">${H(short(c.part))}</span></td><td class="mono dsub">${H(c.port.split(".").pop())}</td>${pcell(c, "voltage", c.voltage, "V")}${pcell(c, "current", c.current, "A")}<td>${W(c.voltage, c.current)}</td></tr>`).join("")}</table>`
-        : `<div class="dsub">No part has a current yet. Set <i>current</i> on each part's supply port (Edit part › Details).</div>`}</div>
+        : `<div class="dsub">Nothing draws power yet.</div>`}</div>
     ${conv.length ? `<div class="panel"><h3>Converters <span class="chip">${conv.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">output → input current, with efficiency</span></h3>
-      <table class="ptab"><tr><th>Converter</th><th>Output</th><th>Input</th><th>Efficiency</th><th>Lost as heat</th></tr>${conv.map(v => `<tr><td><span class="lnk" data-part="${H(v.part)}">${H(short(v.part))}</span></td>
-        <td>${fmt(v.vout, "V")} · ${fmt(v.iout, "A")}</td><td>${v.vin ? fmt(v.vin, "V") : "–"} · ${v.iin != null ? fmt(v.iin, "A") : "–"}</td>
+      <table class="ptab"><tr><th>Converter</th><th>Output</th><th>Can supply</th><th>Input</th><th>Efficiency</th><th>Lost as heat</th></tr>${conv.map(v => `<tr><td><span class="lnk" data-part="${H(v.part)}">${H(short(v.part))}</span></td>
+        <td>${v.vout ? fmt(v.vout, "V") : "?"} · ${fmt(v.iout, "A")}</td>${pcell({port: v.out}, "max_current", v.imax, "A")}<td>${v.vin ? fmt(v.vin, "V") : "–"} · ${v.iin != null ? fmt(v.iin, "A") : "–"}</td>
         ${acell(v.part, "efficiency", v.efficiency == null ? "linear" : Math.round(v.efficiency * 100) + " %", v.set ? "" : `<span class="dsub">${v.efficiency == null ? "linear (LDO)" : "90 %"} · assumed</span>`)}
         <td>${v.loss != null ? fmt(v.loss, "W") : "–"}</td></tr>`).join("")}</table>
       <div class="dsub" style="margin-top:6px">Efficiency: a number (<span class="mono">88 %</span>) for a switching converter, from its datasheet at your load; <span class="mono">linear</span> for an LDO, which passes its output current straight through and burns (Vin − Vout) × I as heat.</div></div>` : ""}`; })()}
