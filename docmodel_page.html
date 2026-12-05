@@ -260,6 +260,7 @@ tr.row:hover td,
 .csel:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--hair))}.csel:focus-visible{outline:1px solid var(--accent);outline-offset:1px}.csel svg{flex:none;color:var(--accent)}
 .csel .cv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.csel:disabled{opacity:.45;cursor:default}
 .fld .csel,.prow .csel,.two .csel{display:flex;width:100%}
+.cmenu .csearch{position:sticky;top:-4px;z-index:1;display:block;width:100%;box-sizing:border-box;margin:-4px 0 4px;padding:7px 9px;border:0;border-bottom:1px solid var(--hair);background:var(--surface);color:var(--ink);font:inherit;outline:none}
 .cmenu{position:fixed;z-index:90;max-height:300px;overflow:auto;background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 35%,var(--hair));border-radius:6px;padding:4px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .cmenu .ci{padding:6px 10px 6px 12px;border-radius:4px;cursor:pointer;white-space:nowrap;border-left:2px solid transparent}
 .cmenu .ci:hover,.cmenu .ci.kb{background:var(--accent-soft)}.cmenu .ci.on{color:var(--accent);border-left-color:var(--accent);font-weight:550}.cmenu .ci.dis{color:var(--faint);cursor:default;background:none}
@@ -1956,7 +1957,7 @@ function formSpec(kind, d) {
     case "decision": return {title: "New decision record", sub: "Written to docs/decisions/ with the next number.", html:
       fld("title", "Title (state the decision itself)", 'e.g. "Use ROS2 Humble on all machines", not "ROS2 version"', inp("title")) +
       `<div class="two">${fld("status", "Status", "", sel("status", [["Accepted", "Accepted"], ["Proposed", "Proposed"]]))}${fld("supersedes", "Replaces an older decision?", "", sel("supersedes", M.decisions.map(x => [x.num, `${x.num} · ${x.title}`]), "", "no"))}</div>` +
-      fld("related", "Related requirements, faults and issues", "Optional. Add from the list.", relPick("related", "")) +
+      fld("related", "Related requirements, faults and issues", "Optional. Open the list and type an ID or words to find one.", relPick("related", "")) +
       fld("context", "Context: what problem forced a choice, and what constraints matter?", "Facts only. One point per line.", area("context")) +
       `<div class="fld"><label>Options you compared</label><div class="hint">Optional.</div><div id="opts"></div><button class="act" id="addopt" type="button">+ Option</button></div>` +
       fld("decision", "Decision in one or two sentences", "", area("decision", "", "")) + fld("factor", "Deciding factor (what tipped it?)", "", inp("factor")) +
@@ -1991,12 +1992,30 @@ function cselOpen(sel, w) {
   const opts = [...sel.options].filter(o => !o.hidden);
   const ws = sel.classList.contains("wsel"); if (ws) m.classList.add("wmenu");
   m.innerHTML = opts.map(o => `<div class="ci${o.selected ? " on" : ""}${o.disabled ? " dis" : ""}" data-v="${H(o.value)}"${ws ? ` title="${H(o.textContent)}"` : ""}>${ws ? wireSwatch(o.value, 90) : H(o.textContent)}</div>`).join("") || `<div class="ci dis">nothing to pick</div>`;
+  const find = !ws && opts.length > 8;  // long lists get a search box: type, the closest matches come first
+  if (find) m.insertAdjacentHTML("afterbegin", `<input class="csearch" placeholder="Type to search…" autocomplete="off" spellcheck="false">`);
   document.body.appendChild(m);
   const r = w.getBoundingClientRect(), h = Math.min(m.scrollHeight, 300), below = window.innerHeight - r.bottom > h + 8;
   Object.assign(m.style, {left: r.left + "px", top: (below ? r.bottom + 4 : r.top - h - 4) + "px", minWidth: r.width + "px"});
   m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + "px";
   let k = opts.findIndex(o => o.selected);
-  const items = [...m.querySelectorAll(".ci:not(.dis)")], mark = () => items.forEach((x, i) => x.classList.toggle("kb", i === k));
+  const all = [...m.querySelectorAll(".ci:not(.dis)")]; let items = all;
+  const mark = () => all.forEach(x => x.classList.toggle("kb", x === items[k]));
+  const q = m.querySelector(".csearch");
+  if (q) {
+    q.addEventListener("pointerdown", ev => ev.stopPropagation());
+    q.addEventListener("input", () => {
+      const t = q.value.trim().toLowerCase(), words = t.split(/\s+/).filter(Boolean);
+      const score = x => { const s = x.textContent.toLowerCase(), v = x.dataset.v.toLowerCase();
+        if (!words.every(wd => s.includes(wd) || v.includes(wd))) return -1;
+        return v.startsWith(t) || s.startsWith(t) ? 0 : new RegExp("(^|[^a-z0-9])" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(s) ? 1 : 2; };
+      const ranked = all.map(x => [x, t && !x.dataset.v ? -1 : t ? score(x) : 0]);
+      ranked.forEach(([x, sc]) => x.hidden = sc < 0);
+      items = ranked.filter(([, sc]) => sc >= 0).sort((a, b) => a[1] - b[1]).map(([x]) => x);
+      items.forEach(x => m.appendChild(x)); k = t ? 0 : -1; mark(); m.scrollTop = 0;
+    });
+    setTimeout(() => q.focus());
+  }
   const pick = x => { sel.value = x.dataset.v; sel.dispatchEvent(new Event("change", {bubbles: true})); sel.dispatchEvent(new Event("input", {bubbles: true})); close(); w.focus(); };
   items.forEach(x => x.addEventListener("click", ev => { ev.stopPropagation(); pick(x); }));
   const key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); close(); w.focus(); }
