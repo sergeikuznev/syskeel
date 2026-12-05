@@ -724,6 +724,39 @@ def op_wire(cfg, A, f, ctx):
     return f"wire {'.'.join(a)} ↔ {'.'.join(b)}", []
 
 
+def op_port_attr(cfg, A, f, ctx):
+    """One detail of one port (voltage, max_current, current…), e.g. from a cell of the Power & checks table.
+    An empty value removes the detail. Ports that come from the part's type or .ioc keep it as an override."""
+    tn = A["top"]["name"]
+    full = split_path(tn, f.get("port"))
+    segs, pname = full[:-1], full[-1] if full else ""
+    p = node(A, segs) if segs else None
+    if p is None:
+        raise EditError("no such part")
+    key = re.sub(r"\W+", "_", str(f.get("key") or "").strip())
+    if not key or not IDENT.match(key):
+        raise EditError("no detail name")
+    val = str(f.get("value") or "").strip()
+    q = next((x for x in p.setdefault("ports", []) if x["name"] == pname), None)
+    if q is None:  # a port of the part's type or of its .ioc: store the detail as an override entry
+        mp = ((ctx.get("model") or {}).get("parts") or {}).get(".".join([tn] + segs)) or {}
+        if not any(x.get("name") == pname for x in mp.get("ports") or []):
+            raise EditError(f"{'.'.join(segs)} has no port {pname}")
+        q = {"name": pname, "type": "", "conj": False, "attrs": {}}
+        p["ports"].append(q)
+    attrs = q.setdefault("attrs", {})
+    old = attrs.get(key, "")
+    if val:
+        attrs[key] = val
+    else:
+        attrs.pop(key, None)
+    if not q["type"] and not attrs:
+        p["ports"].remove(q)
+    if old == val:
+        raise EditError("No change.")
+    return f"{'.'.join(segs[-1:] + [pname])}: {key} {old or '-'} -> {val or '-'}", []
+
+
 def op_part_delete(cfg, A, f, ctx):
     segs = split_path(A["top"]["name"], f.get("path"))
     if len(segs) < 2:
@@ -1479,7 +1512,7 @@ def op_cad_link(cfg, A, f, ctx):
 OPS = {"cad_file": op_cad_file, "cad_link": op_cad_link, "kinds_standard": op_kinds_standard, "kind": op_kind, "kind_delete": op_kind_delete, "kicad_import": op_kicad_import, "layout": op_layout, "ros_topic_edit": op_ros_topic_edit, "ros_topic_delete": op_ros_topic_delete, "ros_node": op_ros_node, "ros_node_delete": op_ros_node_delete, "ros_topic": op_ros_topic, "ros_unplan": op_ros_unplan, "ros_link": op_ros_link,
        "subsystem": op_subsystem, "subsystem_delete": op_subsystem_delete, "subsystem_restore": op_subsystem_restore,
        "subsystem_move": op_subsystem_move, "board": op_board, "board_remove": op_board_remove, "ros_paths": op_ros_paths,
-       "port_type": op_port_type, "port_type_delete": op_port_type_delete, "part": op_part, "part_delete": op_part_delete,
+       "port_type": op_port_type, "port_type_delete": op_port_type_delete, "part": op_part, "part_delete": op_part_delete, "port_attr": op_port_attr,
        "connect": op_connect, "disconnect": op_disconnect, "allocate": op_allocate, "satisfy": op_satisfy,
        "wire": op_wire, "bom_columns": op_bom_columns, "bom_currency": op_bom_currency, "bom_edit": op_bom_edit, "bom_item": op_bom_item, "pages": op_pages}
 

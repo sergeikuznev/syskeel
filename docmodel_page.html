@@ -315,6 +315,7 @@ aside:not(.open){display:none}aside.open{position:fixed;inset:0;width:auto;z-ind
 .dcard .sec p{margin:0}.dcard .sec p+p{margin-top:6px}
 .dcard .dtx{margin-top:6px;color:var(--muted)}.dcard .dtx p{margin:0}.dcard .t.ilink:hover{color:var(--accent)}
 .hmenu2{min-width:280px}.hmenu2 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:default}.hmenu2 .hrow .act{padding:1px 8px}.hmenu2 .hsep{border-top:1px solid var(--hair);margin:4px 0}
+.pcell{cursor:pointer;border-radius:4px}.pcell:hover{background:var(--sunk);box-shadow:inset 0 0 0 1px var(--hair)}.pcell .pin{width:100%;min-width:80px;box-sizing:border-box;padding:3px 6px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--accent);border-radius:4px;outline:none}
 </style></head><body>
 <header><div><h1 id="title"></h1><div class="sub" id="subtitle"></div></div><div class="counters" id="counters"></div></header>
 <div class="shell"><nav id="nav"></nav><main id="main"></main><aside id="drawer"><div class="in" id="drawer-in"></div></aside></div>
@@ -2280,6 +2281,23 @@ function openForm(kind, data = {}) {
 
 // ------------------------------------------------------------------ power budget and electrical checks
 const fmt = (x, u) => x === null || x === undefined ? "—" : `${+x.toFixed(3)} ${u}`;
+// a cell of the power tables that edits the port's own detail: the part changes, and every view with it
+const pcell = (p, key, v, unit, shown = "") => SERVED ? `<td class="pcell" data-port="${H(p.port)}" data-key="${key}" data-v="${v == null ? "" : H(v + " " + unit)}" title="Click to change ${key.replace("_", " ")} on ${H(short(p.port))}">${shown || (v == null ? `<span class="dsub">set</span>` : fmt(v, unit))}</td>` : `<td>${shown || fmt(v, unit)}</td>`;
+function wirePcells() {
+  document.querySelectorAll("#main .pcell").forEach(td => td.onclick = () => {
+    if (td.querySelector("input")) return;
+    const was = td.innerHTML, i = document.createElement("input"); i.className = "pin"; i.value = td.dataset.v; i.placeholder = td.dataset.key === "voltage" ? "e.g. 5 V" : "e.g. 1.2 A (empty = remove)";
+    td.innerHTML = ""; td.appendChild(i); i.focus(); i.select();
+    let done = false;
+    const save = async () => { if (done) return; done = true; const v = i.value.trim();
+      if (v === td.dataset.v) { td.innerHTML = was; return; }
+      if (v && !/^\d*\.?\d+\s*(m|µ|u|k)?(v|a)?$/i.test(v)) { toast("Write a number with its unit, e.g. 5 V or 300 mA", true); td.innerHTML = was; return; }
+      td.innerHTML = `<span class="dsub">saving…</span>`;
+      await quick("port_attr", {port: td.dataset.port, key: td.dataset.key, value: v}); };
+    i.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); save(); } else if (ev.key === "Escape") { ev.stopPropagation(); done = true; td.innerHTML = was; } };
+    i.onblur = save;
+  });
+}
 function fusePanel() { const F = M.fuses || []; if (!F.length) return "";
   return `<div class="panel"><h3>Fuses <span class="chip">${F.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">load &lt; fuse &lt; thinnest wire after it</span></h3>
     <table class="ptab"><tr><th>Fuse</th><th>Load</th><th>Rating</th><th>Thinnest wire</th><th></th></tr>${F.map(f => { const lo = f.load && f.load >= f.rating, hi = f.wire && f.rating >= f.wire.ampacity, known = f.load != null && f.wire;
@@ -2294,12 +2312,13 @@ function budgetPage() {
     return `<div class="panel rail"><h3><span class="mono">${H(short(r.name))}</span><span class="chip">${r.voltages.length ? r.voltages.map(v => fmt(v, "V")).join(" / ") : "voltage not set"}</span>${r.voltages.length > 1 ? `<span class="warnline" style="margin:0">mixed voltages</span>` : ""}</h3>
       <div class="dsub">${r.capacity === null ? `No source with max_current yet: ${fmt(r.load, "A")} drawn.` : `${fmt(r.load, "A")} drawn of ${fmt(r.capacity, "A")} available (${pct.toFixed(0)}%)${r.load > r.capacity ? " · overloaded" : ""}`}</div>
       <div class="meter"><span style="width:${pct}%;background:${col}"></span></div>
-      <table class="ptab"><tr><th>Port</th><th>Voltage</th><th>Supplies (max)</th><th>Draws</th></tr>${r.ports.map(p => `<tr><td class="mono"><span class="lnk" data-part="${H(p.part)}">${H(short(p.port))}</span></td><td>${fmt(p.voltage, "V")}</td><td>${fmt(p.max_current, "A")}</td><td>${fmt(p.current, "A")}${p.derived ? ` <span class="dsub" title="Not set on the port: what this part supplies on its output rail">from its output</span>` : ""}</td></tr>`).join("")}</table>
+      <table class="ptab"><tr><th>Port</th><th>Voltage</th><th>Supplies (max)</th><th>Draws</th></tr>${r.ports.map(p => `<tr><td class="mono"><span class="lnk" data-part="${H(p.part)}">${H(short(p.port))}</span></td>${pcell(p, "voltage", p.voltage, "V")}${pcell(p, "max_current", p.max_current, "A")}${pcell(p, "current", p.derived ? null : p.current, "A", p.derived ? `${fmt(p.current, "A")} <span class="dsub" title="Not set on the port: what this part supplies on its output rail">from its output</span>` : "")}</tr>`).join("")}</table>
       ${r.unknown.length ? `<div class="dsub" style="margin-top:6px">No current set: ${r.unknown.map(x => H(short(x))).join(", ")}</div>` : ""}
       ${(r.wires || []).length ? `<h4>Wires</h4><table class="ptab"><tr><th>Wire</th><th>Gauge</th><th>Carries</th><th>Can carry</th><th></th></tr>${r.wires.map(w => { const bad = w.ampacity != null && w.current != null && w.current > w.ampacity;
         return `<tr><td class="mono"><span class="lnk" data-part="${H(w.a.split(".").slice(0, -1).join("."))}">${H(short(w.a))}</span> → <span class="lnk" data-part="${H(w.b.split(".").slice(0, -1).join("."))}">${H(short(w.b))}</span></td><td>${w.gauge ? H(w.gauge) : `<span class="dsub">not set</span>`}</td><td>${w.current != null ? fmt(w.current, "A") : `<span class="dsub">unknown</span>`}</td><td>${w.ampacity != null ? fmt(w.ampacity, "A") : `<span class="dsub">–</span>`}</td><td>${bad ? `<span class="warnline" style="margin:0">too thin</span>` : w.ampacity != null && w.current != null ? `<span style="color:var(--good)">ok</span>` : ""}</td></tr>`; }).join("")}</table>` : ""}</div>`; }).join("") || `<div class="empty">No power wiring yet. Wire power ports in the Power view (Edit).</div>`}
   <h3 style="margin-top:22px">I²C buses</h3><p class="lead">Each device's address comes from its port detail <i>address</i>, or the part detail <i>i2c_address</i>. Two devices with the same address on one bus are flagged.</p>
   ${(M.i2c || []).map(b => `<div class="panel"><h3 class="mono">${H(short(b.name))}</h3><table class="ptab"><tr><th>Device port</th><th>Address</th></tr>${b.devices.map(d => `<tr><td class="mono"><span class="lnk" data-part="${H(d.part)}">${H(short(d.port))}</span></td><td class="mono">${H(d.address || "—")}</td></tr>`).join("")}</table></div>`).join("") || `<div class="dsub">No I²C wiring yet.</div>`}`);
+  wirePcells();
 }
 
 // ------------------------------------------------------------------ BOM

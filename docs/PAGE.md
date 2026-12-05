@@ -794,6 +794,8 @@ what is available. Flagged (also among the Overview's gaps):
 - a fuse at or below the load it protects (it blows in normal use), or above
   what the thinnest wire after it carries (the wire overheats first).
 
+Click a Voltage, Supplies or Draws cell to change it: it is the port's own
+detail, so the part (and every view) changes with it; empty removes it.
 Ports with no current set are listed under each rail, so you see what is
 still missing. A part that feeds a rail draws it from its input: a switch,
 fuse or monitor passes the current through, a regulator scales it by
