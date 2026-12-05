@@ -727,6 +727,27 @@ def op_wire(cfg, A, f, ctx):
     return f"wire {'.'.join(a)} ↔ {'.'.join(b)}", []
 
 
+def op_part_attr(cfg, A, f, ctx):
+    """One detail of a part (efficiency, fuse…), e.g. from a cell on Power & checks. An empty value removes it."""
+    segs = split_path(A["top"]["name"], f.get("path"))
+    p = node(A, segs) if segs else None
+    if p is None:
+        raise EditError("no such part")
+    key = re.sub(r"\W+", "_", str(f.get("key") or "").strip())
+    if not key or not IDENT.match(key):
+        raise EditError("no detail name")
+    val = str(f.get("value") or "").strip()
+    attrs = p.setdefault("attrs", {})
+    old = attrs.get(key, "")
+    if old == val:
+        raise EditError("No change.")
+    if val:
+        attrs[key] = val
+    else:
+        attrs.pop(key, None)
+    return f"{segs[-1]}: {key} {old or '-'} -> {val or '-'}", []
+
+
 def op_port_attr(cfg, A, f, ctx):
     """One detail of one port (voltage, max_current, current…), e.g. from a cell of the Power & checks table.
     An empty value removes the detail. Ports that come from the part's type or .ioc keep it as an override."""
@@ -1515,7 +1536,7 @@ def op_cad_link(cfg, A, f, ctx):
 OPS = {"cad_file": op_cad_file, "cad_link": op_cad_link, "kinds_standard": op_kinds_standard, "kind": op_kind, "kind_delete": op_kind_delete, "kicad_import": op_kicad_import, "layout": op_layout, "ros_topic_edit": op_ros_topic_edit, "ros_topic_delete": op_ros_topic_delete, "ros_node": op_ros_node, "ros_node_delete": op_ros_node_delete, "ros_topic": op_ros_topic, "ros_unplan": op_ros_unplan, "ros_link": op_ros_link,
        "subsystem": op_subsystem, "subsystem_delete": op_subsystem_delete, "subsystem_restore": op_subsystem_restore,
        "subsystem_move": op_subsystem_move, "board": op_board, "board_remove": op_board_remove, "ros_paths": op_ros_paths,
-       "port_type": op_port_type, "port_type_delete": op_port_type_delete, "part": op_part, "part_delete": op_part_delete, "port_attr": op_port_attr,
+       "port_type": op_port_type, "port_type_delete": op_port_type_delete, "part": op_part, "part_delete": op_part_delete, "port_attr": op_port_attr, "part_attr": op_part_attr,
        "connect": op_connect, "disconnect": op_disconnect, "allocate": op_allocate, "satisfy": op_satisfy,
        "wire": op_wire, "bom_columns": op_bom_columns, "bom_currency": op_bom_currency, "bom_edit": op_bom_edit, "bom_item": op_bom_item, "pages": op_pages}
 

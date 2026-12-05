@@ -1338,12 +1338,12 @@ def build(root, overrides=None):
     kinds = kinds_of(cfg)
     assign_kinds(parts, kinds)
     architecture_checks(parts, connections, gap)
-    power, i2c, fuses = electrical(parts, connections, gap)
+    power, i2c, fuses, budget = electrical(parts, connections, gap)
     bom = build_bom(cfg, parts, connections)
     return {"name": name, "top": top["name"], "subsystems": subsystems, "parts": parts, "connections": connections, "ros_links": ros_links,
             "kinds": kinds, "kind_groups": KIND_GROUPS, "kinds_own": bool(cfg.get("kind")), "kicad": cfg.get("kicad") or {},
            "cad": _cad(root, cfg),
-            "power": power, "fuses": fuses, "i2c": i2c, "bom": bom, "launches": launches,
+            "power": power, "fuses": fuses, "budget": budget, "i2c": i2c, "bom": bom, "launches": launches,
             "boards": boards, "nodes": nodes, "topics": sorted(topics.values(), key=lambda t: t["topic"]),
             "requirements": reqs, "faults": faults, "decisions": decisions, "icd": icd, "gaps": gaps,
             "problems": problems, "notes": notes, "arch_file": afile,
@@ -1462,6 +1462,20 @@ def electrical(parts, connections, gap):
                     parent[j] = (i, r["part"])
                     order.append(j)
     order += [i for i in range(len(allrows)) if i not in seen]
+    LINEAR = re.compile(r"\b(ldo|linear|ams1117|lm1117|ld1117|lm78\d*|78\d\d|7805|ht7333|mcp1700|ap2112|xc6206)\b", re.I)
+
+    def efficiency(pp):
+        """A converter's efficiency, 0..1, from its detail `efficiency` (90 %, 0.9); None for a linear regulator (LDO):
+        its input current equals its output current. Unset: linear if its name or part number says so, else 90 %."""
+        p = parts.get(pp) or {}
+        e = str((p.get("attrs") or {}).get("efficiency") or "").strip().lower()
+        if e in ("linear", "ldo"):
+            return None
+        n = num(e.rstrip("%").strip()) if e else None
+        if n:
+            return n / 100 if n > 1 else n
+        text = " ".join(str(x or "") for x in (p.get("name"), p.get("type"), p.get("doc"), (p.get("attrs") or {}).get("part_number")))
+        return None if LINEAR.search(text.replace("_", " ")) else 0.9
     rvolt, rcap = {}, {}
     for i in order:  # voltage and available current, downstream
         v = sorted({r["voltage"] for r in allrows[i] if r["voltage"] is not None})
@@ -1489,7 +1503,8 @@ def electrical(parts, connections, gap):
                         continue
                     for r in allrows[i2]:
                         if r["part"] == o["part"] and r["max_current"] is None and (r["current"] is None or r.get("derived")):
-                            v = load if not (o["voltage"] and r["voltage"] and o["voltage"] != r["voltage"]) else load * o["voltage"] / r["voltage"] / 0.9
+                            eff = efficiency(o["part"])
+                            v = load if eff is None or not (o["voltage"] and r["voltage"] and o["voltage"] != r["voltage"]) else load * o["voltage"] / r["voltage"] / eff
                             v = round(v, 3)
                             if load and r["current"] != v:
                                 r["current"], r["derived"], changed = v, True, True
@@ -1579,7 +1594,31 @@ def electrical(parts, connections, gap):
                     gap("electrical", f"I2C address {d['address']} used twice on one bus: {seen[key].split('.', 1)[-1]} and "
                         f"{d['port'].split('.', 1)[-1]}", [d["part"]])
                 seen[key] = d["port"]
-    return power, i2c, fuses
+    # what each part draws, and what each converter turns into what
+    consumers, converters = [], []
+    for rows in allrows:
+        for r in rows:
+            if r["current"] is not None and r["max_current"] is None and not r.get("derived"):
+                consumers.append({"part": r["part"], "port": r["port"], "voltage": r["voltage"], "current": r["current"],
+                                  "power": round(r["current"] * r["voltage"], 2) if r["voltage"] else None})
+    for i, rows in enumerate(allrows):
+        load = sum(r["current"] for r in rows if r["current"] is not None and r["max_current"] is None)
+        for o in rows:
+            if o["max_current"] is None or kind(o["part"]) != "power_conversion":
+                continue
+            inp = next((r for i2 in on.get(o["part"], []) if i2 != i for r in allrows[i2] if r["part"] == o["part"] and r["max_current"] is None), None)
+            eff = efficiency(o["part"])
+            pin = inp["current"] * inp["voltage"] if inp and inp["current"] is not None and inp["voltage"] else None
+            pout = load * o["voltage"] if o["voltage"] else None
+            converters.append({"part": o["part"], "out": o["port"], "vout": o["voltage"], "iout": round(load, 3), "in": inp["port"] if inp else None,
+                               "vin": inp["voltage"] if inp else None, "iin": inp["current"] if inp else None,
+                               "efficiency": eff, "set": bool(((parts.get(o["part"]) or {}).get("attrs") or {}).get("efficiency")),
+                               "loss": round(pin - pout, 2) if pin is not None and pout is not None else None})
+    consumers.sort(key=lambda c: -(c["power"] or c["current"] or 0))
+    battery = [{"port": r["port"], "part": r["part"], "voltage": r["voltage"], "capacity": r["max_current"],
+                "load": round(sum(x["current"] for x in rows if x["current"] is not None and x["max_current"] is None), 2)}
+               for rows in allrows for r in rows if r["max_current"] is not None and kind(r["part"]) == "power_source"]
+    return power, i2c, fuses, {"consumers": consumers, "converters": converters, "battery": battery}
 
 
 BOM_CORE = ["part_number", "manufacturer", "supplier", "link", "unit_cost"]

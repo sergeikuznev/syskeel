@@ -783,11 +783,15 @@ sensing, actuation, power, comms, interconnect, safety, structure.
 
 ![Power and checks](images/checks.png)
 
-Every group of wired power ports is a **rail**, listed in the order power
-flows (battery first); each is one line (voltage, load against what is
-available) that opens on a click to its ports and wires, and opens by itself
-when something is wrong. A rail after a fuse, switch, breaker or shunt takes
-the voltage and available current from the rail before it (*after …*). Ports with *max_current*
+**Total** at the top: what the battery delivers (A, W, % of its max_current),
+with everything converted back to it. **Consumption per part** lists each
+part's draw (click to change). **Converters** shows output and input current
+and the heat lost: a switching converter (buck) draws Vout·Iout / (Vin·η) at
+its input, with η its *efficiency* (click to set, e.g. `88 %`; 90 % assumed);
+an LDO (`linear`, assumed for AMS1117 and the like) draws its output current
+and burns (Vin − Vout)·I. Fuses, breakers, switches and shunts pass voltage,
+available current and draw along, so a fuse is checked against the real
+current at its place. Ports with *max_current*
 supply it, ports with *current* draw from it; the bar shows the load against
 what is available. Flagged (also among the Overview's gaps):
 
