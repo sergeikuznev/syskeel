@@ -10,8 +10,9 @@ import subprocess
 import tempfile
 
 PASSIVE = re.compile(r"^(R|C|L|FB|TP|H|MH|NT|JP|RN|CN|F)\d", re.I)  # resistors, capacitors, test points, holes…
-POWER = re.compile(r"^(GND\w*|AGND|DGND|PGND|VSS\w*|VCC\w*|VDD\w*|VBAT\w*|VBUS|VIN|VSYS|VMOT\w*|VM|VSERVO\w*|VLOGIC\w*|PWR\w*|"
-                   r"\+?\d+V\d*|\+?\d+V|\+?\d+\.\d+V|\w+_\+?\d+V\d*)$", re.I)
+POWER = re.compile(r"^(GND\w*|AGND|DGND|PGND|VSS\w*|VCC\w*|VDD\w*|VBAT\w*|VBUS\w*|VIN\w*|VSYS|VMOT\w*|VM|VSERVO\w*|VLOGIC\w*|PWR\w*|"
+                   r"V[A-Z][A-Z0-9_]*|"  # VBUCK, VOUT_5: rails named V-something, written in capitals
+                   r"\+?\d+V\d*|\+?\d+V|\+?\d+\.\d+V|\w+_\+?\d+V\d*|\+?\d+V\d*_\w+)$")  # …and 5V_RPI, MCU_3V3
 SUPPLY_IN = re.compile(r"BAT|VIN|VBUS|VSYS|SUPPLY|^PWR", re.I)  # a rail that feeds a converter rather than comes out of one
 KICAD_CLI = ["kicad-cli", "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli",
              r"C:\Program Files\KiCad\9.0\bin\kicad-cli.exe", r"C:\Program Files\KiCad\8.0\bin\kicad-cli.exe"]
@@ -123,6 +124,7 @@ def ident(s, fallback="pin"):
 
 def voltage(name):
     n = re.sub(r"^\w+_(?=\+?\d+V)", "", short_net(name).upper()).lstrip("+")
+    n = re.sub(r"^(\d+V\d*)_\w+$", r"\1", n)  # 5V_RPI -> 5V
     if n.startswith(("GND", "VSS")) or n in ("AGND", "DGND", "PGND"):
         return "0 V"
     m = re.match(r"^(\d+)V(\d+)$", n) or re.match(r"^(\d+(?:\.\d+)?)V$", n)
@@ -134,6 +136,53 @@ def voltage(name):
 def power_port(name):
     n = short_net(name).lstrip("+")
     return n if re.match(r"^[A-Za-z_]", n) else "pwr_" + re.sub(r"\W+", "_", n)
+
+
+def power_flow(nets, kinds, boards=()):
+    """Which part feeds each power net, walking from the batteries: a converter feeds its other rails; any other part
+    on two rails (fuse, breaker, switch, shunt of a current sensor, jumper) passes power on to a rail of the same voltage.
+    Returns ({net: feeding ref}, {net: distribution ref}): a distribution part (a rail, bus bar or terminal block on
+    one rail only) is where the rest of that net is wired from."""
+    rails, on = {}, {}
+    for n in nets:
+        if is_power(n["name"]) and not is_ground(n["name"]):
+            refs = list(dict.fromkeys(x["ref"] for x in n["nodes"] if x["ref"] in kinds))
+            on[n["name"]] = refs
+            for r in refs:
+                rails.setdefault(r, []).append(n["name"])
+    volt = lambda nm: voltage(nm)
+    hub, queue = {}, []
+    for r, rs in rails.items():
+        if kinds.get(r) == "power_source":
+            for nm in rs:
+                if nm not in hub:
+                    hub[nm] = r
+                    queue.append(nm)
+    for n in nets:  # a power_out pin also feeds its net (not a board's own regulator pin)
+        if n["name"] in on and n["name"] not in hub:
+            r = next((x["ref"] for x in n["nodes"] if x["type"] == "power_out" and x["ref"] in kinds and x["ref"] not in boards), None)
+            if r and kinds.get(r) != "power_source" and len(rails.get(r, [])) == 1:
+                hub[n["name"]] = r
+                queue.append(n["name"])
+    while queue:
+        nm = queue.pop(0)
+        for r in on[nm]:
+            if r == hub.get(nm) or r in boards or len(rails[r]) < 2:
+                continue
+            for out in rails[r]:
+                if out in hub:
+                    continue
+                conv = kinds.get(r) == "power_conversion"
+                same = volt(out) == volt(nm) or (not volt(out) and not volt(nm))
+                if conv or same:
+                    hub[out] = r
+                    queue.append(out)
+    dist = {}
+    for nm, refs in on.items():
+        d = [r for r in refs if r != hub.get(nm) and len(rails[r]) == 1 and kinds.get(r) == "connector"]
+        if len(d) == 1 and len(refs) > 2:
+            dist[nm] = d[0]
+    return hub, dist
 
 
 def is_power(name):

@@ -1306,7 +1306,11 @@ def op_kicad_import(cfg, A, f, ctx):
             if len(fed) == 1:
                 through[r] = fed[0]
 
+    flow_hub, flow_dist = K.power_flow(nets, {r: kind_of.get(r, "") for r in path}, {r for r in path if is_board(path[r])})
+
     def feeds(r, n):
+        if n["name"] in flow_hub:  # walked from the battery: the part that feeds this rail
+            return flow_hub[n["name"]] == r
         return feeds0(r, n) or (r in through and through[r] != n["name"])
     gnd, skipped = bool(f.get("gnd")), []
     cfg["kicad"] = {"file": str(f.get("file") or ""), "skip": sorted(r for r in info if r not in sel), "gnd": gnd}
@@ -1320,10 +1324,16 @@ def op_kicad_import(cfg, A, f, ctx):
             if K.is_ground(n["name"]) and not gnd:
                 continue
             v = K.voltage(n["name"])
-            ends = [port(path[r], K.ident(K.power_port(nm)), "PowerRail", not feeds(r, n), {"voltage": v} if v else {}) for r in refs]
-            ends.sort(key=lambda e: e[-1] in [q["name"] for q in node(A, e[:-1])["ports"] if q.get("conj")])  # wire from a source
-            for e2 in ends[1:]:
-                connect(ends[0], e2, nm)
+            ends = {r: port(path[r], K.ident(K.power_port(nm)), "PowerRail", not feeds(r, n), {"voltage": v} if v else {}) for r in refs}
+            src = flow_hub.get(n["name"]) if flow_hub.get(n["name"]) in ends else None
+            if not src:
+                src = sorted(refs, key=lambda r: ends[r][-1] in [q["name"] for q in node(A, ends[r][:-1])["ports"] if q.get("conj")])[0]  # wire from a source
+            d = flow_dist.get(n["name"]) if flow_dist.get(n["name"]) in ends else None
+            if d:  # through the rail / bus bar: source -> it -> everything else
+                connect(ends[src], ends[d], nm)
+            for r in refs:
+                if r not in (src, d):
+                    connect(ends[d or src], ends[r], nm)
             continue
         anchor = None
         for x in nodes:
