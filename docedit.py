@@ -1393,6 +1393,8 @@ def op_kicad_import(cfg, A, f, ctx):
     flow_hub, flow_dist = K.power_flow(nets, {r: kind_of.get(r, "") for r in path}, boards_, motor)
 
     def feeds(r, n):
+        if flow_dist.get(n["name"]) == r:  # a rail / bus bar hands the rail on to everything on it
+            return True
         if n["name"] in flow_hub:  # walked from the battery: the part that feeds this rail
             return flow_hub[n["name"]] == r
         return feeds0(r, n) or (r in through and through[r] != n["name"])
