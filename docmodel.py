@@ -238,11 +238,16 @@ def parse_ioc(path, board):
             add(label, ptype, [[pin, note]], [], label=d.get("GPIO_Label"))
             continue
         ip = sig[2:] if sig.startswith("S_") else sig
+        if "x" in ip.split("_")[0] and kv.get(f"SH.{ip}.0"):  # a shared signal (ADCx_IN2): CubeMX names the instance under SH.
+            ip = kv[f"SH.{ip}.0"].split(",")[0]
         ip_name = next((i for i in sorted(ips, key=len, reverse=True) if ip.startswith(i)), None)
         if not ip_name or ip_name in SKIP_IPS:
             continue
         func = ip[len(ip_name):].lstrip("_") or sig
         note = func + (f" ({d['GPIO_Label']})" if d.get("GPIO_Label") else "")
+        if ip_name.startswith("ADC"):  # each analog input is its own port, named by its label: one sensor per channel
+            add(d.get("GPIO_Label") or f"{ip_name}_{func}", "AnalogIn", [[pin, note]], _settings(kv, ip_name), ip=ip_name, label=d.get("GPIO_Label"))
+            continue
         by_ip.setdefault(ip_name, []).append([pin, note])
     for ip_name in sorted(by_ip):
         st = _settings(kv, ip_name)
@@ -250,8 +255,9 @@ def parse_ioc(path, board):
             st + _derived(ip_name, st), ip=ip_name)
 
     internal = []  # peripherals without pins (timebases, middleware)
+    adc_used = {q.get("ip") for q in ports if q.get("type") == "AnalogIn"}
     for ip_name in ips:
-        if ip_name in by_ip or ip_name in SKIP_IPS:
+        if ip_name in by_ip or ip_name in SKIP_IPS or ip_name in adc_used:
             continue
         st = _settings(kv, ip_name)
         if ip_name == "FREERTOS":
