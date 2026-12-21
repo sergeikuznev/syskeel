@@ -545,6 +545,8 @@ class Server:
             st = f.get("status")
             if st not in docmodel.ISSUE_OPEN and st not in ("done", "not planned", "duplicate"):
                 raise doc.OpError("unknown status")
+            if st == "not planned":
+                raise doc.OpError("Closing as not planned needs a reason: use Close as not planned and write why")
             self.want_status[n] = st
 
             def work():  # several quick changes: only the latest one is sent
@@ -557,6 +559,8 @@ class Server:
             then = f.get("then") or ""
             if not body and not then:
                 raise doc.OpError("Write a comment first")
+            if then == "not planned" and not body:
+                raise doc.OpError("Write the reason it is not planned")
 
             if then:
                 self.want_status[n] = then

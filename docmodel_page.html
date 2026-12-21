@@ -1436,7 +1436,7 @@ function statusMenu(anchor, n) {
   m.className = "menu stmenu"; m.style.cssText = `position:fixed;left:${r.left}px;top:${r.bottom + 6}px;right:auto`;
   m.innerHTML = Object.entries(ST).map(([k, [label]]) => `<button data-st="${k}"><span style="display:inline-block;width:16px">${i.status === k ? "✓" : ""}</span>${stIcon(k)} ${label}</button>`).join("");
   document.body.appendChild(m);
-  m.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { m.remove(); if (b.dataset.st !== i.status) issueOp("issue_status", {number: n, status: b.dataset.st}); });
+  m.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { m.remove(); if (b.dataset.st === i.status) return; if (b.dataset.st === "not planned") return openForm("issue_notplanned", {number: String(n)}); issueOp("issue_status", {number: n, status: b.dataset.st}); });
   setTimeout(() => document.addEventListener("click", function off(ev) { if (!m.contains(ev.target)) m.remove(); document.removeEventListener("click", off); }), 0);
 }
 const issueWant = {};  // number -> {status, until}: what you chose last, kept on screen until GitHub agrees
@@ -1512,7 +1512,7 @@ function showIssue(n) { panelAt(() => showIssue(n), "Issue:" + n); if (!n) retur
   if ($("#icl")) $("#icl").onclick = ev => { ev.stopPropagation(); document.querySelector(".stmenu")?.remove(); const r = ev.target.getBoundingClientRect(), m = document.createElement("div");
     m.className = "menu stmenu"; m.style.cssText = `position:fixed;left:${r.right - 220}px;top:${r.bottom + 6}px;right:auto`;
     m.innerHTML = [["done", "Mark as Done"], ["not planned", "Close as not planned"], ["duplicate", "Close as duplicate"]].map(([k, l]) => `<button data-then="${k}">${stIcon(k)} ${l}</button>`).join("");
-    document.body.appendChild(m); m.querySelectorAll("[data-then]").forEach(b => b.onclick = () => { m.remove(); issueOp("issue_comment", {number: n, body: body(), then: b.dataset.then}); });
+    document.body.appendChild(m); m.querySelectorAll("[data-then]").forEach(b => b.onclick = () => { m.remove(); if (b.dataset.then === "not planned") return openForm("issue_notplanned", {number: String(n), reason: body()}); issueOp("issue_comment", {number: n, body: body(), then: b.dataset.then}); });
     setTimeout(() => document.addEventListener("click", function off(e2) { if (!m.contains(e2.target)) m.remove(); document.removeEventListener("click", off); }), 0); };
   $("#idel").onclick = () => openForm("issue_delete", {number: String(n)});
 }
@@ -1867,6 +1867,9 @@ function formSpec(kind, d) {
       fld("wcolor", "Wire colour", "", wireSel("")) + `<details class="fld"><summary class="dsub">Wire details (optional): gauge, length, connector</summary>${kvBox({}, SUGGEST.wire, "pattr")}</details>`}; }
     case "pages": return {title: "Publish the page on GitHub Pages", sub: "Adds .github/workflows/syskeel-pages.yml. GitHub then rebuilds the page on every push. The published page is public.", html: ""};
     case "pages_off": return {title: "Stop publishing", sub: "Removes the workflow. Also unpublish it in the repo's Settings › Pages.", html: "", op: "pages", extra: {disable: true}};
+    case "issue_notplanned": { const i = (M.issues || []).find(x => x.number === +d.number);
+      return {title: `Close #${i.number} as not planned`, sub: `<b>${H(i.title)}</b><br>Say why it is not planned. The reason is posted as a comment on the issue, so it stays in its history.`,
+        html: fld("reason", "Reason", "Required.", area("reason", d.reason || "", "e.g. Replaced by the INA228 on the battery line; per-motor current is not needed")), op: "issue_comment", extra: {number: i.number, then: "not planned"}}; }
     case "issue_delete": { const i = (M.issues || []).find(x => x.number === +d.number);
       return {title: `Delete issue #${i.number}?`, sub: `<b>${H(i.title)}</b><br>This deletes it on GitHub for good: it cannot be undone, and needs admin rights on the repo. To keep the history, close it as <i>Not planned</i> instead.`, html: "", op: "issue_delete", extra: {number: i.number}}; }
     case "bom_item": { const e = d.index !== undefined ? SET().bom_items[+d.index] : null;
@@ -2284,6 +2287,9 @@ function openForm(kind, data = {}) {
   $("#fgo").onclick = async () => {
     try { $("#fgo").disabled = true; $("#fmsg").textContent = "Saving…";
       const body = collect();
+      if (kind === "issue_notplanned") { const why = String(body.reason || "").trim();
+        if (!why) { $("#fgo").disabled = false; $("#fmsg").textContent = ""; return toast("Write the reason first", true); }
+        m.remove(); issueOp("issue_comment", {number: body.number, body: `**Not planned:** ${why}`, then: "not planned"}); return; }
       if (op === "idea" || op === "bug") {  // show it right away; GitHub creates it in the background
         m.remove(); M.issues = [{number: 0, title: body.title || "", labels: [op, body.sub, body.prio].filter(Boolean), state: "open", status: "backlog", kind: op,
           subsystems: (M.subsystems || []).filter(s => s.toLowerCase() === body.sub), reqs: [], url: "#", author: "you", updated: new Date().toISOString(), created: new Date().toISOString(),
