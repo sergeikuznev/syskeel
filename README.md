@@ -51,6 +51,16 @@ only shows what your files say, and only writes what you typed.
 | ![Recording a test](docs/images/form.png) | ![Requirements](docs/images/requirements.png) |
 | Record a test, with the photo | Requirements with evidence and photos |
 
+## Why
+
+Documentation written upfront becomes fiction; documentation written at the end
+forgets *why* things were done. The habit that works is writing a little at the
+moment something happens: a decision, a test, a near miss. SysKeel makes that a
+30-second job, so it actually happens, and keeps a picture of the whole system
+that is never out of date. It builds on docs-as-code (plain text in git),
+requirements traceability, and lightweight MBSE (one SysML v2 model with
+generated views and interfaces, without the heavyweight tools).
+
 ## Documentation
 
 | Read | For |
@@ -119,16 +129,6 @@ into SPI1); you enter it on the page, it is stored as SysML v2 text, and every
 line of it is checked against the facts. Anything a scanner cannot read
 for certain (a topic name built at runtime) is listed as unknown, never
 guessed. Layout is automatic: you never arrange a diagram.
-
-## Why
-
-Documentation written upfront becomes fiction; documentation written at the end
-forgets *why* things were done. The habit that works is writing a little at the
-moment something happens: a decision, a test, a near miss. SysKeel makes that a
-30-second job, so it actually happens, and keeps a picture of the whole system
-that is never out of date. It builds on docs-as-code (plain text in git),
-requirements traceability, and lightweight MBSE (one SysML v2 model with
-generated views and interfaces, without the heavyweight tools).
 
 ## What it creates in your project
 
