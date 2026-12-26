@@ -227,15 +227,35 @@ details and ports, so you describe each module once and use it in every project.
 
 ### Choosing subsystems
 
-Group them the way the system comes apart.
+Group them by what parts are for. Physical units (a base, an arm) are
+[assemblies](#assemblies), not subsystems.
 
 | System | Subsystems |
 |---|---|
 | One chassis, one MCU and a computer | by function: `CTRL` (MCU and what is wired to it), `COMP` (Raspberry Pi), `COMM` (radios), `DRIVE` (drivers, motors), `PWR` (battery, regulators), plus `SYS` and `FDIR` as requirements only |
-| Several assemblies (a base and an arm, each with its own MCU) | by assembly: `BASE`, `ARM`, `PWR`, `SW`, plus `SYS`, `FDIR`. The base ↔ arm link then shows up as an interface |
+| Several units (a base and an arm, each with its own MCU) | the same functions, and `BASE` and `ARM` as assemblies: one battery in the base feeds the arm, and power stays one subsystem |
 
 Two radios (LoRa on the MCU, WiFi on the Pi) both go in `COMM`: a subsystem
 holds as many parts as you need.
+
+### Assemblies
+
+An assembly is a physical unit that bolts on and comes off as one: `BASE`, `ARM`,
+`DRL`. A subsystem says what a part is **for**, an assembly where it is **built
+in**: the battery is `PWR` in `BASE`. Add them in Setup with **+ Assembly** (a
+code, the same as in your CAD names, and a name).
+
+With two or more assemblies, System, Electrical and Power get **tabs**: All, then
+one per assembly.
+
+- A tab shows only that assembly. What it is wired to elsewhere is in a coloured
+  box named after the other assembly (`ARM ↗`). Click it to open that tab.
+- **+ Part** puts the new part in the open tab. **Edit part › Assembly** moves
+  one. A part that says nothing is in the first assembly.
+- To wire two assemblies together, click a port, open the other tab and click the
+  other end.
+- **Interfaces** starts with *Between assemblies*: every wire that has to be
+  unplugged when a unit comes off, with its gauge and connector.
 
 ### Adding a subsystem
 

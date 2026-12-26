@@ -60,6 +60,8 @@ def cfg_text(cfg):
             out.append("box = false      # requirements only: no box in the diagram")
         if s.get("deleted"):
             out.append("deleted = true   # kept so its requirement IDs are never reused")
+    for i, a in enumerate(cfg.get("assembly", [])):
+        out += ["", "[[assembly]]" + ("" if i else "   # physical units of the machine: tabs in the diagrams"), f"code = {_tq(a['code'])}", f"name = {_tq(a.get('name') or a['code'])}"]
     for b in cfg["board"]:
         out += ["", "[[board]]", f"name = {_tq(b['name'])}", f"ioc = {_tq(b['ioc'])}"]
         if b.get("def"):
@@ -472,6 +474,51 @@ def op_subsystem_delete(cfg, A, f, ctx):
     cfg["subsystem"].remove(s)
     A["top"]["parts"] = [c for c in A["top"]["parts"] if c["name"] != prefix]
     return f"remove subsystem {prefix}", []
+
+
+def _with_assembly(p, code):
+    """Every part whose own detail says it is in this assembly."""
+    for c in p["parts"]:
+        if (c.get("attrs") or {}).get("assembly") == code:
+            yield c
+        yield from _with_assembly(c, code)
+
+
+def op_assembly(cfg, A, f, ctx):
+    """A physical unit (base, arm, drill): a tab in the diagrams. Parts say which one they are in with the detail 'assembly'."""
+    orig, code, name = str(f.get("orig") or "").strip(), str(f.get("code") or "").strip().upper(), str(f.get("name") or "").strip()
+    if not PREFIX.match(code):
+        raise EditError("Code: 2 to 6 capital letters or digits, starting with a letter (e.g. BASE, ARM, DRL)")
+    items = cfg.setdefault("assembly", [])
+    if any(a["code"] == code and code != orig for a in items):
+        raise EditError(f"{code} already exists")
+    if not orig:
+        items.append({"code": code, "name": name or code})
+        return f"add assembly {code}", []
+    a = next((x for x in items if x["code"] == orig), None)
+    if a is None:
+        raise EditError(f"no assembly {orig}")
+    if code != orig:
+        for p in _with_assembly(A["top"], orig):
+            p["attrs"]["assembly"] = code
+    a.update({"code": code, "name": name or code})
+    return f"edit assembly {code}", []
+
+
+def op_assembly_delete(cfg, A, f, ctx):
+    code, items = str(f.get("code") or ""), cfg.get("assembly", [])
+    a = next((x for x in items if x["code"] == code), None)
+    if a is None:
+        raise EditError(f"no assembly {code}")
+    if a is items[0] and len(items) > 1:
+        raise EditError(f"{code} is the first assembly: parts without one count as part of it. Rename it instead.")
+    held = [p["name"] for p in _with_assembly(A["top"], code)]
+    if held and len(items) > 1:
+        raise EditError(f"{code} still has parts ({', '.join(held[:6])}{'…' if len(held) > 6 else ''}). Move them to another assembly first.")
+    for p in _with_assembly(A["top"], code):
+        p["attrs"].pop("assembly")
+    items.remove(a)
+    return f"remove assembly {code}", []
 
 
 def op_subsystem_restore(cfg, A, f, ctx):
@@ -1563,6 +1610,7 @@ def op_cad_link(cfg, A, f, ctx):
 
 
 OPS = {"cad_file": op_cad_file, "cad_link": op_cad_link, "kinds_standard": op_kinds_standard, "kind": op_kind, "kind_delete": op_kind_delete, "kicad_import": op_kicad_import, "layout": op_layout, "ros_topic_edit": op_ros_topic_edit, "ros_topic_delete": op_ros_topic_delete, "ros_node": op_ros_node, "ros_node_delete": op_ros_node_delete, "ros_topic": op_ros_topic, "ros_unplan": op_ros_unplan, "ros_link": op_ros_link,
+       "assembly": op_assembly, "assembly_delete": op_assembly_delete,
        "subsystem": op_subsystem, "subsystem_delete": op_subsystem_delete, "subsystem_restore": op_subsystem_restore,
        "subsystem_move": op_subsystem_move, "board": op_board, "board_remove": op_board_remove, "ros_paths": op_ros_paths,
        "port_type": op_port_type, "port_type_delete": op_port_type_delete, "part": op_part, "part_delete": op_part_delete, "port_attr": op_port_attr, "part_attr": op_part_attr,

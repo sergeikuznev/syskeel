@@ -62,6 +62,7 @@ def load_config(root, overrides=None):
         raise ModelError("docs/model/model.toml: [project] name is missing")
     cfg.setdefault("board", [])
     cfg.setdefault("subsystem", [])
+    cfg.setdefault("assembly", [])
     cfg.setdefault("ros", {}).setdefault("paths", [])
     return cfg
 
@@ -1346,7 +1347,9 @@ def build(root, overrides=None):
     architecture_checks(parts, connections, gap)
     power, i2c, fuses, budget = electrical(parts, connections, gap)
     bom = build_bom(cfg, parts, connections)
-    return {"name": name, "top": top["name"], "subsystems": subsystems, "parts": parts, "connections": connections, "ros_links": ros_links,
+    return {"name": name, "top": top["name"], "subsystems": subsystems, "parts": parts,
+            "assemblies": [{"code": a["code"], "name": a.get("name") or a["code"]} for a in cfg.get("assembly", []) if a.get("code")],
+            "connections": connections, "ros_links": ros_links,
             "kinds": kinds, "kind_groups": KIND_GROUPS, "kinds_own": bool(cfg.get("kind")), "kicad": cfg.get("kicad") or {},
            "cad": _cad(root, cfg),
             "power": power, "fuses": fuses, "budget": budget, "i2c": i2c, "bom": bom, "launches": launches,
