@@ -2010,14 +2010,18 @@ def md_html(text):
                     box = re.match(r"^\[( |x|X)\]\s+(.*)$", body)
                     if box:
                         body = ("☑ " if box.group(1).strip() else "☐ ") + box.group(2)
-                    items.append([len(mm.group(1)), body])
+                    items.append([len(mm.group(1)), body, mm.group(2)])
                 else:
                     items[-1][1] += " " + s.strip()
                 i += 1
             tag = "ol" if ordered else "ul"
             html_items, depth0 = [], items[0][0]
-            for d, b in items:
+            step = int(items[0][2][:-1]) if ordered else 0
+            for d, b, mark in items:
                 cls = ' class="sub"' if d > depth0 else ""
+                if ordered and d <= depth0:  # numbering goes on from the first number written, and bullets under a step do not count
+                    cls += f' value="{step}"'
+                    step += 1
                 html_items.append(f"<li{cls}>{_inline(b)}</li>")
             out.append(f"<{tag}>" + "".join(html_items) + f"</{tag}>")
             continue
