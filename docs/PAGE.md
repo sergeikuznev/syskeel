@@ -1072,8 +1072,10 @@ so two robots see the same drawer. **Start a stock list** makes it.
   When the pile gets small, press **−** and type what is left.
 - **Where.** A label such as `A2` that you also write on the box. Click it to see
   everything in there. **Locations** lists the labels and what each one is.
-- **Whose it is.** *Mine*, or who lends it: a club, a lab. Pick or write your own. The **Whose** filter
-  shows one owner at a time.
+- **Whose it is.** *Mine*, or who lends it: a club, a lab. Pick or write your own.
+- **Not at my place.** A tick on a location, e.g. `Uni` for the club room. It covers `Uni C3` too.
+- **Mine | Borrowed | At Uni.** These tabs appear with the first borrowed part or the first such location.
+  *Borrowed* is what is in your boxes and has to go back; under it, what is on the project.
 - **Move.** Takes some or all of an item to another place, e.g. two of five from `Uni` to your box `A1`.
   The count goes down there and up here.
 - **Part number.** Pick it from the project's parts, or write your own. It links the item to the

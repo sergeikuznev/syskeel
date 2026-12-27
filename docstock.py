@@ -52,7 +52,7 @@ def load(path):
     except tomllib.TOMLDecodeError as e:
         raise StockError(f"workshop/stock.toml: {e}")
     items = [{k: str(i.get(k, "")) for k in FIELDS} for i in d.get("item", []) if i.get("name")]
-    locs = [{"code": str(x["code"]), "about": str(x.get("about", ""))} for x in d.get("location", []) if x.get("code")]
+    locs = [{"code": str(x["code"]), "about": str(x.get("about", "")), "away": bool(x.get("away"))} for x in d.get("location", []) if x.get("code")]
     return {"items": items, "locations": locs}
 
 
@@ -63,7 +63,7 @@ def natural(s):
 def _text(d):
     out = [HEAD.rstrip("\n")]
     for x in sorted(d["locations"], key=lambda x: natural(x["code"])):
-        out += ["", "[[location]]", f"code = {_tq(x['code'])}"] + ([f"about = {_tq(x['about'])}"] if x.get("about") else [])
+        out += ["", "[[location]]", f"code = {_tq(x['code'])}"] + ([f"about = {_tq(x['about'])}"] if x.get("about") else []) + (["away = true"] if x.get("away") else [])
     for i in sorted(d["items"], key=lambda i: (i["category"].lower(), i["name"].lower(), natural(i["size"]), natural(i["location"]), i["owner"].lower())):
         out += ["", "[[item]]"] + [f"{k} = {_tq(i[k])}" for k in FIELDS if i.get(k)]
     return "\n".join(out) + "\n"
@@ -122,7 +122,7 @@ def _title(i):
 
 def _know(d, code):
     if code and not any(x["code"].lower() == code.lower() for x in d["locations"]):
-        d["locations"].append({"code": code, "about": ""})
+        d["locations"].append({"code": code, "about": "", "away": False})
 
 
 def _find(d, k):
@@ -238,12 +238,13 @@ def _op_delete(d, f):
 
 def _op_location(d, f):
     orig, code, about = str(f.get("orig") or ""), place(f.get("code")), str(f.get("about") or "").strip()
+    away = f.get("away") in (True, "true", "on", "1")  # not at your place: a club room, a lab
     if not code:
         raise StockError("The label is required (e.g. A2)")
     if any(x["code"].lower() == code.lower() and x["code"] != orig for x in d["locations"]):
         raise StockError(f"{code} already exists")
     if not orig:
-        d["locations"].append({"code": code, "about": about})
+        d["locations"].append({"code": code, "about": about, "away": away})
         return f"add location {code}"
     x = next((x for x in d["locations"] if x["code"] == orig), None)
     if x is None:
@@ -251,7 +252,7 @@ def _op_location(d, f):
     for i in d["items"]:
         if i["location"].lower() == orig.lower():
             i["location"] = code
-    x.update({"code": code, "about": about})
+    x.update({"code": code, "about": about, "away": away})
     return f"edit location {code}"
 
 
