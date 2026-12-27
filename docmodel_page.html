@@ -308,6 +308,7 @@ tr.row:hover td,
 .fld input[type=checkbox]{width:auto;margin-right:6px}
 .kvr{display:grid;grid-template-columns:1fr 1.4fr auto;gap:6px;margin-bottom:5px}.kvr input{font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--hair);border-radius:7px;background:var(--bg);color:var(--ink)}
 .bom .bst .pcell,.bom .pcell.bc{display:inline-block;min-width:0;padding:0 4px;margin:0 -4px}.bom .pcell.bc{min-width:44px}.bom td.bed{width:1%;padding-right:2px}.bed .act{opacity:.35;padding:2px 8px;font-size:12px;margin:-4px 0}.bom tr:hover .bed .act,.bed .act:focus{opacity:1}@media(hover:none){.bed .act{opacity:1}}
+.bst .undo{opacity:.45}.bom tr:hover .undo,.undo:focus{opacity:1}
 .bst{display:flex;gap:4px 9px;align-items:center;white-space:nowrap}.bst .ok{color:var(--good-ink)}.bst .in{color:var(--accent)}.bst .buy{color:var(--warn-ink,#f0883e);font-weight:600}.bst small{color:var(--muted);font-family:var(--mono)}.bst .act{margin:-4px 0;padding:2px 8px;font-size:12px}
 .combo{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' width='10' height='10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%235bc2f5' stroke-width='1.4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important;padding-right:28px!important}
 .prow.wto{grid-template-columns:1.35fr .85fr 1fr auto}.phead{font-size:11.5px;color:var(--faint);margin-bottom:4px}.pto{align-self:start;font-size:13px;line-height:32px;color:var(--ink)!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prow .csel{min-width:0}.prow .csel .cv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2179,6 +2180,10 @@ function formSpec(kind, d) {
       return {title: `Got it: ${r.item}`, sub: `The project needs ${n.need}${n.got ? `, ${n.got} on it already` : ""}.`, narrow: true, html:
       fld("src", "Which one is it?", same.length ? "" : "Nothing in stock has this part number. Pick the piece you are using, or say it is on the project already.", `<select name="src" id="gotsrc"><option value="">pick…</option>${same.length ? `<option disabled>SAME PART</option>${same.map(o).map(([v, t]) => `<option value="${H(v)}">${H(t)}</option>`).join("")}` : ""}<option disabled>NOT FROM STOCK</option><option value="none">On the project already</option>${rest.length ? `<option disabled>OTHER STOCK</option>${rest.map(o).map(([v, t]) => `<option value="${H(v)}">${H(t)}</option>`).join("")}` : ""}</select>`) +
       `<div class="warnline" id="gotwarn" style="display:none;margin:-4px 0 10px"></div>` + fld("n", "How many", "", `<input name="n" inputmode="numeric" value="${left}">`), extra: {row: d.row}}; }
+    case "bom_back": { const r = M.bom.rows[+d.row], its = inStock(r);
+      return {title: `Undo: ${r.item}`, sub: `${bomNeed(r).got} on the project now.`, narrow: true, html:
+      (its.length ? fld("src", "Where does it go?", "", `<select name="src"><option value="">pick…</option>${its.map(i => `<option value="${H(stKey(i))}">Back in stock: ${H(itemSay(i))}</option>`).join("")}<option value="none">Nowhere: I do not have it</option></select>`) : "") +
+      fld("n", "How many", "", `<input name="n" inputmode="numeric" value="${bomNeed(r).got}">`), extra: its.length ? {row: d.row} : {row: d.row, src: "none"}}; }
     case "bom_row": { const r = M.bom.rows[+d.row], v = k => bomRaw(r, k), n = r.parts.length;
       return {title: r.item, sub: n > 1 ? `Saved on all ${n} parts of this row: ${H(r.parts.map(short).join(", "))}.` : `In the model as ${H(placeOf(r.parts[0]))}.`, html:
       `<div class="two">${fld("part_number", "Part number", "Pick it from stock or write your own.", `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}">`)}${fld("qty", "Quantity", "More than in the model: spares.", inp("qty", v("qty")))}</div>` +
@@ -2619,6 +2624,7 @@ function openForm(kind, data = {}) {
         if (kind === "stock_paste") { const p = stParse(body.text); if (p.some(x => x.error)) throw new Error("Fix the lines in red first"); b2 = {items: p}; }
         await stDo(op2, b2); m.remove(); return; }
       if (kind === "bom_got") { await bomTake(body); m.remove(); return; }
+      if (kind === "bom_back") { await bomBack(body); m.remove(); return; }
       if (kind === "bom_row") { const r = M.bom.rows[+body.row], ch = {}; Object.entries(body).forEach(([k, v]) => { if (k === "row") return; const was = bomRaw(r, k).trim(), t = (k === "unit_cost" ? samePrice(v, was) : v).trim(); if (t !== was) ch[k] = t; });
         m.remove(); await bomChange(r, ch); return; }
       if (kind === "issue_notplanned") { const why = String(body.reason || "").trim();
@@ -2728,6 +2734,14 @@ async function bomTake(f) {  // the form behind "Got it": the piece you picked l
     if (!stMany(i) && +i.qty < n) throw new Error(`Only ${i.qty} of these in stock`);
     await stDo("item", {...i, orig: f.src, qty: stMany(i) ? i.qty : String(+i.qty - n), part_number: i.part_number || (r.values || {}).part_number || ""}); }  // the next time the BOM knows it by itself
   await bomGot(r, need.got + n); toast(`${n} × ${r.item}: on the project`); }
+async function bomBack(f) {  // the way back from "Got it": off the project, into stock again if that is where it goes
+  const r = M.bom.rows[+f.row], need = bomNeed(r), n = +f.n;
+  if (!/^\d+$/.test(String(f.n).trim()) || !n) throw new Error("How many? Write a whole number");
+  if (n > need.got) throw new Error(`Only ${need.got} on the project`);
+  if (!f.src) throw new Error("Pick where it goes first");
+  if (f.src !== "none") { const i = STOCK.items.find(x => stKey(x) === f.src); if (!i) throw new Error("That item is not in stock any more: reload the page");
+    if (!stMany(i)) await stDo("qty", {key: stKey(i), qty: String((+i.qty || 0) + n)}); }
+  await bomGot(r, need.got - n); toast(f.src === "none" ? `${n} × ${r.item}: to buy again` : `${n} × ${r.item}: back in stock`); }
 async function bomChange(r, vals) { const changes = Object.entries(vals).map(([field, value]) => ({...rowRef(r), field, value: String(value).trim()})); if (!changes.length) return;
   const res = await post("api/apply/bom_edit", {changes}); toast(res.message); await refreshModel(); if (view === "bom") bomPage(); if (window.syncNow) syncNow(); }
 const bomRaw = (r, k) => String(k === "qty" ? r.qty : k === "item" ? r.item : (r.values || {})[k] ?? "");
@@ -2764,7 +2778,7 @@ function bomPage() {
   const priceInp = (r, i) => { const raw = (r.values || {}).unit_cost ?? "", pr = parsePrice(raw, base), cur = pr ? pr.cur : base;
     return `<span class="pcell"><select class="bcur" data-row="${i}" title="Currency of this price">${Object.entries(CUR).map(([k2, c2]) => `<option value="${k2}"${k2 === cur ? " selected" : ""}>${c2.sym.trim()}</option>`).join("")}</select><input class="bcell" data-row="${i}" data-k="unit_cost" data-orig="${H(raw)}" value="${pr ? H(String(pr.n)) : ""}" inputmode="decimal" placeholder="${i === 0 ? "price" : ""}"></span>`; };
   const statusCell = (r, i) => { const n = bomNeed(r); if (!n) return ""; const loc = [...new Set(n.items.map(x => x.location).filter(Boolean))].join(", ");
-    return `<div class="bst">${n.got || !n.stock && !n.buy ? `<span class="${n.got === n.need ? "ok" : ""}${SERVED ? " pcell" : ""}" ${SERVED ? `data-bgot="${i}" title="On the project already. Click to change the number"` : ""}>Got ${n.got}</span>` : ""}${n.stock ? `<span class="in">In stock ${n.stock}${loc ? ` <small>${H(loc)}</small>` : ""}</span>` : ""}${n.buy ? `<span class="buy">Buy ${n.buy}</span>` : ""}${SERVED && n.got < n.need ? `<button class="act" data-form="bom_got" data-row="${M.bom.rows.indexOf(r)}" title="Pick which one from stock, or say it is on the project already">Got it</button>` : ""}</div>`; };
+    return `<div class="bst">${n.got || !n.stock && !n.buy ? `<span class="${n.got === n.need ? "ok" : ""}${SERVED ? " pcell" : ""}" ${SERVED ? `data-bgot="${i}" title="On the project already. Click to change the number"` : ""}>Got ${n.got}</span>${SERVED && n.got ? `<button class="act undo" data-bback="${i}" title="Not on the project after all: show Buy again">Undo</button>` : ""}` : ""}${n.stock ? `<span class="in">In stock ${n.stock}${loc ? ` <small>${H(loc)}</small>` : ""}</span>` : ""}${n.buy ? `<span class="buy">Buy ${n.buy}</span>` : ""}${SERVED && n.got < n.need ? `<button class="act" data-form="bom_got" data-row="${M.bom.rows.indexOf(r)}" title="Pick which one from stock, or say it is on the project already">Got it</button>` : ""}</div>`; };
   const inPlace = (r, k) => SERVED && !bomEdit && !bomBuy && (r.kind === "part" || r.kind === "extra") && (["qty", "part_number", "manufacturer", "supplier", "unit_cost", ...(M.bom?.columns || [])].includes(k));
   const cell = (r, c, k, i) => inPlace(r, k) ? `<span class="pcell bc" data-bc="${k}" data-row="${i}" title="Click to change">${cell1(r, c, k, i) || "&nbsp;"}</span>` : cell1(r, c, k, i);
   const cell1 = (r, c, k, i) => canEdit(r, k) ? (k === "unit_cost" ? priceInp(r, i) : inp(r, k, i))
@@ -2793,8 +2807,10 @@ function bomPage() {
     s.innerHTML = `<input class="pin" style="width:${w}px;min-width:${w}px" autocomplete="off" value="${H(was)}">`; const x = s.querySelector("input"); let done = false; if (k === "part_number") combo(x, stockPicks); x.focus(); x.select();
     const end = ok => { if (done) return; done = true; const v = k === "unit_cost" ? samePrice(x.value, was) : x.value.trim(); if (!ok || v.trim() === was.trim()) return bomPage(); bomChange(r, {[k]: v}).catch(e => { toast(e.message, true); bomPage(); }); };
     x.addEventListener("keydown", ev => { if (ev.defaultPrevented) return; if (ev.key === "Enter") end(true); if (ev.key === "Escape") { ev.stopPropagation(); end(false); } }); x.addEventListener("blur", () => end(true)); });
-  document.querySelectorAll("[data-bgot]").forEach(s => s.onclick = () => { if (s.querySelector("input")) return; const r = rows[+s.dataset.bgot].r; s.innerHTML = `Got <input class="pin" style="width:46px;min-width:46px" inputmode="numeric" value="${r.got || 0}">`; const x = s.querySelector("input"); x.focus(); x.select(); let done = false;
-    const end = ok => { if (done) return; done = true; const v = x.value.trim(); if (!ok || v === String(r.got || 0)) return bomPage(); bomGot(r, v).catch(e => { toast(e.message, true); bomPage(); }); };
+  document.querySelectorAll("[data-bback]").forEach(b => b.onclick = () => { const r = rows[+b.dataset.bback].r, row = M.bom.rows.indexOf(r);
+    if (bomNeed(r).got > 1 || inStock(r).length) return openForm("bom_back", {row}); b.disabled = true; bomBack({row, src: "none", n: 1}).catch(e => { toast(e.message, true); bomPage(); }); });
+  document.querySelectorAll("[data-bgot]").forEach(s => s.onclick = () => { if (s.querySelector("input")) return; const r = rows[+s.dataset.bgot].r, nd = bomNeed(r); s.innerHTML = `Got <input class="pin" style="width:46px;min-width:46px" inputmode="numeric" value="${nd.got}">`; const x = s.querySelector("input"); x.focus(); x.select(); let done = false;
+    const end = ok => { if (done) return; done = true; const v = x.value.trim(); if (!ok || v === String(nd.got)) return bomPage(); if (+v > nd.need) { toast(`The project needs only ${nd.need}. Spares: raise Qty, or put them in Stock`, true); return bomPage(); } bomGot(r, v).catch(e => { toast(e.message, true); bomPage(); }); };
     x.onkeydown = ev => { if (ev.key === "Enter") end(true); if (ev.key === "Escape") { ev.stopPropagation(); end(false); } }; x.onblur = () => end(true); });
   if ($("#bcancel")) $("#bcancel").onclick = () => { bomEdit = false; bomPage(); };
   if ($("#bsave")) $("#bsave").onclick = async () => {
