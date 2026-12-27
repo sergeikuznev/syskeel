@@ -1087,7 +1087,8 @@ so two robots see the same drawer. **Start a stock list** makes it.
 - **Paste a list** fills it fast, one item per line: `M3x12 socket >20`, `INA240A1 2 C1`. The last number
   is the count. *Where is all this* is the place of every line, except a line that ends with its own label.
   It knows the screw words socket, button, pan, countersunk, hex, and the drive: `M3x35 pan cross >20`.
-  A line such as `# Sensors` sets the category for the lines under it. Items
+  A line such as `# Sensors` sets the category for the lines under it; the table under
+  the text also has a menu for each. Items
   already in the list get the new count.
 
 Search (⌘K) finds stock from any page. Changes are committed in the workshop

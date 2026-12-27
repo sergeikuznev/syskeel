@@ -2101,7 +2101,7 @@ function formSpec(kind, d) {
       `<div class="two">${fld("location", "Where it is", i ? "Pick another place to move it." : "With me, or the label on the box.", `<input name="location" class="combo" autocomplete="off" value="${H(v("location") || "With me")}">`)}<div id="stmv" style="display:none">${fld("move", "How many to move", "Empty: all of them.", inp("move", "", i ? `all ${i.qty}` : ""))}</div></div>` +
       `<details class="fld" ${["link", "price", "notes"].some(v) ? "open" : ""}><summary class="dsub">Link, price, notes</summary>${fld("link", "Link", "", inp("link", v("link")))}${fld("price", "Price", "", moneyInp("price", v("price")))}${fld("notes", "Notes", "", inp("notes", v("notes")))}</details>`,
       extra: i ? {orig: d.key} : {}}; }
-    case "stock_paste": return {title: "Paste a list", sub: `One item per line: what it is, how many, and a label at the end if it is somewhere else than the rest. A line starting with # sets the category for the lines under it.`, wide: true, html:
+    case "stock_paste": return {title: "Paste a list", sub: `One item per line: what it is, how many, and a label at the end if it is somewhere else than the rest. Pick another category in the table that appears below, or write # Sensors above the lines it is for.`, wide: true, html:
       `<div class="two">${fld("owner", "Whose is all this", "", `<input name="owner" id="stpown" class="combo" autocomplete="off" value="${MINE}">`)}${fld("location", "Where is all this", "", `<input name="location" id="stploc" class="combo" autocomplete="off" value="With me">`)}</div>` +
       `<div class="fld"><textarea name="text" id="stpaste" rows="9" class="mono" style="min-height:190px" spellcheck="false" placeholder="M3x12 socket >20&#10;M4x16 socket 7&#10;M3 nut >20 A3&#10;# Sensors&#10;INA240 2"></textarea></div><div id="stprev"></div>`};
     case "stock_location": { const x = STOCK.locations.find(y => y.code === d.code);
@@ -2487,9 +2487,12 @@ function openForm(kind, data = {}) {
     $("#addstep").onclick = addStep; addStep();
     $("#steps").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches("[data-st]")) { ev.preventDefault(); addStep(); } });
   }
+  const stHas = x => STOCK.items.find(i => stKey(i) === stKey({...x, owner: ($("#stpown").value.trim() || MINE).toLowerCase() === "mine" ? "" : $("#stpown").value}));
+  if (kind === "stock_paste") stCatOf = {};
+  if ($("#stpaste")) $("#stprev").addEventListener("change", ev => { const x = ev.target; if (x.dataset.pcat !== undefined) stCatOf[x.dataset.pcat] = x.value; });
   if ($("#stpaste")) $("#stploc").oninput = $("#stpaste").oninput = () => { const p = stPlaced(stParse($("#stpaste").value), $("#stploc").value);
     $("#stprev").innerHTML = p.length ? `<table class="stab"><tr><th>What</th><th>Size</th><th>How many</th><th>Where</th><th>Category</th><th></th></tr>${p.map(x => x.error ? `<tr><td colspan="6" style="color:var(--crit-ink)">${H(x.line)} — ${H(x.error)}</td></tr>`
-      : `<tr><td>${H(x.name)}</td><td class="mono">${H(x.size)}</td><td class="mono">${H(x.qty)}</td><td>${x.location ? `<span class="mono">${H(x.location)}</span>` : `<span class="dsub">With me</span>`}</td><td>${H(x.category)}</td><td class="dsub">${STOCK.items.some(i => stKey(i) === stKey({...x, owner: ($("#stpown").value.trim() || MINE).toLowerCase() === "mine" ? "" : $("#stpown").value})) ? "updates the count" : "new"}</td></tr>`).join("")}</table>` : ""; };
+      : `<tr><td>${H(x.name)}</td><td class="mono">${H(x.size)}</td><td class="mono">${H(x.qty)}</td><td>${x.location ? `<span class="mono">${H(x.location)}</span>` : `<span class="dsub">With me</span>`}</td><td>${stHas(x) ? H(stHas(x).category) : `<select data-pcat="${H(x.line)}">${[...new Set([...stCats(), x.category])].map(c => `<option ${c === x.category ? "selected" : ""}>${H(c)}</option>`).join("")}</select>`}</td><td class="dsub">${stHas(x) ? "updates the count" : "new"}</td></tr>`).join("")}</table>` : ""; };
   // dependent fields
   const fv = $("#fv");
   const drawFv = () => { if (!fv) return; const fieldv = frm.field.value, r = reqById[data.rid], dec = M.decisions.find(x => x.num === data.num);
@@ -2928,15 +2931,16 @@ const stTitle = i => [i.name, i.size].filter(Boolean).join(" ");
 const stKey = i => [i.name, i.size, i.location, i.owner].map(x => String(x || "").trim().toLowerCase()).join("|");
 const stMany = i => i.qty.startsWith(">");
 const stIsLow = i => !stMany(i) && (+i.qty === 0 || (i.low && +i.qty < +i.low));
-const M_SIZE = /^M(\d+(?:\.\d+)?)(?:\s*[x×*]\s*(\d+(?:\.\d+)?)(?:mm)?)?$/i;
+const M_SIZE = /^M(\d+(?:\.\d+)?)(?:\s*[x×*]\s*(\d+(?:\.\d+)?)(?:\s*[x×*]\s*(\d+(?:\.\d+)?))?(?:mm)?)?$/i;
 async function loadStock() { try { const r = await fetch("api/stock", {cache: "no-store"}), d = await r.json(); STOCK = r.ok ? d : {error: d.error || "not loaded"}; } catch (e) { return; }
   chrome(); if (view === "stock" && !document.querySelector(".modal") && !document.querySelector("#main .pin")) stockPage(); if (view === "bom" && !bomEdit && !document.querySelector(".modal") && !document.querySelector("#main .pin")) bomPage(); }
 async function stDo(op, body) { const r = await post(`api/stock/${op}`, body); STOCK = r.stock; chrome(); if (view === "stock") stockPage(); if (op !== "qty") toast(r.message); return r; }
 const stTry = (op, body) => stDo(op, body).catch(e => { toast(e.message, true); loadStock(); });
-const stPlaced = (p, at) => { const one = t => { t = String(t || "").trim(); return /^with me$/i.test(t) ? "" : (STOCK.locations.find(l => l.code.toLowerCase() === t.toLowerCase()) || {code: t}).code; }; return p.map(x => x.error ? x : {...x, location: one(x.location || at)}); };  // the place of the whole list, for lines without their own
+let stCatOf = {};  // categories picked in the preview of a pasted list, by line
+const stPlaced = (p, at) => { const one = t => { t = String(t || "").trim(); return /^with me$/i.test(t) ? "" : (STOCK.locations.find(l => l.code.toLowerCase() === t.toLowerCase()) || {code: t}).code; }; return p.map(x => x.error ? x : {...x, location: one(x.location || at), category: stCatOf[x.line] || x.category}); };  // the place of the whole list, for lines without their own
 // "M3x12 socket >20 A2": the last number is the count, what follows it is the place, what comes before is the item
 function stParse(text) {
-  const HEADS = [[/\bbutton\b/i, "Button head screw"], [/countersunk|\bcsk\b|\bflat\b(?=.*(head|screw|cross|phil))/i, "Countersunk screw"], [/\bpan\b/i, "Pan head screw"], [/\bsocket\b|\bshcs\b/i, "Socket head screw"], [/lock\s?nut|nyloc/i, "Lock nut"], [/\bnuts?\b/i, "Nut"], [/\bwashers?\b/i, "Washer"], [/\binserts?\b/i, "Heat-set insert"], [/standoffs?/i, "Standoff"], [/\bhex\b/i, "Hex head screw"]];
+  const HEADS = [[/\bbutton\b/i, "Button head screw"], [/countersunk|\bcsk\b|\bflat\b(?=.*(head|screw|cross|phil))/i, "Countersunk screw"], [/\bpan\b/i, "Pan head screw"], [/\bsocket\b|\bshcs\b/i, "Socket head screw"], [/lock\s?nut|nyloc/i, "Lock nut"], [/\bnuts?\b/i, "Nut"], [/\bwashers?\b/i, "Washer"], [/^(heat.?set )?inserts?$/i, "Heat-set insert"], [/standoffs?/i, "Standoff"], [/\bhex\b/i, "Hex head screw"]];
   const CAT = [["Connectors", /xt[36]0|jst|connector|terminal|header|dupont|plug|lug|ferrule/i], ["Wire", /\bwire|\bawg\b|cable|heat.?shrink/i], ["Sensors", /^ina\d|^mt\d|^icm|^mpu|^bme|^bmp|^as5|sensor|encoder|\bimu\b|lidar|\btof\b|thermistor|camera/i],
     ["Boards", /stm32|esp32|arduino|raspberry|pico|teensy|\bboard\b|lora|sx12/i], ["Actuators", /motor|servo|stepper/i], ["Power", /buck|boost|regulator|battery|charger|ams1117|\bbms\b|fuse|breaker|contactor|relay/i], ["Components", /resistor|capacitor|diode|\bled\b|transistor|mosfet|1n\d{4}|\d(k|ohm|Ω|uf|nf|pf)\b/i], ["Mechanical", /bearing|shaft|pulley|belt|gear|spring/i]];
   let cat = ""; const out = [];
@@ -2945,7 +2949,7 @@ function stParse(text) {
     const w = line.split(" "); let q = -1; w.forEach((t, i) => { if (i && /^(>\s?\d+|\d+\+?|x\d+|\d+(pcs?|x))$/i.test(t)) q = i; });
     if (q < 0) return out.push({line, error: "how many? e.g. " + line + " 5"});
     const n = w[q].match(/\d+/)[0], qty = /^>|\+$/.test(w[q]) ? `>${+n}` : String(+n), before = w.slice(0, q), loc = w.slice(q + 1).join(" ");
-    const si = before.findIndex(t => M_SIZE.test(t)), size = si < 0 ? "" : before[si].replace(M_SIZE, (_, a, b) => `M${a}${b ? "x" + b : ""}`), rest = before.filter((_, i) => i !== si).join(" ");
+    const si = before.findIndex(t => M_SIZE.test(t)), size = si < 0 ? "" : before[si].replace(M_SIZE, (_, a, b, c) => `M${a}${b ? "x" + b : ""}${c ? "x" + c : ""}`), rest = before.filter((_, i) => i !== si).join(" ");
     const drive = si < 0 ? "" : /\bcross\b|\bphill?ips\b|\bph\d?\b/i.test(rest) ? "cross" : /\btorx\b/i.test(rest) ? "Torx" : "", known = si >= 0 && HEADS.find(([re]) => re.test(rest)), head = known ? [0, /screw/.test(known[1]) && drive ? `${known[1]}, ${drive}` : known[1]] : drive && /^(cross|phill?ips|ph\d?|torx)( head)?( screws?)?$/i.test(rest) ? [0, `Screw, ${drive}`] : null;
     const name = si >= 0 ? (head ? head[1] : rest || (size.includes("x") ? "Screw" : "")) : rest;
     if (!name) return out.push({line, error: "what is it? e.g. nut, washer"});

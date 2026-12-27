@@ -54,6 +54,9 @@ def load(path):
     items = [{k: str(i.get(k, "")) for k in FIELDS} for i in d.get("item", []) if i.get("name")]
     for i in items:  # "With me" is no label at all
         i["location"] = "" if i["location"].strip().lower() == "with me" else i["location"]
+        m = None if i["size"] else re.fullmatch(r"(.*\S)\s+(M\d+(?:\.\d+)?(?:x\d+(?:\.\d+)?){1,2})", i["name"])
+        if m:  # "Insert M3x4.5x4": the size was written in the name
+            i["name"], i["size"] = m[1], m[2]
     locs = [{"code": str(x["code"]), "about": str(x.get("about", "")), "away": bool(x.get("away"))} for x in d.get("location", []) if x.get("code") and str(x["code"]).strip().lower() != "with me"]
     return {"items": items, "locations": locs}
 
@@ -84,8 +87,8 @@ def key(i):
 
 def size_of(s):
     s = re.sub(r"\s+", " ", str(s or "")).strip()
-    m = re.fullmatch(r"[mM](\d+(?:\.\d+)?)(?:\s*[xX×*]\s*(\d+(?:\.\d+)?)(?:\s*mm)?)?", s)
-    return (f"M{m.group(1)}" + (f"x{m.group(2)}" if m.group(2) else "")) if m else s
+    m = re.fullmatch(r"[mM](\d+(?:\.\d+)?)(?:\s*[xX×*]\s*(\d+(?:\.\d+)?)(?:\s*[xX×*]\s*(\d+(?:\.\d+)?))?(?:\s*mm)?)?", s)
+    return (f"M{m.group(1)}" + "".join(f"x{g}" for g in m.groups()[1:] if g)) if m else s
 
 
 def place(s):
