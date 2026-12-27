@@ -2095,6 +2095,10 @@ function formSpec(kind, d) {
       fld("owner", "Whose it is", "Yours, or a club or lab that lends it. Pick or write your own.", `<input name="owner" class="combo" autocomplete="off" value="${H(v("owner") || MINE)}">`) +
       `<details class="fld" ${["link", "price", "notes"].some(v) ? "open" : ""}><summary class="dsub">Link, price, notes</summary>${fld("link", "Link", "", inp("link", v("link")))}${fld("price", "Price", "", inp("price", v("price"), "RM 6"))}${fld("notes", "Notes", "", inp("notes", v("notes")))}</details>`,
       extra: i ? {orig: d.key} : {}}; }
+    case "stock_move": { const i = STOCK.items.find(x => stKey(x) === d.key);
+      return {title: `Move: ${stTitle(i)}`, sub: `${H(i.qty)}${i.location ? ` in ${H(i.location)}` : ""}${i.owner ? ` · ${H(i.owner)}` : ""} now.`, narrow: true, html:
+      fld("to", "Where to", "Pick a location or write a new label.", `<input name="to" class="combo" autocomplete="off">`) +
+      fld("n", "How many", "", inp("n", i.qty)), extra: {key: d.key}}; }
     case "stock_paste": return {title: "Paste a list", sub: `One item per line: what it is, how many, where. A line starting with # sets the category for the lines under it.`, wide: true, html:
       fld("owner", "Whose is all this", "", `<input name="owner" id="stpown" class="combo" autocomplete="off" value="${MINE}">`) +
       `<div class="fld"><textarea name="text" id="stpaste" rows="9" class="mono" style="min-height:190px" spellcheck="false" placeholder="M3x12 socket >20 A2&#10;M4x16 socket 7 A2&#10;M3 nut >20 A3&#10;# Sensors&#10;INA240 2 C1"></textarea></div><div id="stprev"></div>`};
@@ -2510,6 +2514,7 @@ function openForm(kind, data = {}) {
   if (kind === "stock_item") combo(frm.part_number, bomPicks, ({r}) => { const v = r.values || {}, set = (n, t) => { if (t && !frm[n].value.trim()) frm[n].value = t; };
     set("name", r.item.replace(/\s+module$/i, "")); set("category", STCAT_OF[r.category]); set("link", v.link); set("price", v.unit_cost); });
   if (kind === "stock_item" || kind === "stock_paste") combo(frm.owner, () => [MINE, ...owners()].map(v => ({v})), () => { if ($("#stpaste")) $("#stpaste").oninput(); });
+  if (kind === "stock_move") combo(frm.to, () => { const i = STOCK.items.find(x => stKey(x) === data.key); return STOCK.locations.filter(x => x.code.toLowerCase() !== i.location.toLowerCase()).map(x => ({v: x.code, sub: x.about})); });
   if (kind === "bom_row") combo(frm.part_number, stockPicks);
   if (kind === "bom_got") $("#gotsrc").addEventListener("change", () => { const r = M.bom.rows[+data.row], i = STOCK && (STOCK.items || []).find(x => stKey(x) === frm.src.value), n = bomNeed(r), w = $("#gotwarn");
     const other = i && !inStock(r).includes(i); w.style.display = other ? "" : "none"; if (other) w.textContent = i.part_number ? `Check the label: this one is ${i.part_number}, the project needs ${r.item}.` : `Check the label: is this really ${r.item}? If you save, stock remembers it as that part.`;
@@ -2623,7 +2628,7 @@ function openForm(kind, data = {}) {
   $("#fgo").onclick = async () => {
     try { $("#fgo").disabled = true; $("#fmsg").textContent = "Saving…";
       const body = collect();
-      if (kind.startsWith("stock_")) { let op2 = {stock_create: "create", stock_item: "item", stock_paste: "many", stock_location: "location"}[kind], b2 = body;
+      if (kind.startsWith("stock_")) { let op2 = {stock_create: "create", stock_item: "item", stock_paste: "many", stock_location: "location", stock_move: "move"}[kind], b2 = body;
         if (kind === "stock_paste") { const p = stParse(body.text); if (p.some(x => x.error)) throw new Error("Fix the lines in red first"); b2 = {items: p.map(x => ({...x, owner: body.owner}))}; }
         await stDo(op2, b2); m.remove(); return; }
       if (kind === "bom_got") { await bomTake(body); m.remove(); return; }
@@ -2946,7 +2951,7 @@ function stockPage() {
   const row = i => { const k = H(stKey(i)); return `<tr class="${stIsLow(i) ? "slow" : ""}"><td>${H(i.name)}${i.part_number && i.part_number !== i.name ? ` <span class="dsub mono">${H(i.part_number)}</span>` : ""}${i.notes ? `<div class="dsub" style="margin:0">${H(i.notes)}</div>` : ""}</td><td class="mono">${H(i.size)}</td>
       <td class="sq"><button class="act" data-sq="-1" data-key="${k}" ${i.qty === "0" ? "disabled" : ""} title="${stMany(i) ? "Not so many any more: count them" : "Used one"}">−</button><span class="pcell ib" data-sqe="${k}" title="Click to type the number">${H(i.qty)}</span><button class="act" data-sq="1" data-key="${k}" ${stMany(i) ? "disabled" : ""} title="Got one more">+</button></td>
       <td>${i.low ? `<span class="dsub">below ${H(i.low)}</span>` : ""}</td><td>${i.location ? `<span class="xref mono" data-sloc="${H(i.location)}" title="${H(about[i.location.toLowerCase()] || "Everything in " + i.location)}">${H(i.location)}</span>` : ""}${i.owner ? ` <span class="dsub">${H(i.owner)}</span>` : ""}</td>
-      <td class="acts">${i.link ? `<a href="${H(i.link)}" target="_blank" class="dsub">link ↗</a> ` : ""}<button class="act" data-form="stock_item" data-key="${k}">Edit</button> <button class="act dz" data-sdel="${k}">Delete</button></td></tr>`; };
+      <td class="acts">${i.link ? `<a href="${H(i.link)}" target="_blank" class="dsub">link ↗</a> ` : ""}${i.qty !== "0" ? `<button class="act" data-form="stock_move" data-key="${k}" title="Some or all of it to another place">Move</button> ` : ""}<button class="act" data-form="stock_item" data-key="${k}">Edit</button> <button class="act dz" data-sdel="${k}">Delete</button></td></tr>`; };
   const table = () => vis.length ? `<div class="panel"><table class="stab"><tr><th>What</th><th>Size</th><th>How many</th><th>Low</th><th>Where</th><th></th></tr>${vis.map((i, n) => `${n === 0 || vis[n - 1].category !== i.category ? `<tr class="scat"><td colspan="6">${H(i.category)}</td></tr>` : ""}${row(i)}`).join("")}</table></div>`
     : `<div class="empty">${!all.length ? `Nothing in stock yet.<br><br><button class="ebtn" data-form="stock_paste">Paste a list</button> is the fastest way to fill it.` : stTab === "low" && !low.length ? "Nothing is running low." : "Nothing matches."}</div>`;
   const places = () => `<div class="panel">${STOCK.locations.length ? `<table class="stab"><tr><th>Label</th><th>What it is</th><th>Items</th><th></th></tr>${STOCK.locations.slice().sort((a, b) => nat(a.code, b.code)).map(x => { const n = all.filter(i => i.location.toLowerCase() === x.code.toLowerCase());

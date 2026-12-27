@@ -1074,6 +1074,8 @@ so two robots see the same drawer. **Start a stock list** makes it.
   everything in there. **Locations** lists the labels and what each one is.
 - **Whose it is.** *Mine*, or who lends it: a club, a lab. Pick or write your own. The **Whose** filter
   shows one owner at a time.
+- **Move.** Takes some or all of an item to another place, e.g. two of five from `Uni` to your box `A1`.
+  The count goes down there and up here.
 - **Part number.** Pick it from the project's parts, or write your own. It links the item to the
   [BOM](#what-you-have-and-what-to-buy), which then shows what you have and what to buy.
 - **Warn below.** An item under its limit, or at 0, is listed in **Running low**.

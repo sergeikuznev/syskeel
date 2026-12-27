@@ -197,6 +197,39 @@ def _op_qty(d, f):
     return f"{_title(i)}: {old} to {i['qty']}"
 
 
+def _op_move(d, f):
+    """Some or all of an item to another place; it joins what is there already of the same thing and owner."""
+    i, to, n, many = _find(d, f.get("key")), place(f.get("to")), str(f.get("n") or "").strip().replace(" ", ""), lambda q: q.startswith(">")
+    if not to:
+        raise StockError("Where to? Pick a location or write a new label")
+    if to.lower() == i["location"].lower():
+        raise StockError(f"It is in {to} already")
+    whole = n == i["qty"]
+    if not whole:
+        if not re.fullmatch(r"\d+", n) or not int(n):
+            raise StockError("How many? Write a whole number")
+        n = str(int(n))
+        if not many(i["qty"]) and int(n) > int(i["qty"]):
+            raise StockError(f"Only {i['qty']} there")
+        whole = n == i["qty"]
+    if n == "0":
+        raise StockError("There are none to move")
+    src, there = i["location"], next((x for x in d["items"] if key(x) == key({**i, "location": to})), None)
+    _know(d, to)
+    if there:
+        there["qty"] = there["qty"] if many(there["qty"]) else n if many(n) else str(int(there["qty"]) + int(n))
+        if whole:
+            d["items"].remove(i)
+            there.update({k: i[k] for k in FIELDS if i[k] and not there[k]})
+    elif whole:
+        i["location"] = to
+    else:
+        d["items"].append({**i, "location": to, "qty": n, "low": ""})
+    if not whole and not many(i["qty"]):  # a pile nobody counts stays one
+        i["qty"] = str(int(i["qty"]) - int(n))
+    return f"move {n} {_title(i)}{' from ' + src if src else ''} to {to}"
+
+
 def _op_delete(d, f):
     i = _find(d, f.get("key"))
     d["items"].remove(i)
