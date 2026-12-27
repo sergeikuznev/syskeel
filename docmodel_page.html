@@ -614,7 +614,8 @@ function markSel() { document.querySelectorAll(".leaf").forEach(g => g.classList
 // ------------------------------------------------------------------ diagrams
 const elk = new ELK();
 const PORT_H = 20, HEAD = 50;
-function sideOf(part, q) { return part.source === "facts" && !q.own ? "EAST" : q.conj ? "WEST" : "EAST"; }
+const fitsType = (a, b) => a === b || [a, b].sort().join() === "AnalogIn,AnalogOut";  // an output that goes to an input
+function sideOf(part, q) { return q.type === "AnalogIn" && part.source !== "facts" ? "WEST" : part.source === "facts" && !q.own ? "EAST" : q.conj ? "WEST" : "EAST"; }
 // a chip pin (PA1) as printed on the board (A1)
 const bpin = x => /^P[A-K]\d{1,2}$/.test(x) ? x.slice(1) : x;
 const pinTag = q => (q.pins || []).map(x => bpin(x[0])).join(" ");
@@ -1896,7 +1897,7 @@ function formSpec(kind, d) {
     case "ros_paths": return {title: "ROS2 code folders", sub: "Folders scanned for nodes, publishers and subscribers. The hardware does not need to be on.", html:
       `<div id="rplist">${SET().ros_paths.map(x => `<div class="prow" style="grid-template-columns:1fr auto"><input name="paths[]" value="${H(x)}"><button class="act dz" type="button" data-rm>✕</button></div>`).join("")}</div>` +
       fld("pick", "Add a folder", "Found in the repo: ROS2 packages, STM32 Core/Src folders, folders under software/ or src/.", `<select id="rppick"><option value="">pick…</option>${SET().ros_candidates.filter(x => !SET().ros_paths.includes(x.path)).map(x => `<option value="${H(x.path)}">${H(x.path)} (${H(x.note)})</option>`).join("")}<option value="+">another folder (type it)…</option></select>`)};
-    case "port_type": return {title: "New port type", sub: "For connections the built-in types do not cover, e.g. a 5 V rail or a motor mount. Ports connect only to ports of the same type.", html: ownTypes() +
+    case "port_type": return {title: "New port type", sub: "For connections the built-in types do not cover, e.g. a 5 V rail or a motor mount. Ports connect only to ports of the same type (and an analog output to an analog input).", html: ownTypes() +
       fld("name", "Type name", "e.g. Power5V, CanBus2", inp("name", "", "Power5V")) + fld("kind", "Kind (which view shows it)", "", sel("kind", [["Signal", "Signal"], ["Power", "Power"]])) + fld("meaning", "Meaning", "Shown in panels and the ICD.", inp("meaning", "", "5 V rail"))};
     case "port_type_delete": return {title: `Delete port type ${d.name}`, sub: "Only possible when no port uses it.", html: "", extra: {name: d.name}};
     case "part": { const parentPath = part ? part.path.split(".").slice(0, -1).join(".") : (d.parent && M.parts[d.parent] ? d.parent.split(".").slice(0, 2).join(".") : ""), own = part ? part.ports.filter(q => q.own) : [];
@@ -1939,7 +1940,7 @@ function formSpec(kind, d) {
        <button class="act dz" type="button" onclick="document.querySelector('.modal').remove();openForm('disconnect', {a: '${H(d.a)}', b: '${H(d.b)}'})">Remove this connection…</button>`, extra: {a: d.a, b: d.b, bus: d.bus || ""}}; }
     case "part_delete": return {title: `Delete ${short(d.path)}`, sub: "Removes the part, its connections, and the links of requirements and ROS nodes to it. The preview lists them.", html: "", extra: {path: d.path}};
     case "connect": { const ports = leafParts().flatMap(p => p.ports.filter(q => !q.missing).map(q => [`${p.path}.${q.name}`, portLabel(p.path, q)]));
-      return {title: "Connect two ports", sub: "Both ends must have the same type. Wires crossing subsystems appear in the Interfaces page automatically.", html:
+      return {title: "Connect two ports", sub: "Both ends must have the same type; an analog output goes to an analog input. Wires crossing subsystems appear in the Interfaces page automatically.", html:
       fld("a", "From", "", sel("a", ports, d.a)) + `<div class="two">${fld("b_part", "To part", "", sel("b_part", leafParts().map(p => [p.path, short(p.path)]), d.bpart, "pick…"))}${fld("b_port", "Port", "", `<select name="b_port"></select>`)}</div>` +
       `<div id="bnew" style="display:none">${fld("b_new", "Name of the new port", "", inp("b_new"))}</div>` +
       fld("wcolor", "Wire colour", "", wireSel("")) + `<details class="fld"><summary class="dsub">Wire details (optional): gauge, length, connector</summary>${kvBox({}, SUGGEST.wire, "pattr")}</details>`}; }
@@ -2317,7 +2318,7 @@ function openForm(kind, data = {}) {
       [...frm.b_part.options].forEach(o => { o.hidden = o.disabled = !!o.value && o.value === ap; }); if (frm.b_part.value === ap) frm.b_part.value = "";
       const qa = (M.parts[ap] || {ports: []}).ports.find(q => q.name === aq); const bp = M.parts[frm.b_part.value];
       if (!qa || !bp) { frm.b_port.innerHTML = ""; $("#bnew").style.display = "none"; return; }
-      const fits = bp.ports.filter(q => q.type === qa.type && !q.missing);
+      const fits = bp.ports.filter(q => fitsType(q.type, qa.type) && !q.missing);
       frm.b_port.innerHTML = fits.map(q => `<option value="${H(q.name)}" ${q.name === data.bport ? "selected" : ""}>${H(q.name)} · ${H(q.meaning || q.type)}</option>`).join("") +
         (!bp.type ? `<option value="+new" ${!fits.length || data.bport === "+new" ? "selected" : ""}>+ new ${H(qa.meaning || qa.type)} port</option>` : "") ||
         `<option value="">no ${H(qa.type)} port here</option>`;

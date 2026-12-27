@@ -171,12 +171,21 @@ def _port_type(ip, settings):
 PORT_DEFS = {  # type -> (kind, plain meaning)
     "SpiBus": ("Signal", "SPI bus"), "I2cBus": ("Signal", "I2C bus"), "UartLink": ("Signal", "UART"),
     "UsbLink": ("Signal", "USB"), "CanBus": ("Signal", "CAN bus"), "AnalogIn": ("Signal", "analog input"),
+    "AnalogOut": ("Signal", "analog output"),
     "EncoderIn": ("Signal", "encoder input"), "PwmOut": ("Signal", "PWM output"),
     "CaptureIn": ("Signal", "input capture"), "TimerPins": ("Signal", "timer pins"),
     "PeripheralPins": ("Signal", "peripheral pins"), "GpioOut": ("Signal", "GPIO output"),
     "GpioIn": ("Signal", "GPIO input"), "EthernetLink": ("Signal", "Ethernet"), "WifiLink": ("Signal", "WiFi"),
     "RadioLink": ("Signal", "radio link"),
 }
+MATES = {"AnalogIn": "AnalogOut", "AnalogOut": "AnalogIn"}  # an output that goes to an input: these two connect
+
+
+def fits(a, b):
+    """Two port types that may be wired together."""
+    return a == b or MATES.get(a) == b
+
+
 KIND_MEANING = {"Signal": "signal", "Power": "power", "Mechanical": "mechanical mount"}
 
 
@@ -1126,11 +1135,11 @@ def build(root, overrides=None):
             ok = ea is not None and eb is not None and not ea[1].get("missing") and not eb[1].get("missing")
             if ok:
                 qa, qb = ea[1], eb[1]
-                if qa["type"] != qb["type"]:
+                if not fits(qa["type"], qb["type"]):
                     problems.append(f"{afile}:{c['line']}: {what}: types do not match "
                                     f"({qa['type']} vs {qb['type']})")
                     ok = False
-                elif qa["conj"] == qb["conj"]:
+                elif qa["conj"] == qb["conj"] and qa["type"] == qb["type"]:
                     notes.append(f"{afile}:{c['line']}: {what}: both ends are {'~' if qa['conj'] else ''}{qa['type']}; "
                                  f"one end is normally ~{qa['type']}")
             if ea and eb and (ea[1].get("missing") or eb[1].get("missing")):

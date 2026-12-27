@@ -170,7 +170,7 @@ kinds** and the **Parts library**.
 
 **Port types** live in the **Electrical** view (**+ Port type**, next to
 **+ Part**): a port connects only to a port of the same type. The common ones
-are built in (SPI, I²C, UART, USB, CAN, GPIO, PWM, encoder, analog, Ethernet,
+are built in (SPI, I²C, UART, USB, CAN, GPIO, PWM, encoder, analog input and output, Ethernet,
 WiFi, radio link, power, mechanical). Add your own when you want a check to
 be stricter, e.g. `Power5V` so a 12 V output cannot be wired to a 5 V input.
 

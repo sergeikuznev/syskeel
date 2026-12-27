@@ -877,16 +877,20 @@ def op_connect(cfg, A, f, ctx):
         nm = check_name(f.get("b_new"), "New port name")
         if any(x["name"] == nm for x in bn["ports"]):
             raise EditError(f"{'.'.join(bsegs)} already has a port {nm}")
-        bn["ports"].append({"name": nm, "type": qa["type"], "conj": not qa["conj"]})
+        typ = dm.MATES.get(qa["type"], qa["type"])  # an analog input gets an output at the other end
+        bn["ports"].append({"name": nm, "type": typ, "conj": not qa["conj"]})
         b = bsegs + [nm]
-        notes.append(f"adds port {nm} ({qa['type']}) to {'.'.join(bsegs)}")
+        notes.append(f"adds port {nm} ({typ}) to {'.'.join(bsegs)}")
     else:
         _, _, qb = _model_port(ctx, f"{b_part}.{f.get('b_port')}")
-        if qb["type"] != qa["type"]:
+        if not dm.fits(qa["type"], qb["type"]):
             raise EditError(f"the ends do not match: {qa['name']} is {qa['type']}, {qb['name']} is {qb['type']}")
         b = bsegs + [qb["name"]]
         if qa["conj"] == qb["conj"]:  # one end must be the mirror (~) of the other: flip a port you wrote
-            for segs, nm in ((b[:-1], b[-1]), (a[:-1], a[-1])):
+            ends = [(b[:-1], b[-1]), (a[:-1], a[-1])]
+            if qa["type"] == "AnalogIn" and qb["type"] == "AnalogOut":  # the input is the receiving end
+                ends.reverse()
+            for segs, nm in ends:
                 own = _own_port(A, segs, nm)
                 if own:
                     own["conj"] = not own["conj"]
