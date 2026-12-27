@@ -59,7 +59,7 @@ def load(path):
         m = None if i["size"] else re.fullmatch(r"(.*\S)\s+(M\d+(?:\.\d+)?(?:x\d+(?:\.\d+)?){1,2})", i["name"])
         if m:  # "Insert M3x4.5x4": the size was written in the name
             i["name"], i["size"] = m[1], m[2]
-    locs = [{"code": str(x["code"]), "about": str(x.get("about", "")), "away": bool(x.get("away"))} for x in d.get("location", []) if x.get("code") and str(x["code"]).strip().lower() != "with me"]
+    locs = [{"code": str(x["code"]), "about": str(x.get("about", "")), "away": bool(x.get("away")), "at": str(x.get("at", ""))} for x in d.get("location", []) if x.get("code") and str(x["code"]).strip().lower() != "with me"]
     return {"items": items, "locations": locs}
 
 
@@ -70,7 +70,7 @@ def natural(s):
 def _text(d):
     out = [HEAD.rstrip("\n")]
     for x in sorted(d["locations"], key=lambda x: natural(x["code"])):
-        out += ["", "[[location]]", f"code = {_tq(x['code'])}"] + ([f"about = {_tq(x['about'])}"] if x.get("about") else []) + (["away = true"] if x.get("away") else [])
+        out += ["", "[[location]]", f"code = {_tq(x['code'])}"] + ([f"about = {_tq(x['about'])}"] if x.get("about") else []) + ([f"at = {_tq(x['at'])}"] if x.get("at") else []) + (["away = true"] if x.get("away") else [])
     parts = {}
     for i in sorted(d["items"], key=lambda i: (natural(i["location"]), i["location"])):
         parts.setdefault(part(i), []).append(i)
@@ -154,7 +154,7 @@ def _know(d, code):
     """The label as it is written in the list of locations; a new one is added there."""
     have = next((x["code"] for x in d["locations"] if x["code"].lower() == code.lower()), None)
     if code and have is None:
-        d["locations"].append({"code": code, "about": "", "away": False})
+        d["locations"].append({"code": code, "about": "", "away": False, "at": ""})
     return have or code
 
 
@@ -287,8 +287,20 @@ def _op_location(d, f):
         raise StockError("With me is what a part without a label says already: pick another label")
     if any(x["code"].lower() == code.lower() and x["code"] != orig for x in d["locations"]):
         raise StockError(f"{code} already exists")
+    at = str(f.get("at") or "").strip()  # where the box itself is: With me, or another location
+    if at.lower() == "with me":
+        at = "With me"
+    elif at:
+        at = place(at)
+        up, seen = at, set()
+        while up and up.lower() not in seen:
+            if up.lower() in (code.lower(), orig.lower()):
+                raise StockError(f"{code} can't be inside itself")
+            seen.add(up.lower())
+            up = next((x["at"] for x in d["locations"] if x["code"].lower() == up.lower()), "")
+        at = _know(d, at)
     if not orig:
-        d["locations"].append({"code": code, "about": about, "away": away})
+        d["locations"].append({"code": code, "about": about, "away": away, "at": at})
         return f"add location {code}"
     x = next((x for x in d["locations"] if x["code"] == orig), None)
     if x is None:
@@ -296,8 +308,12 @@ def _op_location(d, f):
     for i in d["items"]:
         if i["location"].lower() == orig.lower():
             i["location"] = code
-    x.update({"code": code, "about": about, "away": away})
-    return f"edit location {code}"
+    for y in d["locations"]:
+        if y["at"].lower() == orig.lower():
+            y["at"] = code
+    moved = x["at"] != at and (x["code"], x["about"], x["away"]) == (code, about, away)
+    x.update({"code": code, "about": about, "away": away, "at": at})
+    return (f"{code} is {'with me' if at == 'With me' else 'at ' + at}" if at else f"{code}: place cleared") if moved else f"edit location {code}"
 
 
 def _op_location_delete(d, f):
@@ -305,6 +321,9 @@ def _op_location_delete(d, f):
     n = sum(i["location"].lower() == code.lower() for i in d["items"])
     if n:
         raise StockError(f"{code} still holds {n} item{'s' if n != 1 else ''}: move them first")
+    inside = [x["code"] for x in d["locations"] if x["at"].lower() == code.lower()]
+    if inside:
+        raise StockError(f"{', '.join(inside)} {'is' if len(inside) == 1 else 'are'} there: say where {'it is' if len(inside) == 1 else 'they are'} now first")
     d["locations"] = [x for x in d["locations"] if x["code"] != code]
     return f"remove location {code}"
 
