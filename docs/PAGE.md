@@ -1077,6 +1077,7 @@ so two robots see the same drawer. **Start a stock list** makes it.
 - **Mine | Borrowed | At Uni.** These tabs appear with the first borrowed part or the first such location.
   *Borrowed* is what is in your boxes and has to go back; under it, what is on the project.
 - **Move.** Takes some or all of an item to another place, e.g. two of five from `Uni` to your box `A1`.
+  No labelled boxes? Pick *With me*.
   The count goes down there and up here.
 - **Part number.** Pick it from the project's parts, or write your own. It links the item to the
   [BOM](#what-you-have-and-what-to-buy), which then shows what you have and what to buy.

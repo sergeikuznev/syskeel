@@ -202,8 +202,9 @@ def _op_move(d, f):
     i, to, n, many = _find(d, f.get("key")), place(f.get("to")), str(f.get("n") or "").strip().replace(" ", ""), lambda q: q.startswith(">")
     if not to:
         raise StockError("Where to? Pick a location or write a new label")
+    to = "" if to.lower() == "with me" else to  # at your place, in no labelled box
     if to.lower() == i["location"].lower():
-        raise StockError(f"It is in {to} already")
+        raise StockError(f"It is in {to} already" if to else "It is with you already")
     whole = n == i["qty"]
     if not whole:
         if not re.fullmatch(r"\d+", n) or not int(n):
@@ -227,7 +228,7 @@ def _op_move(d, f):
         d["items"].append({**i, "location": to, "qty": n, "low": ""})
     if not whole and not many(i["qty"]):  # a pile nobody counts stays one
         i["qty"] = str(int(i["qty"]) - int(n))
-    return f"move {n} {_title(i)}{' from ' + src if src else ''} to {to}"
+    return f"move {n} {_title(i)}{' from ' + src if src else ''} to {to or 'your place'}"
 
 
 def _op_delete(d, f):
