@@ -2952,7 +2952,9 @@ let stCatOf = {};  // categories picked in the preview of a pasted list, by line
 const stPlaced = (p, at) => { const one = t => { t = String(t || "").trim(); return /^with me$/i.test(t) ? "" : (STOCK.locations.find(l => l.code.toLowerCase() === t.toLowerCase()) || {code: t}).code; }; return p.map(x => x.error ? x : {...x, location: one(x.location || at), category: stCatOf[x.line] || x.category}); };  // the place of the whole list, for lines without their own
 // "M3x12 socket >20 A2": the last number is the count, what follows it is the place, what comes before is the item
 function stParse(text) {
-  const HEADS = [[/\bbutton\b/i, "Button head screw"], [/countersunk|\bcsk\b|\bflat\b(?=.*(head|screw|cross|phil))/i, "Countersunk screw"], [/\bpan\b/i, "Pan head screw"], [/\bsocket\b|\bshcs\b/i, "Socket head screw"], [/lock\s?nut|nyloc/i, "Lock nut"], [/\bnuts?\b/i, "Nut"], [/\bwashers?\b/i, "Washer"], [/^(heat.?set )?inserts?$/i, "Heat-set insert"], [/standoffs?/i, "Standoff"], [/\bhex\b/i, "Hex head screw"]];
+  const HEADS = [[/\bbutton\b/i, "Button head screw"], [/countersunk|\bcsk\b|\bflat\b(?=.*(head|screw|cross|phil))/i, "Countersunk screw"], [/\bpan\b/i, "Pan head screw"], [/\bsocket\b|\bshcs\b/i, "Socket head screw"], [/\bhex(agon)?\b/i, "Hex head screw"]],
+    PLAIN = [[/^(lock\s?nuts?|nyloc( nuts?)?)$/i, "Lock nut"], [/^(hex(agon)? )?nuts?$/i, "Nut"], [/^((flat|plain) )?washers?$/i, "Washer"], [/^(heat.?set )?inserts?$/i, "Heat-set insert"], [/^standoffs?$/i, "Standoff"]],  // only these words and nothing else: a nylon nut is not a nut
+    SAID = /^(socket|shcs|button|pan|countersunk|csk|flat|hex|hexagon|head|cap|screws?|bolts?|cross|phill?ips|ph\d?|torx)$/i;
   const CAT = [["Connectors", /xt[36]0|jst|connector|terminal|header|dupont|plug|lug|ferrule/i], ["Wire", /\bwire|\bawg\b|cable|heat.?shrink/i], ["Sensors", /^ina\d|^mt\d|^icm|^mpu|^bme|^bmp|^as5|sensor|encoder|\bimu\b|lidar|\btof\b|thermistor|camera/i],
     ["Boards", /stm32|esp32|arduino|raspberry|pico|teensy|\bboard\b|lora|sx12/i], ["Actuators", /motor|servo|stepper/i], ["Power", /buck|boost|regulator|battery|charger|ams1117|\bbms\b|fuse|breaker|contactor|relay/i], ["Components", /resistor|capacitor|diode|\bled\b|transistor|mosfet|1n\d{4}|\d(k|ohm|Ω|uf|nf|pf)\b/i], ["Mechanical", /bearing|shaft|pulley|belt|gear|spring/i]];
   let cat = ""; const out = [];
@@ -2962,8 +2964,10 @@ function stParse(text) {
     if (q < 0) return out.push({line, error: "how many? e.g. " + line + " 5"});
     const n = w[q].match(/\d+/)[0], qty = /^>|\+$/.test(w[q]) ? `>${+n}` : String(+n), before = w.slice(0, q), loc = w.slice(q + 1).join(" ");
     const si = before.findIndex(t => M_SIZE.test(t)), size = si < 0 ? "" : before[si].replace(M_SIZE, (_, a, b, c) => `M${a}${b ? "x" + b : ""}${c ? "x" + c : ""}`), rest = before.filter((_, i) => i !== si).join(" ");
-    const drive = si < 0 ? "" : /\bcross\b|\bphill?ips\b|\bph\d?\b/i.test(rest) ? "cross" : /\btorx\b/i.test(rest) ? "Torx" : "", known = si >= 0 && HEADS.find(([re]) => re.test(rest)), head = known ? [0, /screw/.test(known[1]) && drive ? `${known[1]}, ${drive}` : known[1]] : drive && /^(cross|phill?ips|ph\d?|torx)( head)?( screws?)?$/i.test(rest) ? [0, `Screw, ${drive}`] : null;
-    const name = si >= 0 ? (head ? head[1] : rest || (size.includes("x") ? "Screw" : "")) : rest;
+    const drive = si < 0 ? "" : /\bcross\b|\bphill?ips\b|\bph\d?\b/i.test(rest) ? "cross" : /\btorx\b/i.test(rest) ? "Torx" : "", mine = STOCK.items.find(i => i.name.toLowerCase() === rest.toLowerCase()),
+      other = /\b(nyloc|lock\s?nuts?|nuts?|washers?|inserts?|standoffs?|spacers?|rods?)\b/i.test(rest), known = si >= 0 && (other ? PLAIN : HEADS).find(([re]) => re.test(rest)), more = rest.split(/[\s,]+/).filter(t => t && !SAID.test(t)).join(" "),
+      head = mine ? mine.name : known ? (other ? known[1] : [known[1], drive, more].filter(Boolean).join(", ")) : drive && !other && !more ? `Screw, ${drive}` : "";  // a word it does not know stays in the name
+    const name = si >= 0 ? head || (rest ? rest[0].toUpperCase() + rest.slice(1) : size.includes("x") ? "Screw" : "") : rest;
     if (!name) return out.push({line, error: "what is it? e.g. nut, washer"});
     out.push({line, name, size, qty, location: /^[a-z]{1,2}-?\d{1,3}$/i.test(loc) ? loc.toUpperCase() : loc, category: cat || (si >= 0 ? "Fasteners" : (CAT.find(([, re]) => re.test(name)) || ["Other"])[0])}); });
   return out;
