@@ -301,6 +301,7 @@ tr.row:hover td,
 .addph rect{fill:var(--accent-soft);stroke:var(--accent);stroke-dasharray:4 3}.addph text{font-size:12.5px;font-weight:600;fill:var(--accent)}.addph{cursor:pointer}.addph:hover rect{stroke-dasharray:none}.addph:hover text{text-decoration:underline}
 .ebtn{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:7px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);cursor:pointer;white-space:nowrap}
 .ebtn.on{background:var(--accent);color:#fff}.dtool .act{white-space:nowrap}.hintbar{padding:7px 18px;background:var(--accent-soft);color:var(--accent);font-size:12.5px;border-bottom:1px solid var(--hair);display:flex;gap:10px;align-items:center}
+.money{display:flex;gap:8px}.fld .money .csel{flex:none;width:78px;min-width:78px}.money input{flex:1;min-width:0}
 .stsz{margin-left:4px;color:var(--ink)}.stlow{margin-left:10px;font-size:12px;color:var(--muted)}.stab tr.slow .stlow{color:var(--warn-ink,var(--warn))}
 .stab{width:100%;border-collapse:collapse;font-size:13px}.stab th,.stab td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--hair);vertical-align:middle}
 .stab th{color:var(--faint);font-size:11.5px;font-weight:600}.stab tr.gone td{color:var(--faint);text-decoration:line-through}.stab td.acts{text-align:right;white-space:nowrap}
@@ -2098,7 +2099,7 @@ function formSpec(kind, d) {
       fld("category", "Category", "", `<input name="category" value="${H(v("category"))}" placeholder="Fasteners" data-dl="stcats"><datalist id="stcats">${stCats().map(c => `<option value="${H(c)}">`).join("")}</datalist>`) +
       fld("owner", "Whose it is", "Yours, or a club or lab that lends it. Pick or write your own.", `<input name="owner" class="combo" autocomplete="off" value="${H(v("owner") || MINE)}">`) +
       `<div class="two">${fld("location", "Where it is", i ? "Pick another place to move it." : "With me, or the label on the box.", `<input name="location" class="combo" autocomplete="off" value="${H(v("location") || "With me")}">`)}<div id="stmv" style="display:none">${fld("move", "How many to move", "Empty: all of them.", inp("move", "", i ? `all ${i.qty}` : ""))}</div></div>` +
-      `<details class="fld" ${["link", "price", "notes"].some(v) ? "open" : ""}><summary class="dsub">Link, price, notes</summary>${fld("link", "Link", "", inp("link", v("link")))}${fld("price", "Price", "", inp("price", v("price"), "RM 6"))}${fld("notes", "Notes", "", inp("notes", v("notes")))}</details>`,
+      `<details class="fld" ${["link", "price", "notes"].some(v) ? "open" : ""}><summary class="dsub">Link, price, notes</summary>${fld("link", "Link", "", inp("link", v("link")))}${fld("price", "Price", "", moneyInp("price", v("price")))}${fld("notes", "Notes", "", inp("notes", v("notes")))}</details>`,
       extra: i ? {orig: d.key} : {}}; }
     case "stock_paste": return {title: "Paste a list", sub: `One item per line: what it is, how many, where. A line starting with # sets the category for the lines under it.`, wide: true, html:
       fld("owner", "Whose is all this", "", `<input name="owner" id="stpown" class="combo" autocomplete="off" value="${MINE}">`) +
@@ -2195,7 +2196,7 @@ function formSpec(kind, d) {
     case "bom_row": { const r = M.bom.rows[+d.row], v = k => bomRaw(r, k), n = r.parts.length;
       return {title: r.item, sub: n > 1 ? `Saved on all ${n} parts of this row: ${H(r.parts.map(short).join(", "))}.` : `In the model as ${H(placeOf(r.parts[0]))}.`, html:
       `<div class="two">${fld("part_number", "Part name or number", "Pick the same thing from stock or write your own.", `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}">`)}${fld("qty", "Quantity", "More than in the model: spares.", inp("qty", v("qty")))}</div>` +
-      `<div class="two">${fld("unit_cost", "Unit cost", "RM 12, US$3.50 or ¥20.", inp("unit_cost", v("unit_cost")))}${fld("supplier", "Supplier", "Where you buy it.", inp("supplier", v("supplier")))}</div>` +
+      `<div class="two">${fld("unit_cost", "Unit cost", "", moneyInp("unit_cost", v("unit_cost")))}${fld("supplier", "Supplier", "Where you buy it.", inp("supplier", v("supplier")))}</div>` +
       `<div class="two">${fld("manufacturer", "Manufacturer", "", inp("manufacturer", v("manufacturer")))}${fld("link", "Link", "", inp("link", v("link")))}</div>` + (M.bom.columns || []).map(c => fld(c, c.replace(/_/g, " "), "", inp(c, v(c)))).join(""), extra: {row: d.row}}; }
     case "bom_columns": return {title: "BOM columns", sub: "Extra columns after the standard ones (qty, item, part number, manufacturer, supplier, link, unit cost, total). A part fills a column from its detail of the same name.", html:
       `<div id="rplist">${(M.bom?.columns || []).map(c => `<div class="prow" style="grid-template-columns:1fr auto"><input name="columns[]" value="${H(c)}"><button class="act dz" type="button" data-rm>✕</button></div>`).join("")}</div><button class="act" type="button" id="addcol">+ Column</button>`};
@@ -2514,7 +2515,7 @@ function openForm(kind, data = {}) {
     box.innerHTML = Object.entries(t.attrs || {}).map(([k, v]) => kvRow(k, v, box.dataset.list)).join("");
     $("#prows").querySelectorAll(".prow:not(.phead)").forEach(x => x.remove()); $("#prows").insertAdjacentHTML("beforeend", (t.ports || []).map(q => prow(q, false, "")).join("")); };
   if (kind === "stock_item") combo(frm.part_number, bomPicks, ({r}) => { const v = r.values || {}, set = (n, t) => { if (t && !frm[n].value.trim()) frm[n].value = t; };
-    set("name", r.item.replace(/\s+module$/i, "")); set("category", STCAT_OF[r.category]); set("link", v.link); set("price", v.unit_cost); });
+    set("name", r.item.replace(/\s+module$/i, "")); set("category", STCAT_OF[r.category]); set("link", v.link); const pr = parsePrice(v.unit_cost, M.bom?.currency || "MYR"); if (pr && !frm.price.value.trim()) { frm.price.value = pr.n; frm.price_cur.value = pr.cur; } });
   if (kind === "stock_item") { const was = (data.key ? frm.location.value : "").toLowerCase(), mv = () => { const on = was && frm.location.value.trim() && frm.location.value.trim().toLowerCase() !== was && frm.qty.value.trim() !== "0"; $("#stmv").style.display = on ? "" : "none"; if (!on) frm.move.value = ""; };
     combo(frm.location, () => [{v: "With me", sub: "no box label"}, ...STOCK.locations.map(x => ({v: x.code, sub: x.about}))], mv); frm.location.addEventListener("input", mv); }
   if (kind === "stock_item" || kind === "stock_paste") combo(frm.owner, () => [MINE, ...owners()].map(v => ({v})), () => { if ($("#stpaste")) $("#stpaste").oninput(); });
@@ -2633,11 +2634,12 @@ function openForm(kind, data = {}) {
       const body = collect();
       if (kind.startsWith("stock_")) { let op2 = {stock_create: "create", stock_item: "item", stock_paste: "many", stock_location: "location"}[kind], b2 = body;
         if (kind === "stock_paste") { const p = stParse(body.text); if (p.some(x => x.error)) throw new Error("Fix the lines in red first"); b2 = {items: p.map(x => ({...x, owner: body.owner}))}; }
+        if (kind === "stock_item") body.price = moneyOf(body, "price");
         const old = kind === "stock_item" && body.orig ? STOCK.items.find(x => stKey(x) === body.orig) : null; await stDo(op2, b2); m.remove();
-        if (kind === "stock_item") await stockPrice(body.name, body.size, body.price, body.price.trim() !== (old ? old.price : "")); return; }
+        if (kind === "stock_item") await stockPrice(body.name, body.size, body.price, !(old && sameMoney(old.price, body.price))); return; }
       if (kind === "bom_got") { await bomTake(body); m.remove(); return; }
       if (kind === "bom_back") { await bomBack(body); m.remove(); return; }
-      if (kind === "bom_row") { const r = M.bom.rows[+body.row], ch = {}; Object.entries(body).forEach(([k, v]) => { if (k === "row") return; const was = bomRaw(r, k).trim(), t = (k === "unit_cost" ? samePrice(v, was) : v).trim(); if (t !== was) ch[k] = t; });
+      if (kind === "bom_row") { const r = M.bom.rows[+body.row], ch = {}; body.unit_cost = moneyOf(body, "unit_cost"); if (sameMoney(body.unit_cost, bomRaw(r, "unit_cost"))) delete body.unit_cost; Object.entries(body).forEach(([k, v]) => { if (k === "row") return; const was = bomRaw(r, k).trim(), t = (k === "unit_cost" ? samePrice(v, was) : v).trim(); if (t !== was) ch[k] = t; });
         m.remove(); await bomChange(r, ch); return; }
       if (kind === "issue_notplanned") { const why = String(body.reason || "").trim();
         if (!why) { $("#fgo").disabled = false; $("#fmsg").textContent = ""; return toast("Write the reason first", true); }
@@ -2763,6 +2765,13 @@ async function bomBack(f) {  // the way back from "Got it": off the project, int
   if (n > on) throw new Error(`Only ${on} ${who ? `from ${who}` : "of yours"} on the project`);
   await bomGot(r, who, -n); if (i && !stMany(i)) await stDo("qty", {key: stKey(i), qty: String((+i.qty || 0) + n)}); if (view === "bom") bomPage();
   toast(gone ? `${n} × ${r.item}: to buy again` : `${n} × ${r.item}: back in stock`); }
+// a price in a form: the currency from the BOM's list, then the number
+const moneyInp = (k, raw) => { const base = M.bom?.currency || "MYR", pr = parsePrice(raw, base);
+  return `<div class="money">${sel(k + "_cur", Object.entries(CUR).map(([c, x]) => [c, x.sym.trim()]), pr ? pr.cur : base)}<input name="${k}" inputmode="decimal" autocomplete="off" value="${H(pr ? String(pr.n) : raw || "")}"></div>`; };
+function moneyOf(body, k) {  // both fields back into one text, as the files keep it: "US$3.5"
+  const t = String(body[k] || "").trim(), cur = body[k + "_cur"]; delete body[k + "_cur"]; if (!t) return "";
+  const n = t.replace(/,(?=\d{3}(\D|$))/g, "").replace(",", "."), pr = parsePrice(n, cur); if (!pr || !/^\D*\d*\.?\d+\D*$|^\D*\d+\.\D*$/.test(n)) throw new Error("The price is a number, e.g. 12.50");
+  return `${CUR[pr.cur].sym}${pr.n}`; }
 // a price written in stock goes to the BOM row of the same part; "488" alone is in the BOM's own currency
 const bomMoney = t => { const base = M.bom?.currency || "MYR"; t = String(t || "").trim(); return /^[\d.,]+$/.test(t) ? `${((CUR[base] || {}).sym || base + " ").trim()} ${t}` : t; };
 const sameMoney = (a, b) => { const base = M.bom?.currency || "MYR", x = parsePrice(a, base), y = parsePrice(b, base); return !!x && !!y && x.n === y.n && x.cur === y.cur; };
