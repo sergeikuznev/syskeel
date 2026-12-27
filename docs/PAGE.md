@@ -597,6 +597,8 @@ the subsystems split on both sides of it. Blocks you move are remembered for Bus
 **Power** writes the voltage on each line. It follows the battery's voltage through fuses, switches and
 current sensors, so it is entered once, on the battery. A rail that feeds four parts or more is not
 drawn as lines: each part has a tag (`3.3 V`), and the parts that supply it say `3.3 V out`.
+A current sensor in one of a motor's two wires is drawn as a dashed *measures current* line, and the
+driver and motor as one line. Click either to see its real wires.
 
 **Hiding parts** (Electrical, Power, Mechanical). A part wired in another view
 but not in this one (a breaker in Electrical, a sensor in Power) is hidden there

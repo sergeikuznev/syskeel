@@ -67,7 +67,7 @@ svg text{fill:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI"
 .leaf:hover>rect.b{stroke:var(--faint)}.sel>rect.b{stroke:var(--kc,var(--ink))!important;stroke-width:2.2!important}
 .port{fill:var(--surface);stroke-width:1.4}.port.wired{fill:var(--ink)}.plab{font-size:11px;fill:var(--muted)}.plab .plpin{fill:var(--accent);opacity:.85}.plab.rail{fill:#f0883e;font-weight:600}
 .edge{fill:none;stroke-width:1.6;opacity:.9}.edge.Signal{stroke:var(--sig)}.edge.Power{stroke:var(--pwr);stroke-width:2.2}.edge.Mechanical{stroke:var(--mech);stroke-dasharray:6 3}
-.edge.wc{stroke-width:2.2}.edge.estripe{stroke:#151515!important;stroke-dasharray:5 5}.edge.ecase{stroke:#8c8c8c!important;stroke-width:3.6}.edge.ecase.hot{stroke-width:5}
+.edge.sense{stroke-dasharray:5 4;stroke-width:1.5;stroke:var(--muted)}.edge.wc{stroke-width:2.2}.edge.estripe{stroke:#151515!important;stroke-dasharray:5 5}.edge.ecase{stroke:#8c8c8c!important;stroke-width:3.6}.edge.ecase.hot{stroke-width:5}
 .csel .cv svg,.cmenu .ci svg{display:block}.cmenu.wmenu{display:grid;grid-template-columns:auto auto;gap:2px}.cmenu.wmenu .ci{padding:8px 12px}.cmenu.wmenu .ci:first-child{grid-column:1/-1}.fld .csel.wbtn{display:inline-flex;width:auto}
 .edge.bad{stroke:var(--crit)!important;stroke-dasharray:5 4}.edge.dim{opacity:.12}.edge.hot{stroke-width:3.2;opacity:1}
 .elab rect{fill:var(--surface);stroke:var(--hair)}.elab text{font-size:10.5px;fill:var(--muted)}
@@ -766,6 +766,16 @@ function twoSided(links) {  // a board that everything is wired to goes in the m
   if (split) Object.entries(all).filter(([g]) => root(grp[box(h)] ? box(h) : g) !== g || !grp[box(h)]).sort((a, b) => b[1].size - a[1].size).forEach(([g, ps]) => { if (L < R) { left.add(g); L += ps.size; } else R += ps.size; });
   mine.forEach(m => { const l = left.has(root(m.box)); SIDE[m.n] = l ? "WEST" : "EAST"; SIDE[m.f] = l ? "EAST" : "WEST"; });
 }
+function foldSense(links) {  // a current sensor in one of the two wires between a driver and its motor: the driver powers the motor (one line for both wires), the sensor measures it (a dashed line)
+  const pair = cs => [cs[0].a[0], cs[0].b[0]], key = (x, y) => [x, y].sort().join("|"), by = {}; links.forEach(cs => by[key(...pair(cs))] = cs);
+  const gone = new Set(), out = [];
+  Object.values(M.parts).filter(p => p.depth >= 2 && !p.children.length && partKind(p) === "feedback").forEach(p => { const mine = links.filter(cs => cs.every(c => c.ok && c.kind === "Power" && !(portAt(c.a[0] === p.path ? c.a : c.b).attrs || {}).voltage) && pair(cs).includes(p.path));  // its own supply does not count
+    if (mine.length !== 2) return;
+    const from = mine.find(cs => cs.some(c => portAt(c.a[0] === p.path ? c.a : c.b).conj)), to = mine.find(cs => cs !== from), far = cs => pair(cs).find(k => k !== p.path); if (!from || !to) return;
+    const main = by[key(far(from), far(to))]; if (!main || gone.has(main)) return;
+    gone.add(from); gone.add(to); main.extra = [...(main.extra || []), ...from, ...to]; const m = [...to, ...from]; m.sense = true; out.push(m); });
+  return [...links.filter(cs => !gone.has(cs)).map(cs => cs.extra ? [...cs, ...cs.extra] : cs), ...out];
+}
 function backLinks(links) {  // power that goes back to a subsystem nearer the battery (a motor's current through a sensor in EP): both ends face each other, so the wire does not go around the drawing
   const box = k => inAsm(k) ? M.parts[k].subsystem : "ext " + asmOf(k), dir = links.map(cs => { const c = mainWire(cs); return portAt(c.a).conj ? [c.b, c.a] : [c.a, c.b]; });
   const rank = {}; let q = Object.values(M.parts).filter(p => p.depth >= 2 && partKind(p) === "power_source").map(p => p.path);
@@ -784,7 +794,7 @@ function buildElectrical(kinds) {
   if (pl) { railVolts();
     if (view === "power") NETS.filter(n => n.v !== null && n.ports.filter(k => { const i = k.lastIndexOf("."); return portAt([k.slice(0, i), k.slice(i + 1)]).conj; }).length >= 4).forEach(n => n.ports.forEach(k => rail.add(k)));
     const by = {}; shown.forEach(c => { const k = [c.a[0], c.b[0]].sort().join("|"); if (c.ok && rail.has(c.a.join("."))) return; (by[c.ok ? k : k + c.a_txt + c.b_txt] ||= []).push(c); });
-    Object.values(by).forEach(cs => links.push(cs)); const main = new Set(rail);
+    (view === "power" ? foldSense(Object.values(by)) : Object.values(by)).forEach(cs => links.push(cs)); const main = new Set(rail);
     links.forEach(cs => { const c = mainWire(cs); [c.a, c.b].forEach(e => { const id = e.join("."), q = portAt(e); main.add(id);
       if (!q.missing && !rail.has(id)) PLB[id] = M.parts[e[0]].source === "facts" && !q.own && (q.pins || []).length ? {text: SPLIT.has(q.type) || q.pins.length > 1 ? q.name : "", tag: SPLIT.has(q.type) || q.pins.length > 1 ? "" : pinTag(q)} : {text: "", tag: ""}; }); });
     rail.forEach(k => PLB[k] = {text: `${VOLT[k]} V${sideAt(k.slice(0, k.lastIndexOf(".")), portAt([k.slice(0, k.lastIndexOf(".")), k.slice(k.lastIndexOf(".") + 1)])) === "EAST" ? " out" : ""}`, tag: "", rail: true});
@@ -833,7 +843,7 @@ function buildElectrical(kinds) {
       : sa ? sa.map(x => [`${A}#${x.key}`, B]) : sb ? sb.map(x => [A, `${B}#${x.key}`]) : [[A, B]];
     pairs.forEach(([s, t], j) => {
       const edge = {id: `e${i}_${j}`, sources: [s], targets: [t], c};
-      if (all) { edge.all = all; const w = carries(all); if (w) edge.labels = [{text: w, width: w.length * 6.4 + 14, height: 19}]; }
+      if (all) { edge.all = all; edge.sense = all.sense; const w = all.sense ? "measures current" : carries(all); if (w) edge.labels = [{text: w, width: w.length * 6.4 + 14, height: 19}]; }
       const key = (s.includes("#") ? s : t.includes("#") ? t : "").split("#")[1];
       if (key) edge.sig = key;  // Pins: one wire of a bus, with its own colour and details
       else if (view === "electrical" && pa && SPLIT.has(pa.type)) edge.bus = true;  // Buses: the bus as a whole, no colour
@@ -844,9 +854,11 @@ function buildElectrical(kinds) {
   return {graph: root, kinds};
 }
 function buildSystem() {
-  railVolts(); const agg = {}, asm = curAsm(), far = {};
+  railVolts(); const agg = {}, asm = curAsm(), far = {}, bp = {}, skip = new Set(), sense = new Set();
+  conns.filter(c => c.kind === "Power" && c.ok).forEach(c => (bp[[c.a[0], c.b[0]].sort().join("|")] ||= []).push(c));
+  foldSense(Object.values(bp)).filter(cs => cs.sense).forEach(cs => { const to = cs[0]; cs.forEach(c => c.a[0] === to.a[0] && c.b[0] === to.b[0] ? sense.add(c) : skip.add(c)); });
   const nk = p => asm && !inAsm(p) ? `ext::${asmOf(p)}` : M.parts[p].subsystem;  // a box: a subsystem, or another assembly
-  conns.forEach(c => {
+  conns.forEach(c => { if (skip.has(c)) return;
     const sa = nk(c.a[0]), sb = nk(c.b[0]);
     if (c.kind !== "Mechanical" && sa && sb) [[sa, sb, c.a[0]], [sb, sa, c.b[0]]].forEach(([x, y, p]) => { if (String(x).startsWith("ext::") && !String(y).startsWith("ext::")) (far[x] ||= new Set()).add(p); });
     if (String(sa).startsWith("ext::") && String(sb).startsWith("ext::")) return;
@@ -860,7 +872,7 @@ function buildSystem() {
     nodes.push({id: `${M.top}.${x}`, ext: x.slice(5), width: Math.max(190, name.length * 6.6 + 40, ...kids.map(k => short(k).length * 6.6 + 40)), height: 68 + kids.length * 17 + 6, kids}); });
   const edges = Object.values(agg).map((a, i) => {
     const by = {}, cnt = {}; a.items.forEach(c => (by[[c.a[0], c.b[0]].sort().join("|")] ||= []).push(c));  // one entry per link, equal ones counted (voltages once)
-    Object.values(by).forEach(cs => { const w = carries(cs) || "Power"; cnt[w] = (cnt[w] || 0) + 1; });
+    Object.values(by).forEach(cs => { const w = sense.has(cs[0]) ? "Current sensing" : carries(cs) || "Power"; cnt[w] = (cnt[w] || 0) + 1; });
     let lines = Object.entries(cnt).map(([w, n]) => n > 1 && a.kind !== "Power" ? `${w} ×${n}` : w);
     if (lines.length > 5) lines = [...lines.slice(0, 4), `+${lines.length - 4} more`];
     lines = lines.map(t => t.length > 46 ? t.slice(0, 45) + "…" : t);
@@ -1071,7 +1083,7 @@ async function drawParts(kinds, title, lead) {
     if (M.parts[n.id].doc) el("text", {x: 12 + M.parts[n.id].name.length * 8 + 8, y: 22, class: "s"}, g).textContent = M.parts[n.id].doc.slice(0, 40);
     g.style.cursor = "pointer"; g.addEventListener("click", ev => { if (ev.target.closest(".leaf,.addph")) return; ev.stopPropagation();
       if (pend) { const a = pend.full; cancelPend(); return openForm("connect", {a, bpart: n.id}); } showPart(n.id); }); });
-  drawEdges(root, out, abs, e => `edge ${e.c.kind}${e.c.ok ? "" : " bad"}`);
+  drawEdges(root, out, abs, e => `edge ${e.c.kind}${e.c.ok ? "" : " bad"}${e.sense ? " sense" : ""}`);
   allLeaves(out).forEach(n => {
     if (n.id.endsWith("::add")) { const a = abs[n.id], g = el("g", {class: "addph", transform: `translate(${a.x},${a.y})`}, root); tagMv(g, n.id, abs, false);
       el("rect", {width: n.width, height: n.height, rx: 8}, g); el("text", {x: n.width / 2, y: 27, "text-anchor": "middle"}, g).textContent = "+ Part";
