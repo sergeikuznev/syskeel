@@ -109,6 +109,8 @@ def _clean(f):
     i["owner"] = i["owner"].replace(",", " ").strip()  # empty: yours; else whose it is (a club, a lab)
     if i["owner"].lower() in ("mine", "me", "my stock"):
         i["owner"] = ""
+    if i["location"].lower() == "with me":
+        i["location"] = ""
     if i["low"]:
         if not re.fullmatch(r"\d+", i["low"]):
             raise StockError("Low limit: a number")
@@ -163,6 +165,9 @@ def _unknown(d, f):
 
 def _op_item(d, f):
     new, old = _clean(f), _find(d, f["orig"]) if f.get("orig") else None
+    to = None
+    if old and new["location"].lower() != old["location"].lower() and new["qty"] != "0":  # another place: some or all of it moves
+        to, new["location"] = new["location"] or "With me", old["location"]
     twin = next((x for x in d["items"] if key(x) == key(new) and x is not old), None)
     if twin:
         raise StockError(f"{_title(new)} is already in the list{' in ' + new['location'] if new['location'] else ''}: change that one")
@@ -171,7 +176,7 @@ def _op_item(d, f):
         d["items"].append(new)
         return f"add {_title(new)}"
     old.update(new)
-    return f"edit {_title(new)}"
+    return _op_move(d, {"key": key(old), "to": to, "n": f.get("move") or old["qty"]}) if to else f"edit {_title(new)}"
 
 
 def _op_many(d, f):
@@ -221,7 +226,7 @@ def _op_move(d, f):
         there["qty"] = there["qty"] if many(there["qty"]) else n if many(n) else str(int(there["qty"]) + int(n))
         if whole:
             d["items"].remove(i)
-            there.update({k: i[k] for k in FIELDS if i[k] and not there[k]})
+            there.update({k: i[k] for k in FIELDS if k != "location" and i[k] and not there[k]})
     elif whole:
         i["location"] = to
     else:
