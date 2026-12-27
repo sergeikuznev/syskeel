@@ -586,8 +586,9 @@ signal buses and pins in Electrical, power in Power.
 6. **What the line carries.**
 7. **A part** you added. The strip on top is the colour of its [kind](#part-kinds).
 
-Hover a part to highlight its wires and see its kind and its name in the model. Its title
-is its description when that is short, else its name written out (`base_mcu` → Base MCU).
+Hover a part to highlight its wires and see its kind. The page calls parts by their names
+everywhere (`Base MCU`, `INA228 · 3.3 V in`); the names in the model file (`OBC.base_mcu`) show
+only there and in a part's panel when they differ. Search (⌘K) finds both.
 The board most parts are wired to is drawn in the middle, with the subsystems on both
 sides. You can still drag any block; Buses and Pins remember their own arrangement.
 **Open in Electrical** in a subsystem's panel shows only that subsystem and what it is
@@ -901,7 +902,8 @@ any power branch shall not damage the battery or its wiring".
 2. **Currency**: RM, US$ or ¥ for unit cost and total. Every price carries its
    sign, so nobody mistakes one currency for another. The choice is remembered
    in your browser.
-3. **Export** as Excel (`.xlsx`), PNG or PDF, in the currency shown. In Excel
+3. **Manufacturer**, **Supplier** and **Link** show once a part has one, or while editing.
+   **Export** as Excel (`.xlsx`), PNG or PDF, in the currency shown. In Excel
    the unit costs and totals are numbers with a currency format (RM, US$ or
    ¥), so they can be summed and sorted, and the total is a `SUM` formula that
    follows any change you make in the sheet. Without a server, Excel becomes a

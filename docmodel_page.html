@@ -339,7 +339,23 @@ const $ = (s, r = document) => r.querySelector(s);
 const H = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const NS = "http://www.w3.org/2000/svg";
 const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
-const short = path => path.split(".").slice(1).join(".");
+const rawPath = path => path.split(".").slice(1).join(".");  // as written in the model file: OBC.raspberry_pi
+let saidM = null;
+const known = () => { if (saidM !== M) { saidM = M; railVolts(); M.say = Object.values(M.parts).filter(p => p.depth >= 2).map(p => rawPath(p.path)).sort((a, b) => b.length - a.length); } };
+function portSay(part, name) {  // a port in words: a supply pin by its voltage, any other by its name
+  const q = ((M.parts[part] || {}).ports || []).find(x => x.name === name), v = VOLT[`${part}.${name}`]; return q && q.kind === "Power" && v != null ? `${v} V ${q.conj ? "in" : "out"}` : name; }
+// what people see instead of a path: "Raspberry Pi", "INA228 · 3.3 V in". Every place that shows a part or a port goes through here
+function short(path) {
+  known(); const p = M.parts[path]; if (p) return p.depth >= 2 ? partTitle(path) : rawPath(path);
+  const i = path.lastIndexOf("."), a = path.slice(0, i); return M.parts[a] && M.parts[a].depth >= 2 ? `${partTitle(a)} · ${portSay(a, path.slice(i + 1))}` : rawPath(path);
+}
+const sayOld = t => { const x = say(t), subs = M.subsystems.join("|"); return subs ? x.replace(new RegExp(`(^|\\s)(?:${subs})\\.([a-z]\\w*)`, "g"), (_, a, n) => a + niceName(n)) : x; };  // history also names parts that are gone or renamed since
+const placeOf = path => M.parts[path] && M.parts[path].subsystem ? `${M.parts[path].subsystem} · ${short(path)}` : short(path);
+function say(text) {  // a message from the checks or the server, with the paths in it turned into names
+  if (typeof text !== "string" || !text.includes(".")) return text; known(); if (!M.say.length) return text;
+  M.sayRe ||= new RegExp(`(^|[^\\w./-])(?:${M.top}\\.)?(${M.say.map(x => x.replace(/\./g, "\\.")).join("|")})(?:\\.(\\w+))?(?![\\w/-])`, "g");
+  return text.replace(M.sayRe, (all, pre, part, port) => pre + short(`${M.top}.${part}${port ? "." + port : ""}`));
+}
 const KCOL = {Signal: "var(--sig)", Power: "var(--pwr)", Mechanical: "var(--mech)"};
 const METHOD = {T: "Test", I: "Inspection", A: "Analysis", D: "Demonstration"};
 const SEVN = {"1": "Annoying", "2": "Mission degraded", "3": "Mission lost", "4": "Hardware damage"};
@@ -512,7 +528,7 @@ function showPart(path) {
   h += `<div class="links" style="margin:6px 0 4px"><span class="chip" style="color:var(--${p.source})">${p.source === "facts" ? "board, from its .ioc" : p.depth === 1 ? "subsystem" : "part"}</span>${p.depth >= 2 && asmList().length ? `<span class="chip" title="The assembly it is built into (Edit part)">${H(asmOf(path))}</span>` : ""}${DVIEWS[view] && p.depth >= 2 && !p.children.length ? `<button class="act" data-hidepart="${H(path)}" title="Hide it in this view only; the Hidden menu brings it back">Hide in ${H(view[0].toUpperCase() + view.slice(1))}</button>` : ""}</div>`;
   if (p.depth === 1) h += `<div class="links" style="margin:10px 0">${SERVED && view === "system" ? `<button class="act" data-form="part" data-parent="${H(path)}">+ Part here</button><button class="act" onclick="go('setup')">Edit in Setup</button>` : ""}<button class="act" data-focus="${H(p.name)}">Open in Electrical</button></div>`;
   if (SERVED && p.depth >= 2 && (view === "electrical" || view === "power" || view === "mechanical" || view === "budget")) h += `<div class="links" style="margin:10px 0"><button class="act" data-form="part" data-orig="${H(path)}">Edit part</button><button class="act" data-form="template" data-from="${H(path)}">Save to parts library</button><button class="act dz" data-form="part_delete" data-path="${H(path)}">Delete</button></div>`;
-  if (p.doc && !(p.depth >= 2 && partDoc(p) && partTitle(path) === partDoc(p))) h += `<p>${H(p.doc)}</p>`;
+  if (p.doc && !/\.ioc$/i.test(p.doc) && !(p.depth >= 2 && partDoc(p) && partTitle(path) === partDoc(p))) h += `<p>${H(p.doc)}</p>`;
   if (view === "cad" && p.depth >= 2 && cadSel && cadSel.part === path) {  // the 3D component this part was opened from
     const byTie = (p.attrs || {}).cad === cadSel.name;
     h += `<h4>In 3D</h4><div class="dsub" style="margin:0 0 6px"><span class="mono">${H(cadLabel(cadSel.name))}</span> · ${byTie ? "tied to this part" : "matched by its name"}</div>
@@ -535,10 +551,10 @@ function showPart(path) {
     p.ports.forEach((q, i) => {
       const to = linked[q.name] || [];
       const det = q.settings && q.settings.length;
-      h += `<tr class="${to.length ? "" : "off"} ${det ? "row" : ""}" data-i="${i}"><td class="mono">${det ? "▸ " : ""}${H(q.name)}</td><td><span class="kdot" style="background:${KCOL[q.kind]}"></span>${H(q.meaning || q.type)}${Object.keys(q.attrs || {}).length ? `<div class="dsub" style="margin:2px 0 0">${Object.entries(q.attrs).map(([k, v]) => `${H(k.replace(/_/g, " "))} ${H(v)}`).join(" · ")}</div>` : ""}</td>
+      h += `<tr class="${to.length ? "" : "off"} ${det ? "row" : ""}" data-i="${i}"><td class="mono">${det ? "▸ " : ""}${H(portSay(path, q.name))}</td><td><span class="kdot" style="background:${KCOL[q.kind]}"></span>${H(q.meaning || q.type)}${Object.keys(q.attrs || {}).length ? `<div class="dsub" style="margin:2px 0 0">${Object.entries(q.attrs).filter(([k]) => k !== "kicad" && !(k === "voltage" && q.kind === "Power")).map(([k, v]) => `${H(k.replace(/_/g, " "))} ${H(v)}`).join(" · ")}</div>` : ""}</td>
         <td class="mono">${(q.pins || []).map(x => `<span${pinTip(x)}>${H(bpin(x[0]))}</span> <span style="color:var(--faint)">${H(x[1])}</span>`).join("<br>") || "—"}</td>
         <td>${to.map(t => { const cw = conns.find(c => [c.a.join("."), c.b.join(".")].sort().join() === [path + "." + q.name, t.join(".")].sort().join()); const wa = Object.fromEntries(Object.entries(cw && cw.attrs || {}).filter(([k]) => k !== "kicad" && !/^w_\w+__/.test(k)));
-          return `<span class="lnk mono" data-part="${t[0]}">${H(short(t[0]))}.${H(t[1])}</span>${Object.keys(wa).length ? `<div class="dsub" style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${Object.entries(wa).map(([k, v]) => k === "color" && wireColor(v) ? `<span title="${H(WIRE_NAME(v))}">${wireSwatch(v, 34)}</span>` : H(v)).join(" · ")}</div>` : ""}${WIREV() ? ` <button class="act" style="padding:0 6px" title="Wire details" data-form="wire" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">wire</button>` : ""}${WIREV() ? ` <button class="act dz" style="padding:0 6px" title="Remove this connection" data-form="disconnect" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">✕</button>` : ""}`; }).join("<br>") || "—"}</td></tr>`;
+          return `<span class="lnk" data-part="${t[0]}">${H(short(t.join(".")))}</span>${Object.keys(wa).length ? `<div class="dsub" style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${Object.entries(wa).map(([k, v]) => k === "color" && wireColor(v) ? `<span title="${H(WIRE_NAME(v))}">${wireSwatch(v, 34)}</span>` : H(v)).join(" · ")}</div>` : ""}${WIREV() ? ` <button class="act" style="padding:0 6px" title="Wire details" data-form="wire" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">wire</button>` : ""}${WIREV() ? ` <button class="act dz" style="padding:0 6px" title="Remove this connection" data-form="disconnect" data-a="${H(path + "." + q.name)}" data-b="${H(t.join("."))}">✕</button>` : ""}`; }).join("<br>") || "—"}</td></tr>`;
       if (det) h += `<tr class="det" data-d="${i}" style="display:none"><td colspan="4"><div class="kv">${q.settings.map(s => `<div>${H(s[0])}</div><div>${SETV(s)}</div>`).join("")}</div></td></tr>`;
     });
     h += `</table>`;
@@ -554,7 +570,7 @@ function showPart(path) {
   const med = (M.media || []).filter(x => x.reqs.some(r => ids.includes(r)));
   if (med.length) h += `<h4>Media</h4>${thumbs(med.map(x => x.file))}`;
   const gp = M.gaps.filter(g => g.refs.includes(path));
-  if (gp.length) h += `<h4>Gaps</h4>${gp.map(g => `<div class="warnline">⚠ ${H(g.text)}</div>`).join("")}`;
+  if (gp.length) h += `<h4>Gaps</h4>${gp.map(g => `<div class="warnline">⚠ ${H(say(g.text))}</div>`).join("")}`;
   openDrawer(h);
   document.querySelectorAll("#drawer-in tr.row").forEach(tr => tr.onclick = () => { const d = $(`#drawer-in tr[data-d="${tr.dataset.i}"]`); d.style.display = d.style.display ? "" : "none"; tr.firstElementChild.textContent = tr.firstElementChild.textContent.replace(/^[▸▾]/, d.style.display ? "▸" : "▾"); });
 }
@@ -699,7 +715,7 @@ function wireMenu(ev, cs) {  // a line that stands for several wires: pick one
   setTimeout(() => document.addEventListener("pointerdown", out, true));
   m.querySelectorAll("[data-i]").forEach(x => x.onclick = () => { const c = cs[+x.dataset.i]; close(); openWire(c); });
 }
-const wireEnds = (a, b) => { const e = x => { const i = x.lastIndexOf("."); return [x.slice(0, i), x.slice(i + 1)]; }, [p, m] = e(a), [q, n] = e(b), same = m.toLowerCase() === n.toLowerCase(), t = (k, x) => M.parts[k] ? H(partTitle(k)) + (same ? "" : ` <span class="mono">${H(x)}</span>`) : H(short(`${k}.${x}`));
+const wireEnds = (a, b) => { const e = x => { const i = x.lastIndexOf("."); return [x.slice(0, i), x.slice(i + 1)]; }, [p, m] = e(a), [q, n] = e(b), same = m.toLowerCase() === n.toLowerCase(), t = (k, x) => M.parts[k] ? H(partTitle(k)) + (same ? "" : ` <span class="mono">${H(x)}</span>`) : H(rawPath(`${k}.${x}`));
   return `${t(p, m)} ↔ ${t(q, n)}`; };  // the two parts of a wire; their ports too, when they are named differently
 const wireKind = c => c ? ` · ${c.kind === "Power" ? "power" : H(CARRY[portAt(c.a).type] || c.meaning || portAt(c.a).meaning || "signal")}` : "";
 const openWire = c => openForm(c.ok ? "wire" : "disconnect", {a: c.a.join("."), b: c.b.join("."), sig: "", bus: view === "electrical" && SPLIT.has(portAt(c.a).type) ? "1" : ""});
@@ -979,7 +995,7 @@ function portClick(part, q) {
   const a = pend.full; cancelPend(); openForm("connect", {a, bpart: part, bport: q.name});
 }
 function pendHint() { if (!$("#hint")) return;
-  $("#hint").innerHTML = `From <b class="mono">${H(short(pend.full))}</b> (${H(pend.q.meaning || pend.q.type)}). Now click the other end: a port of the same type, or a part to add a new port there.${curAsm() ? " If it is in another assembly, open that tab first." : ""} Click anywhere else to cancel.`; $("#hint").style.display = ""; }
+  $("#hint").innerHTML = `From <b>${H(short(pend.full))}</b> (${H(pend.q.meaning || pend.q.type)}). Now click the other end: a port of the same type, or a part to add a new port there.${curAsm() ? " If it is in another assembly, open that tab first." : ""} Click anywhere else to cancel.`; $("#hint").style.display = ""; }
 const asmEmpty = () => `<div class="empty">Nothing in ${H(curAsm())} yet.${SERVED ? `<br><br><button class="ebtn" data-form="part">+ Part</button> to add its first part. Parts you already have are moved with Edit part › Assembly.` : ""}</div>`;
 function cancelPend() { pend = null; document.querySelectorAll(".port.pend").forEach(r => r.classList.remove("pend")); if ($("#hint")) $("#hint").style.display = "none"; }
 function panZoom(svg, W, H) {
@@ -1035,7 +1051,7 @@ function drawEdges(root, out, abs, cls) {
       const pts = r.pts.map(p => `${p.x},${p.y}`);
       let hit = null;
       if (editing && e.c && e.c.ok !== undefined) { hit = el("path", {d: "M" + pts.join(" L"), class: "ehit"}, root);
-        el("title", {}, hit).textContent = e.all ? e.all.map(c => `${c.a_txt} → ${c.b_txt}`).join("\n") : e.c.ok ? "Click for wire details, or to remove it" : "Click to remove this broken connection";
+        el("title", {}, hit).textContent = e.all ? e.all.map(c => `${short(c.a.join("."))} → ${short(c.b.join("."))}`).join("\n") : e.c.ok ? "Click for wire details, or to remove it" : "Click to remove this broken connection";
         hit.addEventListener("click", ev => { ev.stopPropagation(); if (e.all && e.all.length > 1) return wireMenu(ev, e.all); openForm(e.c.ok ? "wire" : "disconnect", {a: e.c.a.join("."), b: e.c.b.join("."), sig: e.sig || "", bus: e.bus ? "1" : ""}); }); }
       const wa = (e.c && e.c.attrs) || {}, wc = e.c && !(e.all && e.all.length > 1) && (e.sig ? wireColor(wa[sigKey(e.sig, "color")] || wa.color) : e.bus ? null : wireColor(wa.color)), d = "M" + pts.join(" L"), ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : "";
       if (wc && wc.casing) el("path", {d, class: cls(e) + " ecase"}, root).dataset.ends = ends;
@@ -1103,7 +1119,7 @@ async function drawParts(kinds, title, lead) {
     const g = el("g", {class: `leaf ${p.source}${n.ext ? " ext" : ""}`, transform: `translate(${a.x},${a.y})`}, root); g.dataset.part = n.id; tagMv(g, n.id, abs, false);
     el("rect", {class: "b", width: n.width, height: n.height, rx: 8}, g);
     el("rect", {class: "band", x: 0, y: 0, width: n.width, height: 4, style: `fill:${kindCol(partKind(p))}`}, g); g.style.setProperty("--kc", kindCol(partKind(p)));  // a selected part is outlined in this colour
-    el("text", {x: 14, y: 20, class: "t"}, g).textContent = partTitle(n.id); el("title", {}, g).textContent = `${short(n.id)} · ${partKind(p)}`;
+    el("text", {x: 14, y: 20, class: "t"}, g).textContent = partTitle(n.id); el("title", {}, g).textContent = partKind(p);
     el("text", {x: 14, y: 35, class: "ty"}, g).textContent = partSub(p);
     const shownBase = new Set(n.ports.map(pt => pt.id.split("#")[0])), hidden = p.ports.filter(q => !q.missing && !shownBase.has(`${n.id}.${q.name}`)).length; if (hidden > 0 && !n.ext && !plain()) el("text", {x: 14, y: n.height - 7, class: "more"}, g).textContent = `+${hidden} port${hidden > 1 ? "s" : ""} not in this view`;
     n.ports.forEach(pt => { const bid = pt.id.split("#")[0], sx = pt.id.includes("#") ? SUBP[pt.id] : null; const q = p.ports.find(x => `${n.id}.${x.name}` === bid); const east = pt.x > n.width / 2;
@@ -1316,7 +1332,7 @@ function nowSections() {
     "None: every approved requirement has been tested.")}
   ${sec("Faults with no answer", "no requirement and no decision covers them yet · worst first", n.faults.map(f => `<div class="issue nowr" data-fault="${H(f.id)}"><span class="chip" data-fault="${H(f.id)}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${H(f.id)}</span><span class="nt">${H(f.failure)}</span><span class="sev" style="--sevc:var(--sev${f.sev})">S${H(f.sev)}</span></div>`),
     "None: every fault has a requirement or a decision.")}
-  ${sec("Gaps", "questions a design review would ask", n.gaps.map(g => `<div class="issue nowr" ${g.refs.length ? `data-part="${g.refs[0]}"` : ""}><span class="k">${H(g.kind)}</span><span class="nt">${H(g.text)}</span></div>`), "None.")}`;
+  ${sec("Gaps", "questions a design review would ask", n.gaps.map(g => `<div class="issue nowr" ${g.refs.length ? `data-part="${g.refs[0]}"` : ""}><span class="k">${H(g.kind)}</span><span class="nt">${H(say(g.text))}</span></div>`), "None.")}`;
 }
 function overview() {
   const rs = M.requirements, st = s => rs.filter(r => r.status === s).length;
@@ -1331,10 +1347,10 @@ function overview() {
     <div class="tile"><div class="n">${st("Verified")}<span style="font-size:15px;color:var(--faint)">/${rs.length}</span></div><div class="l">requirements verified · ${st("Failed")} failed</div>${bar([["var(--good)", st("Verified")], ["var(--crit)", st("Failed")], ["var(--appr)", st("Approved")], ["var(--hair)", st("Draft")]])}</div>
     <div class="tile"><div class="n">${M.faults.length}</div><div class="l">faults analysed</div>${bar(sevs.map(([s, n]) => [`var(--sev${s})`, n]))}</div>
   </div>
-  ${M.problems.length ? `<div class="panel" style="border-color:var(--crit)"><h3 style="color:var(--crit-ink)">Model problems <span class="chip">${M.problems.length}</span></h3><div class="dsub" style="margin-bottom:6px">The commit check stops on these.</div>${M.problems.map(p => `<div class="issue p"><span class="k">problem</span><span class="mono">${H(p)}</span></div>`).join("")}</div>` : `<div class="panel"><h3>✓ Architecture matches the facts</h3><div class="dsub">Every connection points to a port that exists, and every type matches.</div></div>`}
+  ${M.problems.length ? `<div class="panel" style="border-color:var(--crit)"><h3 style="color:var(--crit-ink)">Model problems <span class="chip">${M.problems.length}</span></h3><div class="dsub" style="margin-bottom:6px">The commit check stops on these.</div>${M.problems.map(p => `<div class="issue p"><span class="k">problem</span><span>${H(say(p))}</span></div>`).join("")}</div>` : `<div class="panel"><h3>✓ Architecture matches the facts</h3><div class="dsub">Every connection points to a port that exists, and every type matches.</div></div>`}
   ${nowSections()}
   ${coveragePanel()}
-  ${M.notes.length ? `<div class="panel"><h3>Notes</h3>${M.notes.map(p => `<div class="issue"><span class="k">note</span><span class="mono">${H(p)}</span></div>`).join("")}</div>` : ""}`);
+  ${M.notes.length ? `<div class="panel"><h3>Notes</h3>${M.notes.map(p => `<div class="issue"><span class="k">note</span><span>${H(say(p))}</span></div>`).join("")}</div>` : ""}`);
 }
 function asmInterfaces() {  // every wire between two assemblies: the connectors and cables between them
   if (asmList().length < 2) return "";
@@ -1453,7 +1469,7 @@ function cadPartFor(name) {
   const tied = parts.find(([, p]) => (p.attrs || {}).cad === name);
   if (tied) return tied[0];
   const n = cadNorm(name);
-  const hit = n && parts.find(([k, p]) => [short(k), (p.attrs || {}).part_number, p.doc].some(x => x && cadNorm(x) === n));
+  const hit = n && parts.find(([k, p]) => [rawPath(k), (p.attrs || {}).part_number, p.doc].some(x => x && cadNorm(x) === n));
   return hit ? hit[0] : null;
 }
 function showCadComp(name) { panelAt(() => showCadComp(name), "Cad:" + name);
@@ -1873,7 +1889,7 @@ function closeOnBackdrop(o) { let down = false;
   o.addEventListener("mousedown", ev => { down = ev.target === o; });
   o.addEventListener("click", ev => { if (ev.target === o && down) o.remove(); down = false; }); }
 function toast(msg, err) {
-  if (typeof msg === "string" && /^(Load failed|Failed to fetch|NetworkError when attempting to fetch resource\.?)$/i.test(msg.trim())) { msg = NOREACH; err = true; } const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 7000 : 3500); }
+  if (typeof msg === "string" && /^(Load failed|Failed to fetch|NetworkError when attempting to fetch resource\.?)$/i.test(msg.trim())) { msg = NOREACH; err = true; } const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = typeof msg === "string" ? sayOld(msg) : msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 7000 : 3500); }
 function derive() { setKinds(); reqById = Object.fromEntries(M.requirements.map(r => [r.id, r])); conns = M.connections.filter(c => c.ok);
   mediaByFile = Object.fromEntries((M.media || []).map(x => [x.file, x])); S_ = M.served || {}; }
 // new data replaces the old in place: same view, same scroll, same panel; nothing reloads
@@ -1925,8 +1941,8 @@ async function steps(op, n) {  // undo or redo n changes, one commit each
 function histMenu() {
   if ($("#hmenu")) return $("#hmenu").remove();
   const h = S_.history || {undo: [], redo: []}, m = document.createElement("div"); m.className = "menu hmenu"; m.id = "hmenu";
-  m.innerHTML = (h.redo.length ? `<div class="mh">Redo (forward)</div>` + [...h.redo].reverse().map((t, i) => `<button data-st="redo" data-n="${h.redo.length - i}">↷ ${H(t)}</button>`).join("") : "") +
-    `<div class="mh now">● Now</div>` + (h.undo.length ? h.undo.map((t, i) => `<button data-st="undo" data-n="${i + 1}">↶ ${H(t)}</button>`).join("") : `<div class="dsub" style="padding:6px 10px">Nothing to undo</div>`) +
+  m.innerHTML = (h.redo.length ? `<div class="mh">Redo (forward)</div>` + [...h.redo].reverse().map((t, i) => `<button data-st="redo" data-n="${h.redo.length - i}">↷ ${H(sayOld(t))}</button>`).join("") : "") +
+    `<div class="mh now">● Now</div>` + (h.undo.length ? h.undo.map((t, i) => `<button data-st="undo" data-n="${i + 1}">↶ ${H(sayOld(t))}</button>`).join("") : `<div class="dsub" style="padding:6px 10px">Nothing to undo</div>`) +
     `<div class="dsub" style="padding:6px 10px">Click a line to go back (or forward) to just before (after) it.</div>`;
   document.body.appendChild(m);
   m.querySelectorAll("button").forEach(b => b.onclick = () => { m.remove(); steps(b.dataset.st, +b.dataset.n); });
@@ -1957,7 +1973,7 @@ const area = (k, v = "", ph = "One item per line") => `<textarea name="${k}" pla
 const relOpts = () => [...M.requirements.filter(r => r.status !== "Deleted").map(r => [r.id, `${r.id} · ${r.text.slice(0, 70)}`]),
   ...M.faults.map(f => [f.id, `${f.id} · ${f.failure.slice(0, 70)}`]),
   ...(M.issues || []).filter(i => i.state === "open").map(i => ["#" + i.number, `#${i.number} · ${i.title.slice(0, 70)}`])];
-const appliesOpts = () => [...leafParts().map(p => [short(p.path), `${short(p.path)}${p.doc ? " · " + p.doc.slice(0, 60) : ""}`]),
+const appliesOpts = () => [...leafParts().map(p => [rawPath(p.path), placeOf(p.path)]),
   ...M.requirements.filter(r => r.status !== "Deleted").map(r => [r.id, `${r.id} · ${r.text.slice(0, 70)}`])];
 const RELSETS = {rel: [relOpts, "+ Add a requirement, fault or issue…"], applies: [appliesOpts, "+ Add a part or requirement…"]};
 const relPick = (k, v, set = "rel") => `<div class="relpick" data-set="${set}"><input type="hidden" name="${k}" value="${H(v || "")}"><div class="rchips"></div><select data-relsel><option value="">${RELSETS[set][1]}</option>${opt(RELSETS[set][0](), "")}</select></div>`;
@@ -1991,7 +2007,7 @@ function combo(x, options, picked = () => {}) {
 const bomPicks = () => (M.bom?.rows || []).filter(r => ["part", "extra"].includes(r.kind)).map(r => ({v: (r.values || {}).part_number || r.item, sub: `needs ${r.qty}`, r}));
 const stockPicks = () => { const seen = new Set(); return ((STOCK && STOCK.items) || []).map(i => ({v: i.part_number || stTitle(i), sub: `${i.part_number && i.part_number !== i.name ? stTitle(i) + " · " : ""}${i.qty} in stock`, i})).filter(o => !seen.has(o.v) && seen.add(o.v)); };
 const STCAT_OF = {Compute: "Boards", Sensing: "Sensors", Actuation: "Actuators", Power: "Power", Comms: "Boards", Interconnect: "Connectors", Safety: "Power"};
-const portLabel = (path, q) => `${short(path)}.${q.name} · ${q.meaning || q.type}`;
+const portLabel = (path, q) => `${short(`${path}.${q.name}`)} · ${q.meaning || q.type}`;
 function typeOpts(v) {
   const groups = {}; SET().port_types.forEach(t => (groups[t.kind] ||= []).push(t));
   return Object.entries(groups).map(([k, ts]) => `<optgroup label="${H(k)}">${ts.map(t => `<option value="${H(t.name)}" ${t.name === v ? "selected" : ""}>${H(t.meaning)} (${H(t.name)})</option>`).join("")}</optgroup>`).join("");
@@ -2135,7 +2151,7 @@ function formSpec(kind, d) {
     case "part_delete": return {title: `Delete ${H(partTitle(d.path))}`, sub: "Removes the part, its connections, and the links of requirements and ROS nodes to it. The preview lists them.", html: "", extra: {path: d.path}};
     case "connect": { const ports = leafParts().flatMap(p => p.ports.filter(q => !q.missing).map(q => [`${p.path}.${q.name}`, portLabel(p.path, q)]));
       return {title: "Connect two ports", sub: "Both ends must have the same type; an analog output goes to an analog input. Wires crossing subsystems appear in the Interfaces page automatically.", html:
-      fld("a", "From", "", sel("a", ports, d.a)) + `<div class="two">${fld("b_part", "To part", "", sel("b_part", leafParts().map(p => [p.path, short(p.path)]), d.bpart, "pick…"))}${fld("b_port", "Port", "", `<select name="b_port"></select>`)}</div>` +
+      fld("a", "From", "", sel("a", ports, d.a)) + `<div class="two">${fld("b_part", "To part", "", sel("b_part", leafParts().map(p => [p.path, placeOf(p.path)]), d.bpart, "pick…"))}${fld("b_port", "Port", "", `<select name="b_port"></select>`)}</div>` +
       `<div id="bnew" style="display:none">${fld("b_new", "Name of the new port", "", inp("b_new"))}</div>` +
       fld("wcolor", "Wire colour", "", wireSel("")) + `<details class="fld"><summary class="dsub">Wire details (optional): gauge, length, connector</summary>${kvBox({}, SUGGEST.wire, "pattr")}</details>`}; }
     case "pages": return {title: "Publish the page on GitHub Pages", sub: "Adds .github/workflows/syskeel-pages.yml. GitHub then rebuilds the page on every push. The published page is public.", html: ""};
@@ -2204,7 +2220,7 @@ function formSpec(kind, d) {
       (lf.length ? fld("launch", "Apply to", "A launch file runs on one computer, so it can place all its nodes at once.", sel("launch", [["", `only ${n.name}`], ...lf.map(f => [f, `every node started by ${f.split("/").pop()}`])], "")) : ""), extra: {node: n.name}}; }
     case "satisfy": { const groups = {}; leafParts().forEach(p => (groups[p.subsystem] ||= []).push(p));
       return {title: `${r.id} belongs to…`, sub: `Without a pin, a requirement belongs to its subsystem (${H(r.prefix)}). Pin it when one part carries it, e.g. the battery for a runtime requirement.`, html:
-      `<div class="dsub" style="margin-bottom:8px">${H(r.text)}</div><div class="cklist">${Object.entries(groups).map(([g, ps]) => `<div class="g">${H(g)}</div>` + ps.map(p => `<label><input type="checkbox" name="parts[]" value="${H(p.path)}" ${r.parts.includes(p.path) ? "checked" : ""} style="width:auto;margin-right:6px">${H(p.name)}${p.doc ? ` <span style="color:var(--faint)">${H(p.doc.slice(0, 40))}</span>` : ""}</label>`).join("")).join("") || "No parts yet."}</div>`, extra: {rid: r.id}}; }
+      `<div class="dsub" style="margin-bottom:8px">${H(r.text)}</div><div class="cklist">${Object.entries(groups).map(([g, ps]) => `<div class="g">${H(g)}</div>` + ps.map(p => `<label><input type="checkbox" name="parts[]" value="${H(p.path)}" ${r.parts.includes(p.path) ? "checked" : ""} style="width:auto;margin-right:6px">${H(short(p.path))}</label>`).join("")).join("") || "No parts yet."}</div>`, extra: {rid: r.id}}; }
     case "procedure": return {title: "New procedure", sub: "Written to docs/procedures/. Steps someone else can follow without you.", html:
       fld("title", "What is this the procedure for?", 'e.g. "mounting a motor thermistor"', inp("title")) +
       fld("applies", "Applies to", "Optional. Parts and requirements this procedure is for.", relPick("applies", "", "applies")) +
@@ -2274,7 +2290,7 @@ function formSpec(kind, d) {
         `<div class="two">${fld("sub", "Subsystem", "", sel("sub", labs, curSub, "none"))}${fld("prio", "Priority", "", sel("prio", [["must", "must"], ["should", "should"], ["could", "could"]], curPrio, "none"))}</div>` + fields,
         extra: {number: i.number, order: JSON.stringify(secs.map(x => x.h)), pre: at < 0 ? "" : pre.trim()}}; }
     case "cad_tie": return {title: "Tie to part", sub: `<span class="mono">${H(cadLabel(d.cad))}</span><br>Clicking it in 3D then opens this part.`, op: "cad_link", extra: {cad: d.cad},
-      html: fld("path", "Part from the System view", "", sel("path", Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, k.split(".").slice(1).join(".")]), d.cur || ""))};
+      html: fld("path", "Part from the System view", "", sel("path", Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, placeOf(k)]), d.cur || ""))};
     case "cad_untie": return {title: "Untie from the part?", sub: `<span class="mono">${H(cadLabel(d.cad))}</span> is shown as structure again; you can tie it to a part later.`, html: "", op: "cad_link", extra: {cad: d.cad, path: ""}};
     case "issue_sub": { const i = (M.issues || []).find(x => x.number === +d.n), labs = LABELS(); const cur = (i.labels.find(l => labs.some(([k]) => k === l.toLowerCase())) || "").toLowerCase();
       return {title: `Subsystem of #${i.number}`, sub: "Swaps the subsystem label on GitHub.", html: `<div class="dsub" style="margin-bottom:12px">${H(i.title)}</div>` + fld("sub", "Subsystem", "", sel("sub", labs, cur)), extra: {number: i.number}, narrow: true}; }
@@ -2368,8 +2384,8 @@ function searchIndex() {
   const after = (v, f) => () => { go(v); setTimeout(f, 450); };
   VIEWS.flatMap(g => g[1]).forEach(([id, label]) => add("view", label, "page", () => go(id)));
   Object.values(M.parts).forEach(p => { if (p.depth === 1) add("subsystem", p.name, (M.prefix_names || {})[p.name] || "", after("system", () => showPart(p.path)));
-    else if (p.depth >= 2) { add("part", short(p.path), [p.type, p.doc, (p.attrs || {}).part_number].filter(Boolean).join(" · "), after("electrical", () => showPart(p.path)));
-      (p.ports || []).forEach(q => { if (!q.missing) add("pin", `${short(p.path)}.${q.name}`, [q.meaning || q.type, (q.pins || []).map(x => x[0] + " " + bpin(x[0])).join(" ")].filter(Boolean).join(" · "), after(q.kind === "Power" ? "power" : "electrical", () => showPart(p.path))); }); } });
+    else if (p.depth >= 2) { add("part", short(p.path), [p.type, p.doc && partDoc(p) !== short(p.path) && !/\.ioc$/.test(p.doc) ? p.doc : "", (p.attrs || {}).part_number, rawPath(p.path)].filter(Boolean).join(" · "), after("electrical", () => showPart(p.path)));
+      (p.ports || []).forEach(q => { if (!q.missing) add("pin", short(`${p.path}.${q.name}`), [q.meaning || q.type, rawPath(`${p.path}.${q.name}`), (q.pins || []).map(x => x[0] + " " + bpin(x[0])).join(" ")].filter(Boolean).join(" · "), after(q.kind === "Power" ? "power" : "electrical", () => showPart(p.path))); }); } });
   M.nodes.forEach(n => add("ROS node", n.name, [n.file || "planned", n.host ? "on " + short(n.host) : ""].filter(Boolean).join(" · "), after("software", () => showNode(n.name))));
   M.topics.forEach(t => add("topic", t.topic, t.types.join(", "), after("software", () => showTopic(t.topic))));
   M.requirements.forEach(r => add("requirement", r.id, `${r.status} · ${r.text}`, after("requirements", () => showReq(r.id))));
@@ -2628,7 +2644,7 @@ function wirePcells() {
 function fusePanel() { const F = M.fuses || []; if (!F.length) return "";
   return `<div class="panel"><h3>Fuses <span class="chip">${F.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">load &lt; fuse &lt; thinnest wire after it</span></h3>
     <table class="ptab"><tr><th>Fuse</th><th>Load</th><th>Rating</th><th>Thinnest wire</th><th></th></tr>${F.map(f => { const lo = f.load && f.load >= f.rating, hi = f.wire && f.rating >= f.wire.ampacity, known = f.load != null && f.wire;
-      return `<tr><td class="mono"><span class="lnk" data-part="${H(f.part)}">${H(short(f.part))}</span></td><td>${f.load ? fmt(f.load, "A") : `<span class="dsub">unknown</span>`}</td><td><b>${fmt(f.rating, "A")}</b></td><td>${f.wire ? `${fmt(f.wire.ampacity, "A")} <span class="dsub">${H(f.wire.gauge || "")}</span>` : `<span class="dsub">no gauge set</span>`}${f.unrated ? ` <span class="dsub">· ${f.unrated} without gauge</span>` : ""}</td>
+      return `<tr><td><span class="lnk" data-part="${H(f.part)}">${H(short(f.part))}</span></td><td>${f.load ? fmt(f.load, "A") : `<span class="dsub">unknown</span>`}</td><td><b>${fmt(f.rating, "A")}</b></td><td>${f.wire ? `${fmt(f.wire.ampacity, "A")} <span class="dsub">${H(f.wire.gauge || "")}</span>` : `<span class="dsub">no gauge set</span>`}${f.unrated ? ` <span class="dsub">· ${f.unrated} without gauge</span>` : ""}</td>
         <td>${lo ? `<span class="warnline" style="margin:0">blows in normal use</span>` : hi ? `<span class="warnline" style="margin:0">wire burns first</span>` : known ? `<span style="color:var(--good)">ok</span>` : ""}</td></tr>`; }).join("")}</table></div>`; }
 function budgetPage() {
   const g = (M.gaps || []).filter(x => x.kind === "power" || x.kind === "electrical");
@@ -2640,14 +2656,14 @@ function budgetPage() {
     const W = (v, i) => v && i != null ? fmt(Math.round(v * i * 100) / 100, "W") : "–";
     const ed = (port, key, v, unit, ph) => SERVED ? `<span class="pcell ib" data-port="${H(port)}" data-key="${key}" data-v="${v == null ? "" : H(v + " " + unit)}" title="Click to set ${key.replace("_", " ")}">${v == null ? `<span class="dsub">${ph}</span>` : fmt(v, unit)}</span>` : (v == null ? "?" : fmt(v, unit));
     return `${bat.length ? "" : `<div class="panel"><h3>Total</h3><div class="dsub">No battery yet: give the battery part the kind <i>power_source</i> and wire it in the Power view.</div></div>`}${bat.map(b => { const pct = b.capacity ? Math.min(100, b.load / b.capacity * 100) : 0, col = b.load > b.capacity ? "var(--crit)" : pct > 80 ? "var(--warn)" : "var(--good)";
-      return `<div class="panel"><h3>Total from <span class="lnk mono" data-part="${H(b.part)}">${H(short(b.part))}</span></h3>
+      return `<div class="panel"><h3>Total from <span class="lnk" data-part="${H(b.part)}">${H(short(b.part))}</span></h3>
         <div class="tot"><b>${fmt(b.load, "A")}</b> of ${ed(b.port, "max_current", b.capacity, "A", "set its max current")} <span class="dsub">· ${W(b.voltage, b.load)} at </span>${ed(b.port, "voltage", b.voltage, "V", "set its voltage")}<span class="dsub">${b.capacity ? ` · ${pct.toFixed(0)}%` : ""}</span></div>
         <div class="meter"><span style="width:${pct}%;background:${col}"></span></div>
         <div class="dsub">Everything below, converted back to the battery: a buck's input is its output power over its efficiency; an LDO's input current equals its output current.</div></div>`; }).join("")}
     ${(() => { const pw = c => c.power != null ? c.power : c.current != null && c.voltage ? c.current * c.voltage : null, tot = cons.reduce((t, c) => t + (pw(c) || 0), 0);
       const tiny = cons.filter(c => pw(c) != null && tot > 0 && pw(c) < 0.01 * tot), shown = SMALLHIDE ? cons.filter(c => !tiny.includes(c)) : cons; return `
     <div class="panel"><h3>Consumption per part <span class="chip">${cons.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">click a value to change it</span><span style="flex:1"></span>${tiny.length ? `<button class="act" id="smallb" title="Parts under 1 % of the total power">${SMALLHIDE ? `Show ${tiny.length} small` : `Hide ${tiny.length} small`}</button>` : ""}</h3>
-      ${cons.length ? `<table class="ptab"><tr><th>Part</th><th>Port</th><th>Voltage</th><th>Draws</th><th>Power</th></tr>${shown.map(c => `<tr><td><span class="lnk" data-part="${H(c.part)}">${H(short(c.part))}</span></td><td class="mono dsub">${H(c.port.split(".").pop())}</td>${pcell(c, "voltage", c.voltage, "V")}${pcell(c, "current", c.current, "A")}<td>${W(c.voltage, c.current)}</td></tr>`).join("")}</table>${SMALLHIDE && tiny.length ? `<div class="dsub" style="margin-top:6px">${tiny.length} part${tiny.length > 1 ? "s" : ""} under 1 % of the total hidden (${fmt(Math.round(tiny.reduce((t, c) => t + pw(c), 0) * 100) / 100, "W")} together).</div>` : ""}`
+      ${cons.length ? `<table class="ptab"><tr><th>Part</th><th>Port</th><th>Voltage</th><th>Draws</th><th>Power</th></tr>${shown.map(c => `<tr><td><span class="lnk" data-part="${H(c.part)}">${H(short(c.part))}</span></td><td class="mono dsub">${H(portSay(c.part, c.port.split(".").pop()))}</td>${pcell(c, "voltage", c.voltage, "V")}${pcell(c, "current", c.current, "A")}<td>${W(c.voltage, c.current)}</td></tr>`).join("")}</table>${SMALLHIDE && tiny.length ? `<div class="dsub" style="margin-top:6px">${tiny.length} part${tiny.length > 1 ? "s" : ""} under 1 % of the total hidden (${fmt(Math.round(tiny.reduce((t, c) => t + pw(c), 0) * 100) / 100, "W")} together).</div>` : ""}`
         : `<div class="dsub">Nothing draws power yet.</div>`}</div>`; })()}
     ${conv.length ? `<div class="panel"><h3>Converters <span class="chip">${conv.length}</span><span class="dsub" style="margin:0 0 0 6px;font-weight:400">output → input current, with efficiency</span></h3>
       <table class="ptab"><tr><th>Converter</th><th>Output</th><th>Can supply</th><th>Input</th><th>Efficiency</th><th>Lost as heat</th></tr>${conv.map(v => `<tr><td><span class="lnk" data-part="${H(v.part)}">${H(short(v.part))}</span></td>
@@ -2656,7 +2672,7 @@ function budgetPage() {
         <td>${v.loss != null ? fmt(v.loss, "W") : "–"}</td></tr>`).join("")}</table>
       <div class="dsub" style="margin-top:6px">Efficiency: a number (<span class="mono">88 %</span>) for a switching converter, from its datasheet at your load; <span class="mono">linear</span> for an LDO, which passes its output current straight through and burns (Vin − Vout) × I as heat.</div></div>` : ""}`; })()}
   <h3 style="margin-top:22px">I²C buses</h3><p class="lead">Each device's address comes from its port detail <i>address</i>, or the part detail <i>i2c_address</i>. Two devices with the same address on one bus are flagged.</p>
-  ${(M.i2c || []).map(b => `<div class="panel"><h3 class="mono">${H(short(b.name))}</h3><table class="ptab"><tr><th>Device port</th><th>Address</th></tr>${b.devices.map(d => `<tr><td class="mono"><span class="lnk" data-part="${H(d.part)}">${H(short(d.port))}</span></td><td class="mono">${H(d.address || "—")}</td></tr>`).join("")}</table></div>`).join("") || `<div class="dsub">No I²C wiring yet.</div>`}`);
+  ${(M.i2c || []).map(b => `<div class="panel"><h3>${H(short(b.name))}</h3><table class="ptab"><tr><th>Device port</th><th>Address</th></tr>${b.devices.map(d => `<tr><td><span class="lnk" data-part="${H(d.part)}">${H(short(d.port))}</span></td><td class="mono">${H(d.address || "—")}</td></tr>`).join("")}</table></div>`).join("") || `<div class="dsub">No I²C wiring yet.</div>`}`);
   wirePcells();
 }
 
@@ -2692,13 +2708,14 @@ const money = (n, cur) => isFinite(n) ? `${CUR[cur].sym}${n.toLocaleString("en-M
 function bomTable() {
   const B = M.bom || {}, base = B.currency || "MYR", rates = LIVE ? {USD: LIVE.USD, CNY: LIVE.CNY} : (B.rates || {}), show = CUR[bomCur] ? bomCur : base;
   const conv = p => p ? (p.cur === show ? p.n : toRM(p, rates) / (show === "MYR" ? 1 : rates[show])) : NaN;
-  const st = (STOCK && STOCK.found) || (B.rows || []).some(r => r.got), cols = [...BOM_STD.slice(0, 2), ...(st ? [["status", "Status"]] : []), ...BOM_STD.slice(2), ...(B.columns || []).map(c => [c, c.replace(/_/g, " ")]), ["category", "Category"], ["where", "Where"]];
+  const st = (STOCK && STOCK.found) || (B.rows || []).some(r => r.got), blank = k => !bomEdit && ["manufacturer", "supplier", "link"].includes(k) && !(B.rows || []).some(r => (r.values || {})[k]),  // an empty column only shows while editing
+    cols = [...BOM_STD.slice(0, 2), ...(st ? [["status", "Status"]] : []), ...BOM_STD.slice(2).filter(([k]) => !blank(k)), ...(B.columns || []).map(c => [c, c.replace(/_/g, " ")]), ["category", "Category"], ["where", "Where"]];
   const buyOnly = bomBuy && st;
   const rows = (B.rows || []).filter(r => !buyOnly || bomNeed(r)?.buy).map(r => { const v = r.values || {}, need = bomNeed(r), count = buyOnly ? need.buy : r.qty, pr = parsePrice(v.unit_cost, base), cost = conv(pr);
     const qty = r.kind === "wire" ? (r.length ? `${+r.length.toFixed(2)} m${r.unmeasured ? ` + ${r.unmeasured} unmeasured` : ""}` : `${r.qty} wire(s)`) : r.extra && !bomEdit ? `${r.qty} (${r.extra} extra)` : r.qty;
     const tot = isFinite(cost) && typeof count === "number" ? cost * count : NaN;
     return {r, need, count, num: tot, cost, src: pr && pr.cur !== show ? `${money(pr.n, pr.cur)} as entered` : "", cells: cols.map(([k]) => k === "qty" ? (buyOnly ? count : qty) : k === "item" ? r.item : k === "status" ? bomSay(need) : k === "total" ? money(tot, show) : k === "unit_cost" ? money(cost, show)
-      : k === "category" ? (r.category || (r.kind === "wire" || r.kind === "connector" ? "Interconnect" : "")) : k === "where" ? (r.parts.length ? r.parts.map(short).join(", ") : r.kind === "extra" ? "extra item" : r.kind) : (v[k] ?? ""))}; });
+      : k === "category" ? (r.category || (r.kind === "wire" || r.kind === "connector" ? "Interconnect" : "")) : k === "where" ? (r.parts.length ? r.parts.map(placeOf).join(", ") : r.kind === "extra" ? "extra item" : r.kind) : (v[k] ?? ""))}; });
   const total = rows.reduce((t, x) => t + (isFinite(x.num) ? x.num : 0), 0);
   return {cols, rows, st, total: total ? money(total, show) : "", show, base, rates};
 }
@@ -2716,7 +2733,7 @@ function bomPage() {
     : k === "link" && /^https?:/.test(c) ? `<a href="${H(c)}" target="_blank">link</a>`
     : k === "item" && r.parts.length ? `<span class="xref" data-part="${H(r.parts[0])}" title="Open ${H(short(r.parts[0]))}">${H(c)}</span>`
     : k === "status" && !bomEdit ? statusCell(r, i)
-    : k === "where" && r.parts.length ? r.parts.map(q => `<span class="xref mono" data-part="${H(q)}">${H(short(q))}</span>`).join(", ")
+    : k === "where" && r.parts.length ? r.parts.map(q => `<span class="xref" data-part="${H(q)}">${H(placeOf(q))}</span>`).join("<br>")
     : k === "unit_cost" && (r.values || {}).unit_cost ? `<span title="${H(rows.find(x => x.r === r)?.src || "")}">${H(c)}</span>` : H(c);
   const rateNote = LIVE ? `Live market rates${LIVE.stale ? " (offline: last known)" : ""}, ${H(LIVE.source || "")}${LIVE.updated ? `, updated ${H(LIVE.updated.replace(/ \+0000$/, " UTC"))}` : ""}`
     : SERVED ? "Rates not loaded yet: rough defaults" : "Rough default rates (live rates need keel serve)";
@@ -2804,7 +2821,7 @@ function reviewPack() {
     ((M.power || []).length ? sec("Power budget", printTable([["Rail", "Voltage", "Available", "Drawn", "Margin"], ...M.power.map(r => [short(r.name), r.voltages.map(v => v + " V").join(" / ") || "—", r.capacity === null ? "—" : r.capacity + " A", r.load + " A", r.capacity ? `${((1 - r.load / r.capacity) * 100).toFixed(0)}%` : "—"])])) : "") +
     sec("Decisions", printTable([["No.", "Decision", "Status", "Why"], ...M.decisions.map(d => [d.num, `${d.title}: ${d.decision}`, d.status, d.why])])) +
     sec("Bill of materials", printTable([b.cols.map(c => c[1]), ...b.rows.map(x => x.cells), b.cols.map(c => c[0] === "item" ? "Total" : c[0] === "total" ? b.total : "")])) +
-    ((M.problems.length + M.gaps.length) ? sec("Open problems and review questions", printTable([["Kind", "Text"], ...M.problems.map(p => ["model problem", p]), ...M.gaps.map(g => [g.kind, g.text])])) : ""));
+    ((M.problems.length + M.gaps.length) ? sec("Open problems and review questions", printTable([["Kind", "Text"], ...M.problems.map(p => ["model problem", say(p)]), ...M.gaps.map(g => [g.kind, say(g.text)])])) : ""));
 }
 
 // ------------------------------------------------------------------ setup
@@ -2908,8 +2925,8 @@ function setupPage() {
       <td class="acts"><button class="act" data-form="assembly" data-code="${H(a.code)}">Edit</button> <button class="act dz" data-form="assembly_delete" data-code="${H(a.code)}">Delete</button></td></tr>`).join("")}</table>` : ""}</div>
   <div class="panel"><h3>Boards <span class="chip">${st.boards.length}</span><span style="flex:1"></span><button class="newbtn" data-form="board" ${boxSubs().length ? "" : "disabled title='Add a subsystem first'"}>+ Board</button></h3>
     <div class="dsub" style="margin-bottom:8px">Microcontrollers with a CubeMX project. Each points at its own <span class="mono">.ioc</span> file; its pins, buses, timers and clock settings are read from there on every rebuild. Computers without an .ioc (a Raspberry Pi) are ordinary parts: add them in the System views with Edit.</div>
-    ${st.boards.length ? `<table class="stab"><tr><th>Name</th><th>.ioc file</th><th>Placed in</th><th></th></tr>${st.boards.map(b => `<tr><td class="mono"><b>${H(b.name)}</b></td><td class="mono" style="font-size:12px">${H(b.ioc)}</td>
-      <td>${b.placed.map(p => `<span class="chip" data-part="${H(p)}">${H(short(p))}</span>`).join(" ") || `<span class="warnline">not placed</span>`}</td>
+    ${st.boards.length ? `<table class="stab"><tr><th>Name</th><th>.ioc file</th><th>Placed in</th><th></th></tr>${st.boards.map(b => `<tr><td><b>${H(b.placed[0] ? short(b.placed[0]) : b.name)}</b></td><td class="mono" style="font-size:12px">${H(b.ioc)}</td>
+      <td>${b.placed.map(p => `<span class="chip" data-part="${H(p)}">${H((M.parts[p] || {}).subsystem || short(p))}</span>`).join(" ") || `<span class="warnline">not placed</span>`}</td>
       <td class="acts"><button class="act" data-form="board_ioc" data-name="${H(b.name)}">Change .ioc</button> <button class="act dz" data-form="board_remove" data-name="${H(b.name)}">Remove</button></td></tr>`).join("")}</table>`
       : `<div class="dsub">No boards yet.${st.ioc_candidates.length ? ` Found ${st.ioc_candidates.length} .ioc file(s) in the repo.` : " No .ioc files found in the repo."}</div>`}</div>
   <div class="panel"><h3>ROS2 code folders <span class="chip">${st.ros_paths.length}</span><span style="flex:1"></span><button class="act" data-form="ros_paths">Change</button></h3>
