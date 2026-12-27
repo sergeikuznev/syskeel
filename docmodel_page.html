@@ -291,7 +291,7 @@ tr.row:hover td,
 .fld input,.fld select,.fld textarea{width:100%;font:inherit;font-size:13.5px;padding:7px 9px;border:1px solid var(--hair);border-radius:8px;background:var(--bg);color:var(--ink)}
 .fld textarea{min-height:64px;resize:vertical}.fld .warn{color:var(--warn-ink);font-size:12px;margin-top:3px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.opts{border:1px dashed var(--hair);border-radius:10px;padding:10px;margin-bottom:10px}
-.mfoot{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;align-items:center}.mfoot .sp{flex:1}
+.mfoot{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;align-items:center}.mfoot .sp{flex:1}.mfoot .btn.dz{color:var(--crit-ink);border-color:color-mix(in srgb,var(--crit) 55%,var(--hair))}
 .pv{background:var(--sunk);border-radius:8px;padding:10px 12px;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;max-height:320px;overflow:auto}
 .act{font:inherit;font-size:12px;padding:3px 9px;border-radius:7px;border:1px solid var(--hair);background:var(--surface);color:var(--ink);cursor:pointer}.act:hover{border-color:var(--accent);color:var(--accent)}
 .act.dz:hover{border-color:var(--crit);color:var(--crit-ink)}.act:disabled,.newbtn:disabled{opacity:.35;cursor:default;pointer-events:none}
@@ -2188,11 +2188,13 @@ function formSpec(kind, d) {
         html: fld("reason", "Reason", "Required.", area("reason", d.reason || "", "e.g. Replaced by the INA228 on the battery line; per-motor current is not needed")), op: "issue_comment", extra: {number: i.number, then: "not planned"}}; }
     case "issue_delete": { const i = (M.issues || []).find(x => x.number === +d.number);
       return {title: `Delete issue #${i.number}?`, sub: `<b>${H(i.title)}</b><br>This deletes it on GitHub for good: it cannot be undone, and needs admin rights on the repo. To keep the history, close it as <i>Not planned</i> instead.`, html: "", op: "issue_delete", extra: {number: i.number}}; }
-    case "bom_item": { const e = d.index !== undefined ? SET().bom_items[+d.index] : null;
-      return {title: e ? `BOM item: ${e.item}` : "Add a BOM item", sub: "Things that are not parts in the diagram: screws, heat-shrink, zip ties, spare connectors.", html:
-      `<div class="two">${fld("item", "Item", "", inp("item", e?.item || "", "M3x8 socket head screw"))}${fld("qty", "Quantity", "", inp("qty", e?.qty || "1"))}</div>` +
-      `<div class="fld"><label>Details</label>${kvBox(Object.fromEntries(Object.entries(e || {}).filter(([k]) => !["item", "qty", "bom_got", "bom_borrowed"].includes(k))), [...SUGGEST.part.filter(k => k !== "i2c_address" && k !== "quantity"), ...(M.bom?.columns || [])], "pattr", true)}</div>` +
-      (e ? `<label class="act dz" style="display:inline-block"><input type="checkbox" name="delete" style="width:auto"> remove this item</label>` : ""), extra: e ? {index: d.index} : {}}; }
+    case "bom_item": { const e = d.index !== undefined ? SET().bom_items[+d.index] : null, v = k => e?.[k] || "", std = ["part_number", "unit_cost", "supplier", "manufacturer", "link", "notes"];
+      const own = [...new Set([...(M.bom?.columns || []), ...Object.keys(e || {}).filter(k => !["item", "qty", "bom_got", "bom_borrowed"].includes(k))])].filter(k => !std.includes(k));
+      return {title: e ? e.item : "Add a BOM item", sub: "For things that are not in the diagram: screws, heat shrink, zip ties, spares.", html:
+      `<div class="two">${fld("item", "Item", "", inp("item", v("item"), "M3x8 socket head screw"))}${fld("qty", "Quantity", "", inp("qty", e?.qty || "1"))}</div>` +
+      `<div class="two">${fld("part_number", "Part name or number", "", `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}" placeholder="pick from stock, or write">`)}${fld("unit_cost", "Unit cost", "", moneyInp("unit_cost", v("unit_cost")))}</div>` +
+      `<div class="two">${fld("supplier", "Supplier", "", inp("supplier", v("supplier")))}${fld("manufacturer", "Manufacturer", "", inp("manufacturer", v("manufacturer")))}</div>` +
+      fld("link", "Link", "", inp("link", v("link"))) + fld("notes", "Notes", "", inp("notes", v("notes"))) + own.map(c => fld(c, c.replace(/_/g, " "), "", inp(c, v(c)))).join(""), extra: e ? {index: d.index} : {}, del: e ? () => post("api/apply/bom_item", {index: d.index, delete: true}) : null}; }
     case "bom_got": { const r = M.bom.rows[+d.row], n = bomNeed(r), left = n.need - n.got, all = ((STOCK && STOCK.items) || []).filter(i => i.qty !== "0"), same = n.items, rest = all.filter(i => !same.includes(i)), o = i => [stKey(i), itemSay(i)];
       return {title: `Got it: ${r.item}`, sub: `The project needs ${n.need}${n.got ? `, ${n.got} on it already` : ""}.`, narrow: true, html:
       fld("src", "Which one is it?", same.length ? "" : "Nothing in stock has this part number. Pick the piece you are using, or say it is on the project already.", `<select name="src" id="gotsrc"><option value="">pick…</option>${same.length ? `<option disabled>SAME PART</option>${same.map(o).map(([v, t]) => `<option value="${H(v)}">${H(t)}</option>`).join("")}` : ""}<option disabled>NOT FROM STOCK</option><option value="none:">On the project already, personal</option>${owners().map(o => `<option value="${H("none:" + o)}">On the project already, from ${H(o)}</option>`).join("")}${rest.length ? `<option disabled>OTHER STOCK</option>${rest.map(o).map(([v, t]) => `<option value="${H(v)}">${H(t)}</option>`).join("")}` : ""}</select>`) +
@@ -2472,10 +2474,12 @@ function openForm(kind, data = {}) {
   const op = spec.op || kind;
   const m = document.createElement("div"); m.className = "modal";
   m.innerHTML = `<div class="box ${spec.narrow ? "narrow" : spec.wide ? "wide" : ""}"><button class="xbtn" type="button" title="Close (Esc)" aria-label="Close" onclick="this.closest('.modal').remove()">✕</button><h3>${H(spec.title)}</h3><div class="sub">${spec.sub}</div><form id="frm">${spec.html}</form>
-    <div id="pvw" style="display:none"></div><div class="mfoot"><span class="sp dsub" id="fmsg"></span><button class="btn" id="fcancel">Cancel</button><button class="newbtn" id="fgo">Save</button></div></div>`;
+    <div id="pvw" style="display:none"></div><div class="mfoot">${spec.del ? `<button class="btn dz" type="button" id="fdel">Delete</button>` : ""}<span class="sp dsub" id="fmsg"></span><button class="btn" id="fcancel">Cancel</button><button class="newbtn" id="fgo">Save</button></div></div>`;
   document.body.appendChild(m);
   closeOnBackdrop(m);
   $("#fcancel").onclick = () => m.remove();
+  if (spec.del) $("#fdel").onclick = async () => { const b = $("#fdel"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Delete? Press again"; return setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "Delete"; } }, 4000); }
+    b.disabled = true; try { const r = await spec.del(); m.remove(); toast(r.message); await refreshModel(); if (window.syncNow) syncNow(); } catch (e) { b.disabled = false; toast(e.message, true); } };
   const frm = $("#frm");
   { const all = () => [...frm.querySelectorAll("input,textarea,select")].map(x => x.type === "checkbox" ? x.checked : x.value).join("\u0001"); let first = null;  // as it was before the first touch
     ["pointerdown", "keydown", "beforeinput", "focusin"].forEach(e => m.addEventListener(e, () => { first ??= all(); }, true)); m.unsaved = () => first !== null && all() !== first; }
@@ -2542,7 +2546,7 @@ function openForm(kind, data = {}) {
     box.addEventListener("click", ev => { const b = ev.target.closest("[data-plrm]"); if (b) { b.closest(".plrow").remove(); one(); } }); }
   if (kind === "stock_paste") combo(frm.location, () => [{v: "With me", sub: "no box label"}, ...STOCK.locations.map(x => ({v: x.code, sub: x.about}))], () => $("#stpaste").oninput());
   if (kind === "stock_item" || kind === "stock_paste") combo(frm.owner, () => [MINE, ...owners()].map(v => ({v})), () => { if ($("#stpaste")) $("#stpaste").oninput(); });
-  if (kind === "bom_row") combo(frm.part_number, stockPicks);
+  if (kind === "bom_row" || kind === "bom_item") combo(frm.part_number, stockPicks);
   if (kind === "bom_got") $("#gotsrc").addEventListener("change", () => { const r = M.bom.rows[+data.row], i = STOCK && (STOCK.items || []).find(x => stKey(x) === frm.src.value), n = bomNeed(r), w = $("#gotwarn");
     const other = i && !inStock(r).includes(i); w.style.display = other ? "" : "none"; if (other) w.textContent = i.part_number ? `Check the label: this one is ${i.part_number}, the project needs ${r.item}.` : `Check the label: is this really ${r.item}? If you save, stock remembers it as that part.`;
     frm.n.value = i && !stMany(i) ? Math.min(n.need - n.got, +i.qty) : n.need - n.got; });
@@ -2663,6 +2667,8 @@ function openForm(kind, data = {}) {
         if (kind === "stock_item") await stockPrice(body.name, body.size, body.price, !(old && sameMoney(old.price, body.price))); return; }
       if (kind === "bom_got") { await bomTake(body); m.remove(); return; }
       if (kind === "bom_back") { await bomBack(body); m.remove(); return; }
+      if (kind === "bom_item") { const {item, qty, index, ...attrs} = body; attrs.unit_cost = moneyOf(attrs, "unit_cost"); const was = index !== undefined ? SET().bom_items[+index].unit_cost : ""; if (sameMoney(attrs.unit_cost, was)) attrs.unit_cost = was;  // the text in the file stays as it was
+        const res = await post("api/apply/bom_item", {item, qty, attrs, ...(index !== undefined ? {index} : {})}); m.remove(); toast(res.message); await refreshModel(); if (window.syncNow) syncNow(); return; }
       if (kind === "bom_row") { const r = M.bom.rows[+body.row], ch = {}; body.unit_cost = moneyOf(body, "unit_cost"); if (sameMoney(body.unit_cost, bomRaw(r, "unit_cost"))) delete body.unit_cost; Object.entries(body).forEach(([k, v]) => { if (k === "row") return; const was = bomRaw(r, k).trim(), t = (k === "unit_cost" ? samePrice(v, was) : v).trim(); if (t !== was) ch[k] = t; });
         m.remove(); await bomChange(r, ch); return; }
       if (kind === "issue_notplanned") { const why = String(body.reason || "").trim();
