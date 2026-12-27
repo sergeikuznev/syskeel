@@ -1111,7 +1111,8 @@ def cmd_serve(args):
         print(c(f"keel serve: {rel(ROOT) if not in_kit else os.path.relpath(ROOT, top)} is " + ("an example inside the SysKeel repo" if in_kit else "served with --try"), "1"))
         print(f"  Edits go to a scratch copy in {root}, never to this folder: nothing here changes and nothing is committed.")
         print("  The copy starts fresh from this folder every time you run keel serve.\n", flush=True)
-    docserve.serve(root, port=port, push=push, interval=interval, open_browser="--no-open" not in args)
+    docserve.serve(root, port=port, push=push, interval=interval, open_browser="--no-open" not in args,
+                   follow=root == ROOT)  # a scratch copy would lose its edits
 
 
 def scratch_copy(src):

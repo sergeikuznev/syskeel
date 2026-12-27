@@ -1327,6 +1327,8 @@ from the page itself, so other websites cannot post to it.
 
 ## 14. Running the server long-term
 
+After an update of SysKeel's own files the server starts again by itself; the page follows.
+
 The server is one command in a clone of the project, so moving it is easy:
 
 1. On the always-on machine (a lab PC), clone the project, install Python 3.11+

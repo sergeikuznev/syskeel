@@ -52,7 +52,9 @@ def load(path):
     except tomllib.TOMLDecodeError as e:
         raise StockError(f"workshop/stock.toml: {e}")
     items = [{k: str(i.get(k, "")) for k in FIELDS} for i in d.get("item", []) if i.get("name")]
-    locs = [{"code": str(x["code"]), "about": str(x.get("about", "")), "away": bool(x.get("away"))} for x in d.get("location", []) if x.get("code")]
+    for i in items:  # "With me" is no label at all
+        i["location"] = "" if i["location"].strip().lower() == "with me" else i["location"]
+    locs = [{"code": str(x["code"]), "about": str(x.get("about", "")), "away": bool(x.get("away"))} for x in d.get("location", []) if x.get("code") and str(x["code"]).strip().lower() != "with me"]
     return {"items": items, "locations": locs}
 
 
@@ -247,6 +249,8 @@ def _op_location(d, f):
     away = f.get("away") in (True, "true", "on", "1")  # not at your place: a club room, a lab
     if not code:
         raise StockError("The label is required (e.g. A2)")
+    if code.lower() == "with me":
+        raise StockError("With me is what a part without a label says already: pick another label")
     if any(x["code"].lower() == code.lower() and x["code"] != orig for x in d["locations"]):
         raise StockError(f"{code} already exists")
     if not orig:

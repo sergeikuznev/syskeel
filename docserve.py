@@ -1078,12 +1078,52 @@ def html_pdf(html):
         return open(out, "rb").read() if os.path.exists(out) else None
 
 
-def serve(root, port=8765, push=True, interval=60, open_browser=True):
+def _own_code():
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = {}
+    for f in sorted(os.listdir(here)):
+        if f.endswith(".py"):
+            try:
+                st = os.stat(os.path.join(here, f))
+                out[os.path.join(here, f)] = (st.st_mtime_ns, st.st_size)
+            except OSError:
+                pass
+    return out
+
+
+def _restart_when_updated(S):
+    """SysKeel's own files changed (an update): the same command starts again, so the page and the server never differ."""
+    was = last = _own_code()
+    while True:
+        time.sleep(1)
+        now = _own_code()
+        if now == was or now != last:  # nothing new, or still being written
+            last = now
+            continue
+        try:
+            for p in now:
+                with open(p, encoding="utf-8") as fh:
+                    compile(fh.read(), p, "exec")
+        except (SyntaxError, ValueError, OSError) as e:
+            S.note(f"SysKeel was updated, but {e}: still running the old one")
+            was = now
+            continue
+        with S.lock, docstock._lock:  # no edit half done
+            docstock.flush()
+            S.note("SysKeel was updated: starting again")
+            sys.stdout.flush()
+            args = list(getattr(sys, "orig_argv", [sys.executable] + sys.argv))[1:]
+            os.execv(sys.executable, [sys.executable] + args + ([] if "--no-open" in args else ["--no-open"]))
+
+
+def serve(root, port=8765, push=True, interval=60, open_browser=True, follow=True):
     S = Server(root, push=push, interval=interval)
     print(f"keel serve: building the model for {root}", flush=True)
     S.rebuild(force=True)
     threading.Thread(target=S.loop, daemon=True).start()
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(S))
+    if follow and os.name == "posix":
+        threading.Thread(target=_restart_when_updated, args=(S,), daemon=True).start()
     if open_browser:
         import webbrowser
         threading.Timer(0.5, lambda: webbrowser.open(f"http://127.0.0.1:{port}/")).start()
