@@ -135,7 +135,7 @@ def _clean(f):
         raise StockError("What is it? The name is required")
     i["size"], i["location"], i["qty"], i["category"] = size_of(i["size"]), place(i["location"]), qty_of(i["qty"] or "0"), i["category"] or "Other"
     i["owner"] = i["owner"].replace(",", " ").strip()  # empty: yours; else whose it is (a club, a lab)
-    if i["owner"].lower() in ("mine", "me", "my stock"):
+    if i["owner"].lower() in ("personal", "mine", "me", "my stock"):
         i["owner"] = ""
     if i["location"].lower() == "with me":
         i["location"] = ""

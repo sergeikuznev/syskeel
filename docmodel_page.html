@@ -2188,11 +2188,11 @@ function formSpec(kind, d) {
       (e ? `<label class="act dz" style="display:inline-block"><input type="checkbox" name="delete" style="width:auto"> remove this item</label>` : ""), extra: e ? {index: d.index} : {}}; }
     case "bom_got": { const r = M.bom.rows[+d.row], n = bomNeed(r), left = n.need - n.got, all = ((STOCK && STOCK.items) || []).filter(i => i.qty !== "0"), same = n.items, rest = all.filter(i => !same.includes(i)), o = i => [stKey(i), itemSay(i)];
       return {title: `Got it: ${r.item}`, sub: `The project needs ${n.need}${n.got ? `, ${n.got} on it already` : ""}.`, narrow: true, html:
-      fld("src", "Which one is it?", same.length ? "" : "Nothing in stock has this part number. Pick the piece you are using, or say it is on the project already.", `<select name="src" id="gotsrc"><option value="">pick…</option>${same.length ? `<option disabled>SAME PART</option>${same.map(o).map(([v, t]) => `<option value="${H(v)}">${H(t)}</option>`).join("")}` : ""}<option disabled>NOT FROM STOCK</option><option value="none:">On the project already, mine</option>${owners().map(o => `<option value="${H("none:" + o)}">On the project already, from ${H(o)}</option>`).join("")}${rest.length ? `<option disabled>OTHER STOCK</option>${rest.map(o).map(([v, t]) => `<option value="${H(v)}">${H(t)}</option>`).join("")}` : ""}</select>`) +
+      fld("src", "Which one is it?", same.length ? "" : "Nothing in stock has this part number. Pick the piece you are using, or say it is on the project already.", `<select name="src" id="gotsrc"><option value="">pick…</option>${same.length ? `<option disabled>SAME PART</option>${same.map(o).map(([v, t]) => `<option value="${H(v)}">${H(t)}</option>`).join("")}` : ""}<option disabled>NOT FROM STOCK</option><option value="none:">On the project already, personal</option>${owners().map(o => `<option value="${H("none:" + o)}">On the project already, from ${H(o)}</option>`).join("")}${rest.length ? `<option disabled>OTHER STOCK</option>${rest.map(o).map(([v, t]) => `<option value="${H(v)}">${H(t)}</option>`).join("")}` : ""}</select>`) +
       `<div class="warnline" id="gotwarn" style="display:none;margin:-4px 0 10px"></div>` + fld("n", "How many", "", `<input name="n" inputmode="numeric" value="${left}">`), extra: {row: d.row}}; }
     case "bom_back": { const r = M.bom.rows[+d.row], on = onProject(r), its = inStock(r).filter(i => on[i.owner || ""]), who = Object.keys(on), one = !its.length && who.length === 1;
       return {title: `Undo: ${r.item}`, sub: `${bomNeed(r).got} on the project now.`, narrow: true, html:
-      (one ? "" : fld("src", "Where does it go?", "", `<select name="src"><option value="">pick…</option>${its.map(i => `<option value="${H(stKey(i))}">Back in stock: ${H(itemSay(i))}</option>`).join("")}${who.map(o => `<option value="${H("none:" + o)}">Off the project, not into stock${who.length > 1 || o ? `: ${H(o || "mine")}` : ""}</option>`).join("")}</select>`)) +
+      (one ? "" : fld("src", "Where does it go?", "", `<select name="src"><option value="">pick…</option>${its.map(i => `<option value="${H(stKey(i))}">Back in stock: ${H(itemSay(i))}</option>`).join("")}${who.map(o => `<option value="${H("none:" + o)}">Off the project, not into stock${who.length > 1 || o ? `: ${H(o || "personal")}` : ""}</option>`).join("")}</select>`)) +
       fld("n", "How many", "", `<input name="n" inputmode="numeric" value="${who.length > 1 ? 1 : bomNeed(r).got}">`), extra: one ? {row: d.row, src: "none:" + who[0]} : {row: d.row}}; }
     case "bom_row": { const r = M.bom.rows[+d.row], v = k => bomRaw(r, k), n = r.parts.length;
       return {title: r.item, sub: n > 1 ? `Saved on all ${n} parts of this row: ${H(r.parts.map(short).join(", "))}.` : `In the model as ${H(placeOf(r.parts[0]))}.`, html:
@@ -2488,8 +2488,8 @@ function openForm(kind, data = {}) {
     $("#addstep").onclick = addStep; addStep();
     $("#steps").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches("[data-st]")) { ev.preventDefault(); addStep(); } });
   }
-  const stHas = x => STOCK.items.find(i => stKey(i) === stKey({...x, owner: ($("#stpown").value.trim() || MINE).toLowerCase() === "mine" ? "" : $("#stpown").value}));
-  const stSame = x => STOCK.items.find(i => stPart(i) === stPart({...x, owner: ($("#stpown").value.trim() || MINE).toLowerCase() === "mine" ? "" : $("#stpown").value}));
+  const stHas = x => STOCK.items.find(i => stKey(i) === stKey({...x, owner: /^(personal|mine)?$/i.test($("#stpown").value.trim()) ? "" : $("#stpown").value}));
+  const stSame = x => STOCK.items.find(i => stPart(i) === stPart({...x, owner: /^(personal|mine)?$/i.test($("#stpown").value.trim()) ? "" : $("#stpown").value}));
   if (kind === "stock_paste") stCatOf = {};
   if ($("#stpaste")) $("#stprev").addEventListener("change", ev => { const x = ev.target; if (x.dataset.pcat !== undefined) stCatOf[x.dataset.pcat] = x.value; });
   if ($("#stpaste")) $("#stploc").oninput = $("#stpaste").oninput = () => { const p = stPlaced(stParse($("#stpaste").value), $("#stploc").value);
@@ -2751,7 +2751,7 @@ async function bomGot(r, who, by) {  // `by` more (or fewer) of that owner's on 
   const on = onProject(r); on[who] = (on[who] || 0) + by; const {"": mine = 0, ...lent} = on, n = Object.values(on).reduce((a, b) => a + b, 0);
   await post("api/apply/bom_edit", {changes: [{...rowRef(r), field: "got", value: String(n), borrowed: lent}]}); await refreshModel(); if (view === "bom") bomPage(); if (window.syncNow) syncNow(); }
 // whose a part is: empty is yours, else a club or a lab that lends it
-const MINE = "Mine", owners = () => [...new Set(["Engineering club", ...((STOCK && STOCK.items) || []).map(i => i.owner), ...(M.bom?.rows || []).flatMap(r => Object.keys(r.borrowed || {}))].filter(Boolean))];
+const MINE = "Personal", owners = () => [...new Set(["Engineering club", ...((STOCK && STOCK.items) || []).map(i => i.owner), ...(M.bom?.rows || []).flatMap(r => Object.keys(r.borrowed || {}))].filter(Boolean))];
 const onProject = r => { const got = bomNeed(r).got, out = {}; let left = got; Object.entries(r.borrowed || {}).forEach(([k, n]) => { const c = Math.min(left, n); if (c) out[k] = c; left -= c; }); return left ? {"": left, ...out} : out; };  // {owner: how many}, "" is yours
 const plRow = i => `<div class="plrow"><input data-pl autocomplete="off" value="${H(i.location || "With me")}" placeholder="where"><input data-pc autocomplete="off" value="${H(i.qty)}" placeholder="7 or >10"><button class="act dz" type="button" data-plrm title="Not there any more">✕</button></div>`;  // one place of a part, in its form
 const itemSay = i => `${stTitle(i)}${i.part_number && pnKey(i.part_number) !== pnKey(i.name) ? ` (${i.part_number})` : ""} · ${i.qty} ${i.location ? `in ${i.location}` : "with me"}${i.owner ? `, from ${i.owner}` : ""}`;
@@ -2772,7 +2772,7 @@ async function bomBack(f) {  // the way back from "Got it": off the project, int
   if (!f.src) throw new Error("Pick which one it is first");
   const gone = f.src.startsWith("none:"), i = gone ? null : STOCK.items.find(x => stKey(x) === f.src), who = gone ? f.src.slice(5) : i && i.owner || "", on = onProject(r)[who] || 0;
   if (!gone && !i) throw new Error("That item is not in stock any more: reload the page");
-  if (n > on) throw new Error(`Only ${on} ${who ? `from ${who}` : "of yours"} on the project`);
+  if (n > on) throw new Error(`Only ${on} ${who ? `from ${who}` : "of your own"} on the project`);
   await bomGot(r, who, -n); if (i && !stMany(i)) await stDo("qty", {key: stKey(i), qty: String((+i.qty || 0) + n)}); if (view === "bom") bomPage();
   toast(gone ? `${n} × ${r.item}: to buy again` : `${n} × ${r.item}: back in stock`); }
 // a price in a form: the currency from the BOM's list, then the number
@@ -2993,7 +2993,7 @@ function stockPage() {
   const whose = lends.length > 0;  // the column: only when something is not yours
   const mine = all.filter(i => !i.owner), lent = all.filter(i => i.owner && !away(i) && i.qty !== "0"), far = all.filter(away);
   const onRover = (M.bom?.rows || []).filter(r => bomNeed(r)).flatMap(r => Object.entries(onProject(r)).filter(([k]) => k).map(([k, n]) => `${n} × ${r.item}${lends.length > 1 ? ` (${k})` : ""}`));
-  const TABS = [["all", "All", stCount(all)], ...(lends.length || roots.length || onRover.length ? [["mine", "Mine", stCount(mine)], ["lent", "Borrowed", stCount(lent)]] : []), ...(roots.length ? [["far", roots.length === 1 ? `At ${roots[0]}` : "Elsewhere", stCount(far)]] : []), ["low", "Running low", stCount(low)], ["grid", "Fasteners", stCount(scr)], ["loc", "Locations", STOCK.locations.length]];
+  const TABS = [["all", "All", stCount(all)], ...(lends.length || roots.length || onRover.length ? [["mine", MINE, stCount(mine)], ["lent", "Borrowed", stCount(lent)]] : []), ...(roots.length ? [["far", roots.length === 1 ? `At ${roots[0]}` : "Elsewhere", stCount(far)]] : []), ["low", "Running low", stCount(low)], ["grid", "Fasteners", stCount(scr)], ["loc", "Locations", STOCK.locations.length]];
   if (!TABS.some(t => t[0] === stTab)) stTab = "all";
   const vis = ({low, mine, lent, far}[stTab] || all).filter(i => (!stCat || i.category === stCat) && (!stLoc || i.location.toLowerCase() === stLoc.toLowerCase()) && (!stOwn || stTab === "mine" || i.owner === stOwn) && hit(i));
   const nat = (a, b) => a.localeCompare(b, undefined, {numeric: true}), ord = c => { const k = ST_CATS.indexOf(c); return k < 0 ? 99 : k; };

@@ -1072,9 +1072,9 @@ so two robots see the same drawer. **Start a stock list** makes it.
   When the pile gets small, press **−** and type what is left.
 - **Where.** A label such as `A2` that you also write on the box; the *Where* filter shows one box. **Locations** lists the labels and what each one is.
   No label means it is *With me*.
-- **Whose it is.** *Mine*, or who lends it: a club, a lab. Pick or write your own.
+- **Whose it is.** *Personal*, or who lends it: a club, a lab. Pick or write your own.
 - **Not at my place.** A tick on a location, e.g. `Uni` for the club room. It covers `Uni C3` too.
-- **Mine | Borrowed | At Uni.** These tabs appear with the first borrowed part or the first such location.
+- **Personal | Borrowed | At Uni.** These tabs appear with the first borrowed part or the first such location.
   *Borrowed* is what is in your boxes and has to go back; under it, what is on the project.
 - **Several places.** Half with you, half at home? It stays one part: press **Edit**, then **+ Place**, and write how many
   are in each. The list shows the places under each other and the total. Moving some is changing the numbers.
