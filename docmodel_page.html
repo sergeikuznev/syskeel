@@ -2931,7 +2931,7 @@ function reviewPack() {
 // ------------------------------------------------------------------ setup
 // ------------------------------------------------------------------ stock: what is in the workshop, shared by every project
 let stq = "", stTab = "all", stCat = "", stLoc = "", stOwn = "";  // stOwn: whose, "" is everyone's
-const ST_CATS = ["Fasteners", "Connectors", "Wire", "Components", "Sensors", "Boards", "Actuators", "Power", "Mechanical", "Tools", "Other"];
+const ST_CATS = ["Fasteners", "Connectors", "Wire", "Components", "Sensors", "Boards", "Actuators", "Power", "Mechanical", "Consumables", "Tools", "Other"];
 const stCats = () => [...new Set([...ST_CATS, ...((STOCK && STOCK.items) || []).map(i => i.category)])];
 const stTitle = i => [i.name, i.size].filter(Boolean).join(" ");
 const stKey = i => [i.name, i.size, i.location, i.owner].map(x => String(x || "").trim().toLowerCase()).join("|");
@@ -2955,15 +2955,16 @@ function stParse(text) {
   const HEADS = [[/\bbutton\b/i, "Button head screw"], [/countersunk|\bcsk\b|\bflat\b(?=.*(head|screw|cross|phil))/i, "Countersunk screw"], [/\bpan\b/i, "Pan head screw"], [/\bsocket\b|\bshcs\b/i, "Socket head screw"], [/\bhex(agon)?\b/i, "Hex head screw"]],
     PLAIN = [[/^(lock\s?nuts?|nyloc( nuts?)?)$/i, "Lock nut"], [/^(hex(agon)? )?nuts?$/i, "Nut"], [/^((flat|plain) )?washers?$/i, "Washer"], [/^(heat.?set )?inserts?$/i, "Heat-set insert"], [/^standoffs?$/i, "Standoff"]],  // only these words and nothing else: a nylon nut is not a nut
     SAID = /^(socket|shcs|button|pan|countersunk|csk|flat|hex|hexagon|head|cap|screws?|bolts?|cross|phill?ips|ph\d?|torx)$/i;
-  const CAT = [["Connectors", /xt[36]0|jst|connector|terminal|header|dupont|plug|lug|ferrule/i], ["Wire", /\bwire|\bawg\b|cable|heat.?shrink/i], ["Sensors", /^ina\d|^mt\d|^icm|^mpu|^bme|^bmp|^as5|sensor|encoder|\bimu\b|lidar|\btof\b|thermistor|camera/i],
+  const CAT = [["Consumables", /\blabels?\b(?! printer| maker)|\b(tape|paste|glue|epoxy|flux|grease|superglue)\b|\bsolder\b(?! (iron|station))|thread.?lock|loctite|(zip|cable).?ties?\b|isopropyl|\bipa\b/i], ["Connectors", /xt[36]0|jst|connector|terminal|header|dupont|plug|lug|ferrule/i], ["Wire", /\bwire|\bawg\b|cable|heat.?shrink/i], ["Sensors", /^ina\d|^mt\d|^icm|^mpu|^bme|^bmp|^as5|sensor|encoder|\bimu\b|lidar|\btof\b|thermistor|camera/i],
     ["Boards", /stm32|esp32|arduino|raspberry|pico|teensy|\bboard\b|lora|sx12/i], ["Actuators", /motor|servo|stepper/i], ["Power", /buck|boost|regulator|battery|charger|ams1117|\bbms\b|fuse|breaker|contactor|relay/i], ["Components", /resistor|capacitor|diode|\bled\b|transistor|mosfet|1n\d{4}|\d(k|ohm|Ω|uf|nf|pf)\b/i], ["Mechanical", /bearing|shaft|pulley|belt|gear|spring/i]];
   let cat = ""; const out = [];
-  String(text || "").split("\n").forEach(raw => { const line = raw.trim().replace(/\s+/g, " "); if (!line) return;
+  String(text || "").split("\n").forEach(raw => { const line = raw.trim().replace(/\s+/g, " ").replace(/(\d) [x×] (?=\d)/gi, "$1x").replace(/(\d) mm\b/gi, "$1mm"); if (!line) return;
     if (line.startsWith("#")) { const c = line.replace(/^#+\s*/, ""); cat = stCats().find(x => x.toLowerCase() === c.toLowerCase()) || c; return; }
     const w = line.split(" "); let q = -1; w.forEach((t, i) => { if (i && /^(>\s?\d+|\d+\+?|x\d+|\d+(pcs?|x))$/i.test(t)) q = i; });
     if (q < 0) return out.push({line, error: "how many? e.g. " + line + " 5"});
     const n = w[q].match(/\d+/)[0], qty = /^>|\+$/.test(w[q]) ? `>${+n}` : String(+n), before = w.slice(0, q), loc = w.slice(q + 1).join(" ");
-    const si = before.findIndex(t => M_SIZE.test(t)), size = si < 0 ? "" : before[si].replace(M_SIZE, (_, a, b, c) => `M${a}${b ? "x" + b : ""}${c ? "x" + c : ""}`), rest = before.filter((_, i) => i !== si).join(" ");
+    const si = before.findIndex(t => M_SIZE.test(t)), whole = before.join(" ").toLowerCase(), listed = STOCK.items.some(i => !i.size && i.name.toLowerCase() === whole),  // a part saved with its size in the name stays that part
+      mi = si >= 0 || listed ? -1 : before.findIndex(t => /^[ø⌀]?\d+(\.\d+)?([x×*]\d+(\.\d+)?){0,2}mm$/i.test(t)), size = mi >= 0 ? before[mi].replace(/mm$/i, " mm").replace(/[×*]/g, "x") : si < 0 ? "" : before[si].replace(M_SIZE, (_, a, b, c) => `M${a}${b ? "x" + b : ""}${c ? "x" + c : ""}`), rest = before.filter((_, i) => i !== si && i !== mi).join(" ");
     const drive = si < 0 ? "" : /\bcross\b|\bphill?ips\b|\bph\d?\b/i.test(rest) ? "cross" : /\btorx\b/i.test(rest) ? "Torx" : "", mine = STOCK.items.find(i => i.name.toLowerCase() === rest.toLowerCase()),
       other = /\b(nyloc|lock\s?nuts?|nuts?|washers?|inserts?|standoffs?|spacers?|rods?)\b/i.test(rest), known = si >= 0 && (other ? PLAIN : HEADS).find(([re]) => re.test(rest)), more = rest.split(/[\s,]+/).filter(t => t && !SAID.test(t)).join(" "),
       head = mine ? mine.name : known ? (other ? known[1] : [known[1], drive, more].filter(Boolean).join(", ")) : drive && !other && !more ? `Screw, ${drive}` : "";  // a word it does not know stays in the name
