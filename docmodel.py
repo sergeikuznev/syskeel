@@ -214,7 +214,7 @@ def parse_ioc(path, board):
     ips = sorted({v for k, v in kv.items() if re.match(r"Mcu\.IP\d+$", k)})
     pins = {}  # pin -> {signal, label}
     for k, v in kv.items():
-        m = re.match(r"^(P[A-K]\d+)(?: - [^.]+)?\.(Signal|GPIO_Label)$", k)
+        m = re.match(r"^(P[A-K]\d+)(?:\s*-[^.]+)?\.(Signal|GPIO_Label)$", k)
         if m:
             pins.setdefault(m.group(1), {})[m.group(2)] = v
     ports, used = [], set()
