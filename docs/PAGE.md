@@ -348,10 +348,10 @@ polarity and phase, and derived facts such as *SPI mode 3*.
 **+ Part** and **Edit part** open the same form:
 
 1. **Subsystem**.
-2. **Name**, below it.
+2. **Name**: what you call it, e.g. `Raspberry Pi`. The name used in the model file
+   (`raspberry_pi`) is made from it, and wires follow when you rename the part.
 3. **Kind** (section 3).
-4. **What it is**: part number or one line.
-5. **Details**: named fields with a value (below). **+ Field** adds any field.
+4. **Details**: named fields with a value (below), such as the part number. **+ Field** adds any field.
 
 Further down, **Ports**: a name and a type each, with **Details** for each
 port. **+ Port** adds one; *Missing a type? Add one* opens the port type form

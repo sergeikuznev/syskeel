@@ -720,6 +720,8 @@ def op_part(cfg, A, f, ctx):
     tn = A["top"]["name"]
     orig = split_path(tn, f.get("orig"))
     parent = split_path(tn, f.get("parent"))
+    if not str(f.get("name") or "").strip():
+        raise EditError("Give the part a name")
     name = check_name(f.get("name"), "Part name")
     pnode = node(A, parent) if parent else None
     if pnode is None:
