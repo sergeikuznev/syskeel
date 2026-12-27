@@ -1301,7 +1301,7 @@ function rosDrag(svg, root) {  // drag node → computer / node / topic, topic �
     ev.stopPropagation(); ev.preventDefault(); dragged = false; st = {src, x0: ev.clientX, y0: ev.clientY, p: at(ev), line: null};
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); }, true);
 }
-const rosRow = (io, t = {}) => `<div class="prow" style="grid-template-columns:1fr 1.2fr auto"><input name="${io}_topic[]" value="${H(t.topic || "")}" placeholder="topic, e.g. /cmd_vel" list="dltopics"><input name="${io}_type[]" value="${H(t.type && t.type !== "?" ? t.type : "")}" placeholder="type, e.g. geometry_msgs/msg/Twist" list="dltypes"><button class="act dz" type="button" data-rm>✕</button></div>`;
+const rosRow = (io, t = {}) => `<div class="prow" style="grid-template-columns:1fr 1.2fr auto"><input name="${io}_topic[]" value="${H(t.topic || "")}" placeholder="topic, e.g. /cmd_vel" data-dl="dltopics"><input name="${io}_type[]" value="${H(t.type && t.type !== "?" ? t.type : "")}" placeholder="type, e.g. geometry_msgs/msg/Twist" data-dl="dltypes"><button class="act dz" type="button" data-rm>✕</button></div>`;
 const rosLists = () => `<datalist id="dltopics">${M.topics.map(t => `<option value="${H(t.topic)}">`).join("")}</datalist><datalist id="dltypes">${[...new Set([...M.topics.flatMap(t => t.types).filter(t => t !== "?"),
   "geometry_msgs/msg/Twist", "geometry_msgs/msg/PoseStamped", "nav_msgs/msg/Odometry", "sensor_msgs/msg/Imu", "sensor_msgs/msg/LaserScan", "sensor_msgs/msg/Image", "sensor_msgs/msg/Joy", "sensor_msgs/msg/BatteryState", "sensor_msgs/msg/NavSatFix", "std_msgs/msg/String", "std_msgs/msg/Float32", "std_msgs/msg/Float32MultiArray", "std_msgs/msg/Bool", "tf2_msgs/msg/TFMessage"])].map(t => `<option value="${H(t)}">`).join("")}</datalist>`;
 function hostWires(a, b) { const on = (p, h) => p === h || p.startsWith(h + ".");
@@ -2009,11 +2009,14 @@ function combo(x, options, picked = () => {}) {
     const r = x.getBoundingClientRect(), h = Math.min(m.scrollHeight, 300), below = innerHeight - r.bottom > h + 8; Object.assign(m.style, {left: r.left + "px", top: (below ? r.bottom + 4 : r.top - h - 4) + "px", minWidth: r.width + "px"});
     m.onpointerdown = ev => ev.preventDefault(); m.querySelectorAll(".ci").forEach(c => c.onclick = () => take(os[+c.dataset.i])); m.os = os; };
   const take = o => { x.value = o.v; close(); picked(o); };
-  x.addEventListener("focus", () => open(true)); x.addEventListener("click", () => { if (!m) open(true); }); x.addEventListener("input", () => open(false)); x.addEventListener("blur", close);
+  x.addEventListener("focus", () => open(true)); x.addEventListener("click", () => { if (!m) open(true); }); x.addEventListener("input", ev => { if (ev.detail !== "picked") open(false); }); x.addEventListener("blur", close);
   x.addEventListener("keydown", ev => { if (!m) return; if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); close(); }
     else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); const cs = [...m.querySelectorAll(".ci")]; k = Math.max(0, Math.min(cs.length - 1, k + (ev.key === "ArrowDown" ? 1 : -1))); cs.forEach((c, i) => c.classList.toggle("kb", i === k)); cs[k].scrollIntoView({block: "nearest"}); }
     else if (ev.key === "Enter" && k >= 0) { ev.preventDefault(); ev.stopPropagation(); take(m.os[k]); } });
 }
+// a field with data-dl="id" offers the options of that datalist in this page's own menu, never the browser's
+document.addEventListener("focusin", ev => { const x = ev.target; if (!x.matches?.("input[data-dl]") || x.dataset.combo) return; x.dataset.combo = "1"; x.autocomplete = "off";
+  combo(x, () => [...(document.getElementById(x.dataset.dl)?.options || [])].map(o => ({v: o.value})), () => x.dispatchEvent(new CustomEvent("input", {bubbles: true, detail: "picked"}))); });
 const bomPicks = () => (M.bom?.rows || []).filter(r => ["part", "extra"].includes(r.kind)).map(r => ({v: (r.values || {}).part_number || r.item, sub: `needs ${r.qty}`, r}));
 const stockPicks = () => { const seen = new Set(); return ((STOCK && STOCK.items) || []).map(i => ({v: i.part_number || stTitle(i), sub: `${i.part_number && i.part_number !== i.name ? stTitle(i) + " · " : ""}${i.qty} in stock`, i})).filter(o => !seen.has(o.v) && seen.add(o.v)); };
 const STCAT_OF = {Compute: "Boards", Sensing: "Sensors", Actuation: "Actuators", Power: "Power", Comms: "Boards", Interconnect: "Connectors", Safety: "Power"};
@@ -2024,7 +2027,7 @@ function typeOpts(v) {
 }
 const SUGGEST = {part: ["part_number", "manufacturer", "supplier", "link", "unit_cost", "quantity", "i2c_address", "fuse", "notes"],
   Power: ["voltage", "max_current", "current", "v_min", "v_max"], I2cBus: ["address", "pins"], wire: ["gauge", "ampacity", "length", "connector", "cable", "notes"], port: ["pins", "notes"]};
-const kvRow = (k = "", v = "", list = "", ph = "") => `<div class="kvr"><input data-k placeholder="${H(ph || "field")}" value="${H(k)}" ${list && !list.startsWith("nolist") ? `list="${list}"` : ""}><input data-v placeholder="value" value="${H(v)}"><button class="act dz" type="button" data-rmkv>✕</button></div>`;
+const kvRow = (k = "", v = "", list = "", ph = "") => `<div class="kvr"><input data-k placeholder="${H(ph || "field")}" value="${H(k)}" ${list && !list.startsWith("nolist") ? `data-dl="${list}"` : ""} autocomplete="off"><input data-v placeholder="value" value="${H(v)}"><button class="act dz" type="button" data-rmkv>✕</button></div>`;
 const WIRE_C = {red: "#d8392b", black: "#1e1e1e", white: "#f1f1f1", yellow: "#f3c51b", green: "#2ea84a", blue: "#2f6fe2"};
 const WIRE_OPTS = ["", "red", "black", "white", "white/black", "yellow", "yellow/black", "green", "green/black", "blue", "blue/black"];
 const WIRE_NAME = v => v ? v.replace("/black", " with black stripe") : "default colour";
@@ -2066,7 +2069,7 @@ const prow = (q = {}, locked = false, wire = null) => { const far = wire && q.na
   <div class="pattrs" style="display:none;grid-column:1/-1">${kvBox(Object.fromEntries(Object.entries(q.attrs || {}).filter(([k]) => k !== "kicad")), portSugg(q.type))}</div></div>`; };
 const folderInput = (name, val) => { const id = "fl" + Math.random().toString(36).slice(2, 7), L = SET().library || {};
   const opts = [...new Set([...(L.recent || []), ...(L.folders || []).map(f => f.path)])];
-  return `<div style="display:flex;gap:8px"><input name="${name}" list="${id}" value="${H(val)}" placeholder="e.g. docs/model/parts or ~/robotics/parts" autocomplete="off" style="flex:1"><button class="btn" type="button" onclick="pickFolder(this.previousElementSibling)">Browse…</button></div><datalist id="${id}">${opts.map(o => `<option value="${H(o)}">`).join("")}</datalist>`; };
+  return `<div style="display:flex;gap:8px"><input name="${name}" data-dl="${id}" value="${H(val)}" placeholder="e.g. docs/model/parts or ~/robotics/parts" autocomplete="off" style="flex:1"><button class="btn" type="button" onclick="pickFolder(this.previousElementSibling)">Browse…</button></div><datalist id="${id}">${opts.map(o => `<option value="${H(o)}">`).join("")}</datalist>`; };
 async function pickFolder(input) {
   try { toast("Choose the folder in the window that opened…"); const r = await post("api/pick_folder", {}); if (r.path) { input.value = r.path; input.dispatchEvent(new Event("input")); } }
   catch (e) { toast(e.message, true); } }
@@ -2091,7 +2094,7 @@ function formSpec(kind, d) {
       `<div class="two">${fld("name", "What", "", inp("name", v("name"), "Socket head screw"))}${fld("size", "Size", "", inp("size", v("size"), "M3x12"))}</div>` +
       fld("part_number", "Part number", "Pick it from this project, so its BOM knows you have it, or write your own.", `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}" placeholder="INA240A1">`) +
       `<div class="two">${fld("qty", "How many", "A number, or >10 for more than 10.", inp("qty", v("qty"), "7 or >10"))}${fld("low", "Warn below", "Optional.", inp("low", v("low"), "10"))}</div>` +
-      fld("category", "Category", "", `<input name="category" value="${H(v("category"))}" placeholder="Fasteners" list="stcats"><datalist id="stcats">${stCats().map(c => `<option value="${H(c)}">`).join("")}</datalist>`) +
+      fld("category", "Category", "", `<input name="category" value="${H(v("category"))}" placeholder="Fasteners" data-dl="stcats"><datalist id="stcats">${stCats().map(c => `<option value="${H(c)}">`).join("")}</datalist>`) +
       fld("owner", "Whose it is", "Yours, or a club or lab that lends it. Pick or write your own.", `<input name="owner" class="combo" autocomplete="off" value="${H(v("owner") || MINE)}">`) +
       `<div class="two">${fld("location", "Where it is", i ? "Pick another place to move it." : "With me, or the label on the box.", `<input name="location" class="combo" autocomplete="off" value="${H(v("location") || "With me")}">`)}<div id="stmv" style="display:none">${fld("move", "How many to move", "Empty: all of them.", inp("move", "", i ? `all ${i.qty}` : ""))}</div></div>` +
       `<details class="fld" ${["link", "price", "notes"].some(v) ? "open" : ""}><summary class="dsub">Link, price, notes</summary>${fld("link", "Link", "", inp("link", v("link")))}${fld("price", "Price", "", inp("price", v("price"), "RM 6"))}${fld("notes", "Notes", "", inp("notes", v("notes")))}</details>`,
@@ -2218,7 +2221,7 @@ function formSpec(kind, d) {
     case "ros_topic": { const nodes = M.nodes.map(n => [n.name, n.name]);
       return {title: "New topic", sub: "Pick who publishes and who subscribes now, or leave both as nobody and connect it later from its ● handle. Dashed until it is in the code.", html: rosLists() +
       `<div class="two">${fld("from", "Published by", "", sel("from", nodes, d.from || "", "nobody yet"))}${fld("to", "Subscribed by", "", sel("to", nodes, d.to || "", "nobody yet"))}</div>` +
-      fld("topic", "Topic", "An existing topic keeps its message type.", `<input name="topic" list="dltopics" placeholder="/cmd_vel" autocomplete="off" oninput="const t = M.topics.find(x => x.topic === this.value.trim()); if (t && t.types[0] !== '?') { this.form.type.value = t.types[0]; }">`) + fld("type", "Message type", "", `<input name="type" list="dltypes" placeholder="geometry_msgs/msg/Twist" autocomplete="off">`)}; }
+      fld("topic", "Topic", "An existing topic keeps its message type.", `<input name="topic" data-dl="dltopics" placeholder="/cmd_vel" autocomplete="off" oninput="const t = M.topics.find(x => x.topic === this.value.trim()); if (t && t.types[0] !== '?') { this.form.type.value = t.types[0]; }">`) + fld("type", "Message type", "", `<input name="type" data-dl="dltypes" placeholder="geometry_msgs/msg/Twist" autocomplete="off">`)}; }
     case "kind": { const k = d.key ? PKINDS.find(x => x[0] === d.key) : null;
       return {title: k ? `Kind ${k[0]}` : "New part kind", sub: "Parts of this kind get its colour in the diagrams.", narrow: true, html:
       fld("key", "Key", k && k[0] === "other" ? "The fallback kind; its key stays." : "Short, lower case, e.g. camera. Parts store it as their kind.", inp("key", k ? k[0] : "", "camera")) +
@@ -2235,11 +2238,11 @@ function formSpec(kind, d) {
       `<div class="fld"><label><input type="checkbox" name="gnd"> Wire ground nets too (GND everywhere clutters the Power view)</label></div>`, op: "kicad_import"};
     case "ros_topic_edit": { const t = M.topics.find(x => x.topic === d.topic);
       return {title: `Topic ${t.topic}`, sub: "A planned topic: renaming it changes it for every node that plans it.", html: rosLists() +
-      fld("topic", "Topic", "", `<input name="topic" value="${H(t.topic)}" autocomplete="off">`) + fld("type", "Message type", "", `<input name="type" list="dltypes" value="${H(t.types[0] === "?" ? "" : t.types[0])}" autocomplete="off">`), extra: {orig: t.topic}}; }
+      fld("topic", "Topic", "", `<input name="topic" value="${H(t.topic)}" autocomplete="off">`) + fld("type", "Message type", "", `<input name="type" data-dl="dltypes" value="${H(t.types[0] === "?" ? "" : t.types[0])}" autocomplete="off">`), extra: {orig: t.topic}}; }
     case "ros_link": { const ws = hostWires(d.a, d.b), cur = ws.find(c => (c.attrs || {}).ros);
       return {title: `ROS between ${short(d.a)} and ${short(d.b)}`, sub: "Which wire carries ROS between these two (the micro-ROS agent link, Ethernet…). It is drawn in this view, and the wire's panel lists it.", html: ws.length ?
       fld("wire", "Wire", "", sel("wire", ws.map(c => [`${c.a.join(".")}|${c.b.join(".")}`, `${short(c.a.join("."))} ↔ ${short(c.b.join("."))} (${c.type})`]), cur ? `${cur.a.join(".")}|${cur.b.join(".")}` : "")) +
-      fld("via", "Carries", "Empty removes the link.", `<input name="via" list="dlvia" value="${H(cur ? cur.attrs.ros : "micro-ROS agent")}"><datalist id="dlvia">${["micro-ROS agent (serial)", "micro-ROS agent (USB)", "micro-ROS agent (UDP)", "Ethernet", "Wi-Fi", "CAN"].map(v => `<option value="${v}">`).join("")}</datalist>`)
+      fld("via", "Carries", "Empty removes the link.", `<input name="via" data-dl="dlvia" value="${H(cur ? cur.attrs.ros : "micro-ROS agent")}"><datalist id="dlvia">${["micro-ROS agent (serial)", "micro-ROS agent (USB)", "micro-ROS agent (UDP)", "Ethernet", "Wi-Fi", "CAN"].map(v => `<option value="${v}">`).join("")}</datalist>`)
       : `<div class="warnline">No wire joins these two yet. Connect them in the Electrical view (e.g. USB or UART between the MCU and the computer), then come back.</div>`}; }
     case "allocate": { const n = M.nodes.find(x => x.name === d.node); const lf = [...new Set((n.launch || []).map(l => l.file))];
       return {title: `Allocate ${n.name} to hardware`, sub: "The board (an MCU running micro-ROS) or the computer this ROS node runs on. Shown in the Software view and in that part's panel.", html:
