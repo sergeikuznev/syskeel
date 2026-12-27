@@ -821,14 +821,17 @@ Worst severity first.
 ![Decisions](images/decisions.png)
 
 1. **+ Decision.**
-2. **Number, status and date.**
-3. **The decision**, in one or two sentences.
-4. **Links** to the parts, requirements, faults and issues on its Related
-   line. Click the title for the whole record in the side panel: deciding
-   factor, context, options with their pros and cons, consequences, and
-   **Edit** (every field of the form, the options included; the number and
-   date stay). To reverse a decision once it is acted on, supersede it with a
-   new one instead, so the old reasoning stays readable.
+2. **Tabs**: All, Accepted, Proposed and Rejected, and Superseded once there is one.
+3. **Status**: accepted (green), proposed (amber), rejected (red). A rejected or superseded decision
+   is dimmed and its title crossed out, so nobody takes it for a valid one.
+4. **The decision**, in one or two sentences.
+5. **Links** to the parts, requirements, faults and issues on its Related line.
+
+Click the title for the whole record in the side panel: deciding factor, context, options with their
+pros and cons, consequences, and **Edit** (every field of the form, the options included; the number and
+date stay). To reverse a decision once it is acted on, supersede it with a new one instead, so the old
+reasoning stays readable. Only an **accepted** decision counts as the answer to a fault: one that is
+proposed or rejected leaves the fault on the Overview.
 
 ### Architecture checks and coverage
 
