@@ -3,7 +3,7 @@ docstock.py - workshop stock: what you own and where it is.
 
 One list for every project: workshop/stock.toml in a folder above the project (e.g. Projects/workshop next to
 Projects/rover), in its own git repo. The page (Stock) reads and edits it; changes are committed there, not pushed.
-Up to 20 pieces are counted exactly; above that the count is just ">20". Python standard library only (3.11+).
+A count is a number up to 20 or "more than" (">10"); a plain number above 20 becomes ">20". Python standard library only (3.11+).
 """
 import atexit
 import os
@@ -93,12 +93,12 @@ def place(s):
 
 
 def qty_of(v):
-    """'7' stays 7; 21, '>20' and '20+' all become '>20'."""
+    """'7' stays 7, '>10' and '10+' are '>10'; a plain 21 is not worth counting: '>20'."""
     s = str(v or "").strip().replace(" ", "")
     if re.fullmatch(r">\d+|\d+\+", s):
-        return f">{MANY}"
+        return ">" + str(int(s.strip(">+")))
     if not re.fullmatch(r"\d+", s):
-        raise StockError(f"Quantity: a number, or >{MANY} for plenty")
+        raise StockError("Quantity: a number, or >10 for more than 10")
     return f">{MANY}" if int(s) > MANY else str(int(s))
 
 
