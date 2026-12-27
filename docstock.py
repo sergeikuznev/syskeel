@@ -16,7 +16,7 @@ try:
 except ImportError:
     tomllib = None
 
-FIELDS = ("name", "size", "category", "qty", "location", "low", "part_number", "link", "price", "notes")
+FIELDS = ("name", "size", "category", "qty", "location", "owner", "low", "part_number", "link", "price", "notes")
 HEAD = "# Workshop stock. Edited from the SysKeel page (Stock). Hand edits are fine, but the page rewrites this file in this layout.\n"
 _lock = threading.RLock()
 _pending, _timer = [], None
@@ -64,7 +64,7 @@ def _text(d):
     out = [HEAD.rstrip("\n")]
     for x in sorted(d["locations"], key=lambda x: natural(x["code"])):
         out += ["", "[[location]]", f"code = {_tq(x['code'])}"] + ([f"about = {_tq(x['about'])}"] if x.get("about") else [])
-    for i in sorted(d["items"], key=lambda i: (i["category"].lower(), i["name"].lower(), natural(i["size"]), natural(i["location"]))):
+    for i in sorted(d["items"], key=lambda i: (i["category"].lower(), i["name"].lower(), natural(i["size"]), natural(i["location"]), i["owner"].lower())):
         out += ["", "[[item]]"] + [f"{k} = {_tq(i[k])}" for k in FIELDS if i.get(k)]
     return "\n".join(out) + "\n"
 
@@ -77,7 +77,7 @@ def _write(path, d):
 
 
 def key(i):
-    return "|".join(str(i.get(k, "")).strip().lower() for k in ("name", "size", "location"))
+    return "|".join(str(i.get(k, "")).strip().lower() for k in ("name", "size", "location", "owner"))
 
 
 def size_of(s):
@@ -106,6 +106,9 @@ def _clean(f):
     if not i["name"]:
         raise StockError("What is it? The name is required")
     i["size"], i["location"], i["qty"], i["category"] = size_of(i["size"]), place(i["location"]), qty_of(i["qty"] or "0"), i["category"] or "Other"
+    i["owner"] = i["owner"].replace(",", " ").strip()  # empty: yours; else whose it is (a club, a lab)
+    if i["owner"].lower() in ("mine", "me", "my stock"):
+        i["owner"] = ""
     if i["low"]:
         if not re.fullmatch(r"\d+", i["low"]):
             raise StockError("Low limit: a number")

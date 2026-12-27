@@ -1697,6 +1697,11 @@ def electrical(parts, connections, gap):
 BOM_CORE = ["part_number", "manufacturer", "supplier", "link", "unit_cost"]
 
 
+def borrowed(v):
+    """'1 Engineering club, 2 Uni lab' -> {'Engineering club': 1, 'Uni lab': 2}: parts on the project that are not yours."""
+    return {who: int(n) for n, who in re.findall(r"(\d+) ([^,]+)", str(v or "")) if int(n)}
+
+
 def build_bom(cfg, parts, connections):
     groups = {}
     for k, p in parts.items():
@@ -1712,6 +1717,8 @@ def build_bom(cfg, parts, connections):
         g["qty"] += int(num(a.get("bom_extra")) or 0)  # bought on top of the model: spares, a ground station's radio
         g["extra"] = g.get("extra", 0) + int(num(a.get("bom_extra")) or 0)
         g["got"] = g.get("got", 0) + int(num(a.get("bom_got")) or 0)  # already bought and on the project
+        for who, n in borrowed(a.get("bom_borrowed")).items():
+            g.setdefault("borrowed", {})[who] = g.get("borrowed", {}).get(who, 0) + n
         g["parts"].append(k)
         if p["subsystem"] not in g["subsystems"]:
             g["subsystems"].append(p["subsystem"])
@@ -1736,8 +1743,8 @@ def build_bom(cfg, parts, connections):
                                                    "qty": 0, "parts": [], "subsystems": [], "values": {}})
             cc["qty"] += 1
     extra = [{"kind": "extra", "item": e.get("item", ""), "qty": num(e.get("qty")) or 1, "parts": [], "subsystems": [],
-              "got": int(num(e.get("bom_got")) or 0),
-              "values": {k: v for k, v in e.items() if k not in ("item", "qty", "bom_got")}, "index": i}
+              "got": int(num(e.get("bom_got")) or 0), "borrowed": borrowed(e.get("bom_borrowed")),
+              "values": {k: v for k, v in e.items() if k not in ("item", "qty", "bom_got", "bom_borrowed")}, "index": i}
              for i, e in enumerate(cfg.get("bom_item", []))]
     bc = cfg.get("bom", {})
     return {"currency": bc.get("currency", "MYR"), "rates": {"USD": 4.2, "CNY": 0.59, **(bc.get("rates") or {})},

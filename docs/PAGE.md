@@ -939,7 +939,9 @@ With a [stock list](#stock), each row gets a **Status**:
 3. **In stock**, and in which box. **Got it** asks which piece you are taking: check the label and pick it
    from stock. The stock goes down and *Got* goes up. A piece that does not match the row gives a warning.
 4. **Buy**: what is still missing. **Got it** works here too; pick *On the project already* for a part that
-   never went through the stock list.
+   never went through the stock list, yours or borrowed.
+
+A borrowed part says so next to **Got** (*from Engineering club*), so you know what to give back.
 
 **Editing a row.** Click a quantity, part number, price or supplier to change it in place. **Edit** at the
 start of a row opens all its fields, **Edit all** (top) turns the whole table into a form.
@@ -1070,6 +1072,8 @@ so two robots see the same drawer. **Start a stock list** makes it.
   When the pile gets small, press **−** and type what is left.
 - **Where.** A label such as `A2` that you also write on the box. Click it to see
   everything in there. **Locations** lists the labels and what each one is.
+- **Whose it is.** *Mine*, or who lends it: a club, a lab. Pick or write your own. The **Whose** filter
+  shows one owner at a time.
 - **Part number.** Pick it from the project's parts, or write your own. It links the item to the
   [BOM](#what-you-have-and-what-to-buy), which then shows what you have and what to buy.
 - **Warn below.** An item under its limit, or at 0, is listed in **Running low**.

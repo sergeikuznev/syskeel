@@ -1029,8 +1029,12 @@ def op_bom_edit(cfg, A, f, ctx):
                 holders = [p.setdefault("attrs", {}) for p in ps]
             for at in holders:
                 at.pop("bom_got", None)
+                at.pop("bom_borrowed", None)
             if int(val):
                 holders[0]["bom_got"] = str(int(val))
+                who = ", ".join(f"{int(n)} {' '.join(str(k).replace(',', ' ').split())}" for k, n in (ch.get("borrowed") or {}).items() if int(n))
+                if who:  # of those, how many are not yours
+                    holders[0]["bom_borrowed"] = who
             changed += 1
             continue
         if ch.get("index") not in (None, ""):
@@ -1102,6 +1106,7 @@ def op_bom_item(cfg, A, f, ctx):
         raise EditError("Item is required (e.g. M3x8 screw, heat-shrink, zip ties)")
     row = {"item": item, "qty": str(f.get("qty") or "1").strip(), **_attrs(f.get("attrs"))}
     if idx not in (None, ""):
+        row.update({k: v for k, v in items[int(idx)].items() if k in ("bom_got", "bom_borrowed")})
         items[int(idx)] = row
         return f"edit BOM item {item}", []
     items.append(row)
