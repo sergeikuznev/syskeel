@@ -1082,8 +1082,8 @@ so two robots see the same drawer. **Start a stock list** makes it.
 - **Which part in the BOM.** Pick what it is in this project, or write its part number. The BOM then counts it, and
   its **Price** goes to that row: always if the row has none, and also when you type a new price here.
 - **Warn below.** Shown next to the count (*min 10*) on the items that have one. An item under its limit, or at 0, is listed in **Running low**.
-- **Screws.** Thread across, length down, the count and the box in each cell, one block per head type. A
-  dot means none; click it to add that size.
+- **Fasteners.** Every type and thread on a line, with a tile for each size you have: the length, the count and
+  the box. Red means it is running low. Click a tile to edit it.
 - **Paste a list** fills it fast, one item per line: `M3x12 socket >20`, `INA240A1 2 C1`. The last number
   is the count. *Where is all this* is the place of every line, except a line that ends with its own label.
   It knows the screw words socket, button, pan, countersunk, hex, and the drive: `M3x35 pan cross >20`.
