@@ -286,28 +286,47 @@ package VEGA_arch {
             }
         }
 
-        connect OBC.base_mcu.SPI1 to COMM.radio.spi;
+        connect OBC.base_mcu.SPI1 to COMM.radio.spi {
+            attribute carries = "Telemetry over radio";
+        }
         connect OBC.base_mcu.LORA_NSS to COMM.radio.nss;
         connect OBC.base_mcu.LORA_RST to COMM.radio.rst;
-        connect OBC.base_mcu.SPI2 to GNC.imu.spi;
+        connect OBC.base_mcu.SPI2 to GNC.imu.spi {
+            attribute carries = "Acceleration, rotation";
+        }
         connect OBC.base_mcu.IMU_CS to GNC.imu.cs;
-        connect OBC.base_mcu.TIM3 to MOB.driver.pwm;
+        connect OBC.base_mcu.TIM3 to MOB.driver.pwm {
+            attribute carries = "Motor speed and direction";
+        }
         connect OBC.base_mcu.AIN1 to MOB.driver.ain1;
         connect OBC.base_mcu.AIN2 to MOB.driver.ain2;
         connect OBC.base_mcu.BIN1 to MOB.driver.bin1;
         connect OBC.base_mcu.BIN2 to MOB.driver.bin2;
-        connect OBC.base_mcu.TIM4 to MOB.enc_l.ab;
+        connect OBC.base_mcu.TIM4 to MOB.enc_l.ab {
+            attribute carries = "Left wheel angle";
+        }
         connect OBC.base_mcu.ENC_L_Z to MOB.enc_l.z;
-        connect OBC.base_mcu.TIM2 to MOB.enc_r.ab;
+        connect OBC.base_mcu.TIM2 to MOB.enc_r.ab {
+            attribute carries = "Right wheel angle";
+        }
         connect OBC.base_mcu.ENC_R_Z to MOB.enc_r.z;
         connect OBC.base_mcu.USB_OTG_FS to OBC.computer.usb_mcu {
+            attribute carries = "ROS 2 messages (micro-ROS)";
             attribute ros = "micro-ROS agent";
             attribute length = "0.15 m";
         }
-        connect OBC.computer.usb_lidar to GNC.lidar.usb;
-        connect OBC.computer.i2c to GNC.tof_front.i2c;
-        connect OBC.computer.i2c to EPS.power_monitor.i2c;
-        connect GNC.camera.csi to OBC.computer.csi;
+        connect OBC.computer.usb_lidar to GNC.lidar.usb {
+            attribute carries = "Laser scan";
+        }
+        connect OBC.computer.i2c to GNC.tof_front.i2c {
+            attribute carries = "Distance ahead";
+        }
+        connect OBC.computer.i2c to EPS.power_monitor.i2c {
+            attribute carries = "Battery voltage and current";
+        }
+        connect GNC.camera.csi to OBC.computer.csi {
+            attribute carries = "Video";
+        }
         connect EPS.battery.out to SAF.estop.line_in {
             attribute gauge = "16 AWG";
             attribute length = "0.25 m";
@@ -337,10 +356,12 @@ package VEGA_arch {
         connect OBC.base_mcu.v3v3 to GNC.imu.vcc;
         connect OBC.base_mcu.v3v3 to COMM.radio.vcc;
         connect MOB.driver.out_a to MOB.motor_l.power {
+            attribute carries = "Left motor power";
             attribute gauge = "20 AWG";
             attribute length = "0.3 m";
         }
         connect MOB.driver.out_b to MOB.motor_r.power {
+            attribute carries = "Right motor power";
             attribute gauge = "20 AWG";
             attribute length = "0.3 m";
         }

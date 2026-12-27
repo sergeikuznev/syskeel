@@ -640,14 +640,14 @@ faults land where their covering requirement lands. A subsystem can also be
 *requirements only* (no box), for requirements about the whole system (`SYS`)
 or about fault handling (`FDIR`).
 
-Group them the way the system comes apart:
+Group them by what the parts are for: `CTRL` (the MCU and what is wired to it),
+`COMP` (the onboard computer), `COMM` (radios), `DRIVE` (drivers, motors),
+`PWR` (battery, regulators).
 
-- **One chassis**: by function. `CTRL` (the MCU and what is wired to it),
-  `COMP` (the onboard computer), `COMM` (radios), `DRIVE` (drivers, motors),
-  `PWR` (battery, regulators).
-- **Several assemblies**, each with its own MCU (a base and an arm): by
-  assembly, `BASE` and `ARM`. The base ↔ arm link then becomes an interface in
-  the generated ICD, which is exactly what you want to agree on between them.
+Physical units, such as a base and an arm that each have an MCU, are
+**assemblies**, not subsystems: one battery in the base feeds the arm, and power
+stays one subsystem. The base ↔ arm link then shows at the top of Interfaces,
+which is exactly what you want to agree on between them.
 
 A prefix is permanent once a requirement uses it; the name can change any time.
 

@@ -13,9 +13,11 @@ them into one interactive page. The page is also where you work: you set up
 subsystems and boards, draw the wiring, and record tests, decisions and ideas
 on it. Every change becomes a git commit.
 
-- **See the whole system.** Subsystems, wiring port to port, every pin and
-  peripheral setting, the ROS2 graph, the interfaces between subsystems,
-  requirements, faults, decisions, GitHub issues, docs and photos, all linked.
+- **See the whole system.** Diagrams that say what flows (*Motor 1 current*, *24 V*)
+  and, one click away, every wire and pin. The links between your MCUs and computers
+  with every peripheral setting, the ROS2 graph, requirements, faults, decisions,
+  GitHub issues, docs and photos, all linked. A robot made of several units (base,
+  arm, drill) gets a tab for each.
 - **Build it by clicking.** Add your subsystems and point each board at its
   `.ioc` in Setup; add parts and wire them in the diagrams: click a pin, click
   the module. No modelling language to learn, no boxes to arrange.
@@ -27,7 +29,8 @@ on it. Every change becomes a git commit.
   moved by hand; the wires follow.
 - **Engineering numbers from the same model.** Power budget per rail, voltage
   and I²C address checks, a bill of materials (Excel, PNG, PDF) with wire
-  lengths per gauge, and a design review pack as a PDF.
+  lengths per gauge, and a design review pack as a PDF. A stock list says what
+  is in the workshop, and in which box.
 - **Reuse.** A parts library shared between projects, and launch files read
   for which computer runs what. Undo and redo any number of steps; ⌘K searches everything.
 - **Record what happens, where it happens.** At the bench, on your phone:

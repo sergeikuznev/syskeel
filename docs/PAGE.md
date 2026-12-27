@@ -114,8 +114,8 @@ read-only, a snapshot of when you ran it.
 3. **Search** (⌘K) and **+ New**, the forms for every record.
 4. **Sidebar.** *Model* (Overview, Setup), *Views* (System, Electrical, Power,
    Software), *Records* (Interfaces, Requirements, Faults, Decisions, Power &
-   checks, BOM), *Project* (Issues, Docs, Media). The grey number is how many
-   items each holds.
+   checks, BOM), *Project* (Issues, Docs, Media, Stock). **3D** joins the views when
+   there is a `.glb` in the repo. The grey number is how many items each holds.
 5. **Tiles**: subsystems and parts, connections (the bar splits signal and
    power), ROS nodes and topics, requirements verified (and failed), faults by
    severity.
@@ -126,7 +126,8 @@ read-only, a snapshot of when you ran it.
    requirements that failed or still wait for a test, faults no requirement or
    decision covers, and the other gaps. Set an issue to *In progress* to put it
    at the top.
-8. **Architecture coverage**: parts per subsystem and kind group (section 6).
+
+Further down, **Architecture coverage**: parts per subsystem and kind group (section 6).
 
 Below them, the **gaps**:
 
@@ -161,8 +162,10 @@ say where your ROS2 code is.
    (IDs never change); change the name instead. Deleting is refused while the
    subsystem holds parts or live requirements. One whose old, deleted
    requirements used its prefix is kept as *deleted*, so those IDs are never reused.
-5. **Boards**: microcontrollers with a CubeMX project, each pointing at its own `.ioc`.
-6. **+ Board** adds one (below).
+5. **+ Assembly**: a physical unit such as a base or an arm ([Assemblies](#assemblies)).
+
+Below them, **Boards**: microcontrollers with a CubeMX project, each pointing at
+its own `.ioc`. **+ Board** adds one (below).
 
 Further down: **ROS2 code folders** (**Change**; scanned for nodes, publishers,
 subscribers and launch files, the hardware does not need to be on), then **Part
@@ -199,7 +202,7 @@ Every part has a kind: what it is in the architecture.
 | Safety | safety (e-stop, kill switch) |
 | Structure & other | mechanical, other |
 
-The kind colours the part's band in the diagrams, sorts the BOM, fills the
+The kind colours the strip on top of the part in the diagrams, sorts the BOM, fills the
 coverage table and drives the architecture checks (section 6). A part without
 a kind is sorted by its name, type and part number: an encoder becomes
 *feedback*, a buck *power conversion*, a board from an `.ioc` an *MCU*.
@@ -254,8 +257,9 @@ one per assembly.
   one. A part that says nothing is in the first assembly.
 - To wire two assemblies together, click a port, open the other tab and click the
   other end.
-- **Interfaces** starts with *Between assemblies*: every wire that has to be
-  unplugged when a unit comes off, with its gauge and connector.
+- **Interfaces** shows the links between the units' computers at the top, and
+  under *Between units* every wire that has to be unplugged when a unit comes
+  off, with its gauge and connector.
 
 ### Adding a subsystem
 
@@ -277,7 +281,8 @@ labels match your subsystems), and commits them together.
   marked; one already used by another board cannot be picked. Each board
   names its exact file, so several projects in one folder are never confused.
 - **Short name**: the part's name in the diagram (`mcu`, `base_mcu`, `arm_mcu`).
-- **The subsystem** it sits in.
+- **The subsystem** it sits in. If you already drew it there as a plain part with
+  the same name, that part becomes the board and its wires stay.
 - **Scan its Core/Src**: adds the folder to the ROS2 code folders, for micro-ROS firmware.
 
 The board appears in its subsystem with every pin, bus, timer and clock
@@ -370,7 +375,7 @@ The forms suggest the common ones, and **+ Field** adds any field you like.
 | a power port | voltage, max_current (what it can supply), current (what it draws) | power budget, voltage check |
 | an I²C port | address, pins | I²C check, Pins view |
 | a bus port (SPI, UART, CAN, encoder, PWM) | pins: the module's own names for its signals, `MOSI=SDI, MISO=SDO` | Pins view |
-| a wire | colour (its own menu), gauge, ampacity, length, connector, cable | drawing, BOM, Interfaces, wire check |
+| a wire | what it carries, colour (its own menu), gauge, ampacity, length, connector, cable | drawing, BOM, Interfaces, wire check |
 
 In the part form, **Details** next to a port opens its fields. Ports that
 come from a board's `.ioc` or a part's type keep their name and type, but take
@@ -464,9 +469,13 @@ current…) are kept.
 Click a wire for its **wire details** (gauge, length, connector,
 cable…) or to remove it. The connect form has the same fields, folded away.
 In a part's panel, **wire** next to each connection opens them; the details
-show under the connection, in the Interfaces table and in the BOM.
+show under the connection, in Interfaces and in the BOM.
 
-**Colour** at the top of the wire form is a menu of lines: red, black, white,
+**What it carries**, at the top of the form, is what flows through the wire in a few
+words: `Motor 1 current`, `Radio data`. Buses, Power and System write it on the line,
+and Interfaces lists it. Leave it empty and they show the kind (`SPI`) or the voltage.
+
+**Colour** below it is a menu of lines: red, black, white,
 yellow, green and blue, and white, yellow, green and blue with a black stripe.
 The wire is drawn in that colour in Electrical and Power, so the diagram matches
 the harness. The first line (thin grey) means no colour: the wire is drawn in its
@@ -531,7 +540,7 @@ selection.
 
 ![System view](images/system.png)
 
-1. **A subsystem**, with the parts inside (`name · type`). Click it for its panel.
+1. **A subsystem**, with the parts inside. Click it for its panel.
 2. **A signal connection** crossing between subsystems, with what it carries
    (`Motor 1 current`), or its kind when nobody has said (`SPI`, `Encoder ×2`), up to
    four lines, then *+N more*. No arrows: a wire carries data both ways.
@@ -540,7 +549,7 @@ selection.
    tested), then how many passed (✓, green) and how many failed (✕, red), e.g.
    `2/4 · 1 ✓ · 1 ✕`. Requirements pinned to a part in the box count too.
    **N open issues** on a box opens Issues filtered to that subsystem.
-5. **Legend.**
+5. **Legend**: grey is signal, orange is power.
 6. **Zoom**: − / + / Fit.
 
 ![Subsystem panel](images/subsystem-panel.png)
@@ -559,46 +568,47 @@ signal buses and pins in Electrical, power in Power.
 
 ![Electrical view](images/electrical.png)
 
-Here the view is focused on `COMM` (from its panel).
-
-1. **Focus**: the view shows one subsystem and what it is wired to; **×** shows them all.
+1. **Hidden**: parts left out of this view (below).
 2. **+ Port type**, **+ Part**, **Import from KiCad**.
-3. **Part kinds**: the colour of the band on a part; hover the part for the kind and its name in the model.
+3. **Buses | Pins**: what flows, or what to connect.
 4. **The hint**: what clicks do.
-5. **A board**, from its `.ioc` (cyan band: an MCU), inside its subsystem's dashed box.
-6. **A port**: a pin or bus as CubeMX names it, followed (in cyan) by where it is
-   on the board: `AIN1 A1` is the chip's PA1, printed A1 on the board's header;
-   a bus lists all its pins (`SPI1 A5 A6 A7`). Filled when something is wired
-   to it, hollow when it is free. Hover it for the chip pins and their roles.
-   The part panel and the Interfaces table show the same board names.
+5. **A board**, from its `.ioc`, inside its subsystem's dashed box.
+6. **What the line carries.**
+7. **A part** you added. The strip on top is the colour of its [kind](#part-kinds).
 
-**Buses | Pins** (in the toolbar) switches between what flows and what to connect.
-**Buses**: one line between two parts, whatever number of wires it stands for (a radio's SPI, chip
-select and reset are one line), with what it carries written on it. Click a line that stands for
-several wires to pick one. The words come from the wire's **What it carries**; without it the line
-says its kind (SPI, I²C, PWM, Analog…). Free ports of a board keep their name and pin, so you can
-wire them. **Pins**: every signal gets its own port and
-wire, so you can see exactly what to connect: `SPI1 MOSI A7` on the board goes to `spi MOSI` on
-the module. A module's signals take the board's names, with UART TX and RX crossed and encoder
-channels named A and B. A CubeMX pin label wins over that: `ENC1_B` goes to B, `PWM1` to PWM1. A module port named just `SPI`, `I2C`, `AB`, `UART` or `CAN`
-shows only the signal (`MOSI`), as printed on the module. Where the module's silkscreen says something else, give its port a
-`pins` detail in the part form, e.g. `SCK=SCLK, MISO=SDO, MOSI=SDI` or
-`SDA=GPIO2 (pin 3), SCL=GPIO3 (pin 5)`: those names are shown in cyan next to the signal.
-The page remembers your choice. USB, Ethernet and camera links stay one wire: they are cables.
+Hover a part to highlight its wires and see its kind and its name in the model. Its title
+is its description when that is short, else its name written out (`base_mcu` → Base MCU).
+The board most parts are wired to is drawn in the middle, with the subsystems on both
+sides. You can still drag any block; Buses and Pins remember their own arrangement.
+**Open in Electrical** in a subsystem's panel shows only that subsystem and what it is
+wired to; **×** on *Focus* shows everything again.
+
+**Buses** draws one line between two parts, whatever number of wires it stands for: a
+radio's SPI, chip select and reset are one line. Click it for the wire's form; when it
+stands for several wires, pick one from the list. Free ports of a board keep their
+name and pin, so you can wire them here too.
+
+**Pins** draws every wire, to the pin it lands on:
+
+![Pins](images/pins.png)
+
+1. **A bus on the board**, one line per signal: the CubeMX name, then (in cyan) the pin as
+   printed on the board. `SPI1 SCK A5` is the chip's PA5. Hover for the chip pin and its role.
+2. **The same signals on the module.**
+3. **The module's own names**, in cyan, when its silkscreen says something else. Give its
+   port a `pins` detail in the part form: `SCK=SCLK, MISO=SDO, MOSI=SDI`, or
+   `SDA=GPIO2 (pin 3), SCL=GPIO3 (pin 5)`.
+4. **Ports not in this view**, e.g. its power input, drawn in Power.
+
+A filled square is wired, a hollow one is free. Name a module's ports as they are printed on
+it: `OUT`, `NSS`, `DIR1`. A port named after its bus (`SPI`, `I2C`, `UART`, `CAN`, `AB`, `PWM`)
+shows just the signal. UART TX and RX are crossed for you. Encoder channels are A and B, and a
+CubeMX pin label decides which is which: `ENC1_B` goes to B, `PWM1` to PWM1. USB, Ethernet
+and camera links stay one wire: they are cables.
+
 Clicking a wire edits it at the level shown: in **Buses**, the bus as a whole (gauge, cable,
 connector, length: shared by all its wires; no colour); in **Pins**, one wire (its own colour, and
 only what differs from the bus, e.g. its length). Stored on the connection as `w_<signal>__<detail>`.
-7. **A part** you added; its band is the colour of its kind.
-8. **Ports not in this view**, e.g. its power input, drawn in Power.
-
-Hover a part to highlight its wires. The board most parts are wired to is drawn in the middle, with
-the subsystems split on both sides of it. Blocks you move are remembered for Buses and Pins separately.
-
-**Power** writes the voltage on each line. It follows the battery's voltage through fuses, switches and
-current sensors, so it is entered once, on the battery. A rail that feeds four parts or more is not
-drawn as lines: each part has a tag (`3.3 V`), and the parts that supply it say `3.3 V out`.
-A current sensor in one of a motor's two wires is drawn as a dashed *measures current* line, and the
-driver and motor as one line. Click either to see its real wires.
 
 **Hiding parts** (Electrical, Power, Mechanical). A part wired in another view
 but not in this one (a breaker in Electrical, a sensor in Power) is hidden there
@@ -611,17 +621,23 @@ of unwired parts on or off. Remembered per view in this browser.
 
 ![Power view](images/power.png)
 
-The same parts with only their **power ports**. Here focused on `PWR`.
+The same parts with only their **power ports**.
 
-1. **A source**: the battery's `out`.
-2. **A regulator**: a load on its input rail and a source on its output rail.
-3. **A load**: the MCU's supply input.
-4. **Legend.**
+1. **A source**: the battery.
+2. **The voltage** on each line. Enter it once on the battery: it is followed through
+   fuses, switches and current sensors.
+3. **A regulator**: a load on its input rail and a source on its output rail.
+4. **What a wire carries**, where someone wrote it.
+5. **A load**: here the main computer's supply input.
 
+- **A rail with four loads or more** is not drawn as lines. Each load has a tag (`3.3 V`),
+  and the part that supplies it says `3.3 V out`.
+- **A current sensor in a motor's wire** is drawn as a dashed *measures current* line, and
+  the driver and motor as one line. Click either to see its real wires.
 - **Wire** a source to each device's input the same way as in Electrical:
   click one port, then the other.
-- **Details** on a power port are what the power checks use: `voltage` on
-  every port, `max_current` on a source (what it can supply), `current` on a
+- **Details** on a power port are what the power checks use: `voltage`
+  where a rail starts (the battery, a regulator's output), `max_current` on a source (what it can supply), `current` on a
   load (what it draws). Set them in the part form (**Details** next to the
   port) or in the connect form.
 - **Every group of wired power ports is a rail.** Its load against what is
@@ -743,13 +759,20 @@ something are red.
 
 ![Interfaces](images/interfaces.png)
 
-1. **Between computers**: every link between MCUs and other computers (part kinds MCU and
-   Computer), one card per bus: what it carries, its speed and role, and each computer's port and pins.
-2. **MCU peripherals**: for each board, its clocks, then every peripheral with its pins, settings
-   (role, clock, speed, encoder counts, PWM frequency…) and the parts it goes to, then the single pins.
-   All of it is read from the `.ioc`.
-3. **Between units**: the wires to unplug when one assembly comes off. Click to open.
-4. **All wires between subsystems.** Click to open.
+**Between computers** has one card per bus that links MCUs and other computers (parts of kind
+MCU or computer). Every board on one CAN bus is on one card.
+
+1. **The bus** and who is on it. What it carries is under it.
+2. **Its settings**: speed, role, bit timing. Then each computer's port and pins.
+
+**MCU peripherals** has one card per board, all of it read from CubeMX.
+
+3. **The clocks.**
+4. **A peripheral**: its pins, its settings in plain words (role, clock, SPI mode, encoder
+   counts, PWM frequency…) and the parts it goes to. The single pins are listed below the table.
+
+Two lists are folded at the bottom: **Between units** (the wires to unplug when one assembly
+comes off) and **All wires between subsystems**.
 
 A computer with no CubeMX project yet can be drawn as a plain part. When its `.ioc` exists, add the
 board in Setup with the same name and subsystem: the part becomes the board and its wires stay.
@@ -1003,6 +1026,8 @@ What is in your workshop and where. One list for every project: it is
 `workshop/stock.toml` in a folder above the project, with its own git history,
 so two robots see the same drawer. **Start a stock list** makes it.
 
+![Stock](images/stock.png)
+
 - **How many.** Up to 20 pieces are counted: **−** when you use one, **+** when
   you get one, or click the number to type it. Above 20 it just says `>20`.
   When the pile gets small, press **−** and type what is left.
@@ -1147,7 +1172,8 @@ with two message types.
 3. **Setup → + Board** for each microcontroller: pick its `.ioc`, name it, pick its subsystem.
 4. **Setup → ROS2 code folders → Change**: add the folders with your ROS2 and micro-ROS code.
 5. **Electrical → + Part** for every module, sensor, battery and computer, with
-   its kind. Or **Import from KiCad** if the schematic exists.
+   its kind. Or **Import from KiCad** if the schematic exists. Click a line and say
+   **what it carries**, so the diagrams read without knowing the pins.
 6. **Electrical**: click a board pin, then the module, for every wire.
    Then **Power** the same way.
 7. **Software**: drag each node from *Not allocated* into its computer.
@@ -1187,7 +1213,7 @@ then file a bug (**+ New → Bug**) with the same photo.
 
 1. Save the `.ioc` and push (or commit on the server's machine). The page shows the problem (section 10).
 2. **Electrical**: click the red wire to remove it, connect the renamed pin.
-3. The red counter disappears. The **Interfaces** table updates itself with the new pin.
+3. The red counter disappears. **Interfaces** updates itself with the new pin.
 
 From your own clone, the commit hook stops the `.ioc` commit with the same
 message; commit with the fix from the page, or `git commit --no-verify` and fix it on the page right after.

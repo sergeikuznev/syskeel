@@ -14,6 +14,7 @@ package VEGA_facts {
     port def UsbLink :> Signal { doc /* USB */ }
     port def CanBus :> Signal { doc /* CAN bus */ }
     port def AnalogIn :> Signal { doc /* analog input */ }
+    port def AnalogOut :> Signal { doc /* analog output */ }
     port def EncoderIn :> Signal { doc /* encoder input */ }
     port def PwmOut :> Signal { doc /* PWM output */ }
     port def CaptureIn :> Signal { doc /* input capture */ }
