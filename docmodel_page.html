@@ -654,8 +654,10 @@ const subTag = (q, x, id) => id && PLB[id] ? PLB[id].tag : x ? x.tag : pinTag(q)
 // with its content on it, and a rail that feeds many parts as a tag on each of them. The port names stay in Pins and in the panels.
 const plain = () => view === "power" || view === "system" || (view === "electrical" && !PINS);
 const ABBR = new Set("ntc mcu imu adc dac ldo usb can gps gnss tof led rpi esc bms io rf lora".split(" "));
-const niceName = n => { const t = String(n).replace(/_/g, " ").trim().split(/\s+/).map(w => ABBR.has(w.toLowerCase()) || (/\d/.test(w) && /[a-z]/i.test(w)) ? w.toUpperCase() : w).join(" "); return t.charAt(0).toUpperCase() + t.slice(1); };
-function partTitle(path) { const p = M.parts[path], d = String(p.doc || "").trim().replace(/\s+module$/i, ""); return d && d.length <= 34 ? d : niceName(p.name); }
+const niceName = n => { const t = String(n).replace(/_/g, " ").trim().split(/\s+/).map(w => ABBR.has(w.toLowerCase()) || (/\d/.test(w) && /[a-z]/i.test(w)) || w.length === 1 ? w.toUpperCase() : w).join(" "); return t.charAt(0).toUpperCase() + t.slice(1); };
+const partDoc = p => { const d = String(p.doc || "").trim().replace(/\s+module$/i, ""); return d.length <= 34 && !/\.ioc$/i.test(d) ? d : ""; };
+function partTitle(path) { const p = M.parts[path], d = partDoc(p);  // two parts described the same way (two motors) go by their names
+  return d && !Object.values(M.parts).some(x => x !== p && x.depth >= 2 && partDoc(x) === d) ? d : niceName(p.name); }
 const partSub = p => p.type && p.type.toLowerCase() !== p.name.toLowerCase() ? p.type : "";
 const headOf = p => partSub(p) ? HEAD : 36;
 const CARRY = {SpiBus: "SPI", I2cBus: "I²C", UartLink: "UART", CanBus: "CAN", EncoderIn: "Encoder", PwmOut: "PWM", AnalogIn: "Analog", AnalogOut: "Analog"};
@@ -755,16 +757,19 @@ const asmTabs = () => { if (!ASMV.has(view) || asmList().length < 2) return ""; 
   return `<div class="itabs asmtabs">${[["", "All", "The whole system", leaf.length], ...asmList().map(a => [a.code, a.code, a.name, leaf.filter(p => asmOf(p.path) === a.code).length])]
     .map(([c, l, t, n]) => `<button class="itab ${c === cur ? "on" : ""}" data-asm="${H(c)}" title="${H(t)}">${H(l)} <span class="cnt">${n}</span></button>`).join("")}</div>`; };
 function twoSided(links) {  // a board that everything is wired to goes in the middle: the subsystems around it are split left and right
-  const deg = {}; links.forEach(cs => [cs[0].a[0], cs[0].b[0]].forEach(k => deg[k] = (deg[k] || 0) + 1));
-  const [hub, next] = Object.entries(deg).sort((a, b) => b[1] - a[1]); if (!hub) return;
-  const h = hub[0], box = k => inAsm(k) ? M.parts[k].subsystem : "ext " + asmOf(k), mine = links.filter(cs => cs[0].a[0] === h || cs[0].b[0] === h).map(cs => { const c = mainWire(cs), [n, f] = c.a[0] === h ? [c.a, c.b] : [c.b, c.a]; return {n: n.join("."), f: f.join("."), box: box(f[0])}; });
-  const split = hub[1] >= 6 && (!next || next[1] * 2 <= hub[1]), grp = {};  // boxes on one shared bus stay on one side
-  const root = x => grp[x] === x ? x : root(grp[x]);
+  const deg = {}, E = links.map(cs => { const c = mainWire(cs); return [c.a, c.b]; }), box = k => inAsm(k) ? M.parts[k].subsystem : "ext " + asmOf(k);
+  E.forEach(([a, b]) => [a[0], b[0]].forEach(k => deg[k] = (deg[k] || 0) + 1));
+  const rank = Object.keys(deg).sort((x, y) => deg[y] - deg[x]), h = rank[0]; if (!h) return;
+  const hubs = new Set([h, ...rank.filter(k => k !== h && isComputer(k) && box(k) === box(h) && deg[k] >= 2)]);  // a second computer beside it (a Raspberry Pi) keeps its own parts on the right
+  const next = rank.find(k => !hubs.has(k)), split = deg[h] >= 6 && (!next || deg[next] * 2 <= deg[h]);
+  const mine = E.filter(([a, b]) => hubs.has(a[0]) !== hubs.has(b[0])).map(([a, b]) => { const [n, f] = hubs.has(a[0]) ? [a, b] : [b, a]; return {hub: n[0], n: n.join("."), f: f.join("."), part: f[0], box: box(f[0])}; });
+  const grp = {}, root = x => grp[x] === x ? x : root(grp[x]), all = {}, right = new Set(), left = new Set();  // boxes on one shared bus stay on one side
   mine.forEach(m => { grp[m.box] ||= m.box; grp["p " + m.n] ||= "p " + m.n; grp[root(m.box)] = root("p " + m.n); });
-  const all = {}; mine.forEach(m => (all[root(m.box)] ||= new Set()).add(m.f.slice(0, m.f.lastIndexOf("."))));
-  const left = new Set(); let L = 0, R = 0;
-  if (split) Object.entries(all).filter(([g]) => root(grp[box(h)] ? box(h) : g) !== g || !grp[box(h)]).sort((a, b) => b[1].size - a[1].size).forEach(([g, ps]) => { if (L < R) { left.add(g); L += ps.size; } else R += ps.size; });
+  mine.forEach(m => { const g = root(m.box); (all[g] ||= new Set()).add(m.part); if (m.hub !== h || m.box === box(h)) right.add(g); });
+  if (split) { let L = 0, R = [...right].reduce((n, g) => n + all[g].size, 0);
+    Object.entries(all).filter(([g]) => !right.has(g)).sort((x, y) => y[1].size - x[1].size).forEach(([g, ps]) => { if (L < R) { left.add(g); L += ps.size; } else R += ps.size; }); }
   mine.forEach(m => { const l = left.has(root(m.box)); SIDE[m.n] = l ? "WEST" : "EAST"; SIDE[m.f] = l ? "EAST" : "WEST"; });
+  E.filter(([a, b]) => hubs.has(a[0]) && hubs.has(b[0])).forEach(([a, b]) => { const [n, f] = a[0] === h ? [a, b] : [b, a]; SIDE[n.join(".")] = "EAST"; SIDE[f.join(".")] = "WEST"; });
 }
 function foldSense(links) {  // a current sensor in one of the two wires between a driver and its motor: the driver powers the motor (one line for both wires), the sensor measures it (a dashed line)
   const pair = cs => [cs[0].a[0], cs[0].b[0]], key = (x, y) => [x, y].sort().join("|"), by = {}; links.forEach(cs => by[key(...pair(cs))] = cs);
@@ -1345,7 +1350,7 @@ function setText(q, board) {  // a peripheral's CubeMX settings in plain words: 
     if (x && y) out.push(["Sample point", `${((1 + x) / (1 + x + y) * 100).toFixed(1)} %`], ["Bit timing", `prescaler ${g.Prescaler || "?"}, BS1 ${x}, BS2 ${y}`]);
     ["BS1", "BS2", "Prescaler", "CalculateTimeBit", "CalculateTimeQuantum"].forEach(k => used.add(k)); }
   if (q.type === "SpiBus") { take("Role", "Role", v => v[0].toUpperCase() + v.slice(1)); take("Speed", "Clock", v => rate(v).replace("bit/s", "Hz")); take("Lines", "Lines", v => v === "2lines" ? "Full duplex" : v); used.add("Clock prescaler");
-    take("SPI mode", "SPI mode"); if (!g["SPI mode"]) take("CPOL / CPHA", "SPI mode", v => /default/i.test(v) ? "CubeMX default (mode 0)" : v); used.add("CPOL / CPHA"); }
+    take("SPI mode", "SPI mode"); if (!g["SPI mode"]) take("CPOL / CPHA", "SPI mode", v => /default/i.test(v) ? "CubeMX default (mode 0)" : v); ["CPOL / CPHA", "Clock polarity (CPOL)", "Clock phase (CPHA)"].forEach(k => used.add(k)); }
   if (q.type === "I2cBus") { take("I2C_Mode", "Mode", v => /standard/i.test(v) ? "Standard (up to 100 kHz)" : /fast/i.test(v) ? "Fast (up to 400 kHz)" : v); }
   if (q.type === "EncoderIn") { take("Encoder mode", "Counts", v => /12/.test(v) ? "Both channels (×4)" : `Channel ${v.replace(/\D/g, "")} only (×2)`); take("Period (counts)", "Wraps at", v => `${+v + 1} counts`);
     const f = Object.keys(g).filter(k => /input filter/.test(k)); f.forEach(k => used.add(k)); if (f.length) out.push(["Input filter", [...new Set(f.map(k => g[k]))].join(" / ")]); }
@@ -1354,6 +1359,7 @@ function setText(q, board) {  // a peripheral's CubeMX settings in plain words: 
     take("Period (counts)", "Resolution", v => `${+v + 1} steps`); used.add("Prescaler"); Object.keys(g).filter(k => /^CH\d/.test(k) && /pwm/i.test(g[k])).forEach(k => used.add(k)); }
   if (/^ADC/.test(q.ip || "")) { const st = [...new Set(Object.keys(g).filter(k => /^SamplingTime/.test(k)).map(k => (g[k].match(/(\d+)CYCLES/) || [])[1]).filter(Boolean))]; take("NbrOfConversion", "Channels", v => v); if (st.length) out.push(["Sampling time", `${st.join(" / ")} cycles`]); return out; }
   if (q.type === "UsbLink") { const cdc = JSON.stringify((board || {}).internal || "").match(/CDC/i); out.push(["Role", "Device"]); if (cdc) out.push(["Class", "CDC (virtual COM port)"]); return out; }
+  if (/^TIM/.test(q.ip || "")) [["Prescaler", "0"], ["Counting", "up"], ["Clock division", "div1"], ["Auto-reload preload", "off"]].forEach(([k, v]) => { if (String(g[k]) === v) used.add(k); });  // the defaults say nothing
   (q.settings || []).filter(x => !used.has(x[0]) && !/#Channel|Flag$|^master$/.test(x[0])).forEach(x => out.push([x[0].replace(/_/g, " "), x[1]]));
   return out;
 }
@@ -1373,7 +1379,7 @@ function interfaces() {
     const wires = [...new Set(n.cs.map(c => ["gauge", "cable", "length", "connector"].map(k => (c.attrs || {})[k]).filter(Boolean).join(" · ")).filter(Boolean))];
     return `<div class="panel"><h3 class="ifh"><b>${H(BUSNAME[q.type] || q.meaning || q.type)}</b> <span>${es.map(e => H(partTitle(e[0]))).join(" ↔ ")}</span></h3>
       ${say.length ? `<p class="ifsay">${H(say.join(", "))}</p>` : ""}${setHtml(setText(q, boardOf(main[0])))}
-      <table class="icd"><tr><th>Computer</th><th>Unit</th><th>Port</th><th>Pins</th></tr>${es.map(e => `<tr><td>${plnk(e[0])}</td><td>${H(asmOf(e[0]) || "—")}</td><td class="mono">${H(e[1])}</td><td class="mono">${pinHtml(portAt(e))}</td></tr>`).join("")}</table>${wires.length ? `<p class="dsub">Cable: ${H(wires.join("; "))}</p>` : ""}</div>`; };
+      <table class="icd"><tr><th>Computer</th>${asmList().length > 1 ? "<th>Unit</th>" : ""}<th>Port</th><th>Pins</th></tr>${es.map(e => `<tr><td>${plnk(e[0])}</td>${asmList().length > 1 ? `<td>${H(asmOf(e[0]))}</td>` : ""}<td class="mono">${H(e[1])}</td><td class="mono">${pinHtml(portAt(e))}</td></tr>`).join("")}</table>${wires.length ? `<p class="dsub">Cable: ${H(wires.join("; "))}</p>` : ""}</div>`; };
   const goes = (path, qs) => { const ids = new Set(qs.map(q => `${path}.${q.name}`)), by = {}; conns.forEach(c => { const f = ids.has(c.a.join(".")) ? c.b : ids.has(c.b.join(".")) ? c.a : null; if (f) by[f[0]] ||= (c.attrs || {}).carries || ""; });
     return Object.entries(by).map(([k, t]) => `<div>${plnk(k)}${t ? ` <span class="dsub">${H(t)}</span>` : ""}</div>`).join("") || `<span class="dsub">not wired</span>`; };
   const mcuCard = path => { const p = M.parts[path], b = boardOf(path);
