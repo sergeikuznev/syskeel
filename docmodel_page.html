@@ -2969,6 +2969,13 @@ async function loadStock() { try { const r = await fetch("api/stock", {cache: "n
   chrome(); if (view === "stock" && !document.querySelector(".modal") && !document.querySelector("#main .pin")) stockPage(); if (view === "bom" && !bomEdit && !document.querySelector(".modal") && !document.querySelector("#main .pin")) bomPage(); }
 async function stDo(op, body) { const r = await post(`api/stock/${op}`, body); STOCK = r.stock; chrome(); if (view === "stock") stockPage(); if (op !== "qty") toast(r.message); return r; }
 const stTry = (op, body) => stDo(op, body).catch(e => { toast(e.message, true); loadStock(); });
+// the category your own stock suggests: one you made that is named in the line (Radio), or that of a part whose words are all in it
+function stLearnt(name) {
+  const words = t => String(t).toLowerCase().replace(/\(.*?\)/g, " ").split(/[^\p{L}\d]+/u).filter(w => /^\p{L}{3,}$/u.test(w)), one = w => w.replace(/(ch|sh|ss|x)es$/, "$1").replace(/([^s])s$/, "$1"), has = new Set(words(name).map(one));
+  const own = stCats().filter(c => c && !ST_CATS.includes(c)).find(c => { const w = words(c).map(one); return w.length && w.every(x => has.has(x)); }); if (own) return own;
+  let best = 0, cats = new Set();
+  ((STOCK && STOCK.items) || []).forEach(i => { const w = [...new Set(words(i.name).map(one))]; if (!w.length || i.category === "Other" || w.length < best || !w.every(x => has.has(x))) return; if (w.length > best) { best = w.length; cats = new Set(); } cats.add(i.category); });
+  return cats.size === 1 ? [...cats][0] : ""; }
 let stCatOf = {};  // categories picked in the preview of a pasted list, by line
 const stPlaced = (p, at) => { const one = t => { t = String(t || "").trim(); return /^with me$/i.test(t) ? "" : (STOCK.locations.find(l => l.code.toLowerCase() === t.toLowerCase()) || {code: t}).code; }; return p.map(x => x.error ? x : {...x, location: one(x.location || at), category: stCatOf[x.line] || x.category}); };  // the place of the whole list, for lines without their own
 // "M3x12 socket >20 A2": the last number is the count, what follows it is the place, what comes before is the item
@@ -2977,7 +2984,7 @@ function stParse(text) {
     PLAIN = [[/^(lock\s?nuts?|nyloc( nuts?)?)$/i, "Lock nut"], [/^(hex(agon)? )?nuts?$/i, "Nut"], [/^((flat|plain) )?washers?$/i, "Washer"], [/^(heat.?set )?inserts?$/i, "Heat-set insert"], [/^standoffs?$/i, "Standoff"]],  // only these words and nothing else: a nylon nut is not a nut
     SAID = /^(socket|shcs|button|pan|countersunk|csk|flat|hex|hexagon|head|cap|screws?|bolts?|cross|phill?ips|ph\d?|torx)$/i;
   const CAT = [["Consumables", /\blabels?\b(?! printer| maker)|\b(tape|paste|glue|epoxy|flux|grease|superglue)\b|\bsolder\b(?! (iron|station))|thread.?lock|loctite|(zip|cable).?ties?\b|isopropyl|\bipa\b/i], ["Connectors", /xt[36]0|jst|connector|terminal|header|dupont|plug|lug|ferrule/i], ["Wire", /\bwire|\bawg\b|cable|heat.?shrink/i], ["Sensors", /^ina\d|^mt\d|^icm|^mpu|^bme|^bmp|^as5|sensor|encoder|\bimu\b|lidar|\btof\b|thermistor|camera/i],
-    ["Boards", /stm32|esp32|arduino|raspberry|pico|teensy|\bboard\b|lora|sx12|nrf\d|\bads1\d|\badc\b|\bradio\b|bluetooth|\bwi-?fi\b/i], ["Actuators", /motor|servo|stepper/i], ["Power", /buck|boost|regulator|battery|charger|ams1117|\bbms\b|fuse|breaker|contactor|relay/i], ["Components", /resistor|capacitor|diode|\bled\b|transistor|mosfet|1n\d{4}|\d(k|ohm|Ω|uf|nf|pf)\b/i], ["Mechanical", /bearing|shaft|pulley|belt|gear|spring|profile|extrusion|\b(rail|rod|tube|pipe|sheet|plate|bracket|wheel)s?\b/i]];
+    ["Boards", /stm32|esp32|arduino|raspberry|pico|teensy|\bboard\b|lora|sx12|nrf\d|\bads1\d|\badc\b|\bdrivers?\b|\bradio\b|bluetooth|\bwi-?fi\b/i], ["Actuators", /motor|servo|stepper/i], ["Power", /buck|boost|regulator|battery|charger|ams1117|\bbms\b|fuse|breaker|contactor|relay/i], ["Components", /resistor|capacitor|diode|\bled\b|transistor|mosfet|1n\d{4}|\d(k|ohm|Ω|uf|nf|pf)\b/i], ["Mechanical", /bearing|shaft|pulley|belt|gear|spring|profile|extrusion|\b(rail|rod|tube|pipe|sheet|plate|bracket|wheel)s?\b/i]];
   let cat = ""; const out = [];
   String(text || "").split("\n").forEach(raw => { const line = raw.trim().replace(/\s+/g, " ").replace(/(\d) [x×] (?=\d)/gi, "$1x").replace(/(\d) ([mc]m)\b/gi, "$1$2").replace(/(\d) m(?= |$)/g, "$1m"); if (!line) return;
     if (line.startsWith("#")) { const c = line.replace(/^#+\s*/, ""); cat = stCats().find(x => x.toLowerCase() === c.toLowerCase()) || c; return; }
@@ -2995,7 +3002,7 @@ function stParse(text) {
       head = mine ? mine.name : known ? (other ? known[1] : [known[1], drive, more].filter(Boolean).join(", ")) : drive && !other && !more ? `Screw, ${drive}` : "";  // a word it does not know stays in the name
     const name = si >= 0 ? head || (rest ? rest[0].toUpperCase() + rest.slice(1) : size.includes("x") ? "Screw" : "") : rest;
     if (!name) return out.push({line, error: "what is it? e.g. nut, washer"});
-    out.push({line, name, size, qty, location: /^[a-z]{1,2}-?\d{1,3}$/i.test(loc) ? loc.toUpperCase() : loc, category: cat || (si >= 0 ? "Fasteners" : (CAT.find(([, re]) => re.test(name)) || ["Other"])[0])}); });
+    out.push({line, name, size, qty, location: /^[a-z]{1,2}-?\d{1,3}$/i.test(loc) ? loc.toUpperCase() : loc, category: cat || stLearnt(name) || (si >= 0 ? "Fasteners" : (CAT.find(([, re]) => re.test(name)) || ["Other"])[0])}); });
   return out;
 }
 function stGrid() {  // fasteners by type and thread: one tile for each size you have, nothing for the ones you do not
