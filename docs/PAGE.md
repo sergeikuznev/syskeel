@@ -532,10 +532,10 @@ selection.
 ![System view](images/system.png)
 
 1. **A subsystem**, with the parts inside (`name · type`). Click it for its panel.
-2. **A signal connection** crossing between subsystems, as `pin — pin` with
-   the pin names as CubeMX writes them (`SPI1 — spi`), up to four per line,
-   then *+N more*. No arrows: a wire carries data both ways.
-3. **A power connection** (orange).
+2. **A signal connection** crossing between subsystems, with what it carries
+   (`Motor 1 current`), or its kind when nobody has said (`SPI`, `Encoder ×2`), up to
+   four lines, then *+N more*. No arrows: a wire carries data both ways.
+3. **A power connection** (orange), with its voltage.
 4. **Requirements**: tested out of total (verified and failed both count as
    tested), then how many passed (✓, green) and how many failed (✕, red), e.g.
    `2/4 · 1 ✓ · 1 ✕`. Requirements pinned to a part in the box count too.
@@ -563,7 +563,7 @@ Here the view is focused on `COMM` (from its panel).
 
 1. **Focus**: the view shows one subsystem and what it is wired to; **×** shows them all.
 2. **+ Port type**, **+ Part**, **Import from KiCad**.
-3. **Legend**: part kinds and their colours.
+3. **Part kinds**: the colour of the band on a part; hover the part for the kind and its name in the model.
 4. **The hint**: what clicks do.
 5. **A board**, from its `.ioc` (cyan band: an MCU), inside its subsystem's dashed box.
 6. **A port**: a pin or bus as CubeMX names it, followed (in cyan) by where it is
@@ -572,8 +572,12 @@ Here the view is focused on `COMM` (from its panel).
    to it, hollow when it is free. Hover it for the chip pins and their roles.
    The part panel and the Interfaces table show the same board names.
 
-**Buses | Pins** (in the toolbar) switches how buses are drawn. **Buses**: one port and one
-wire per bus (SPI, I²C, UART, CAN, encoder, PWM). **Pins**: every signal gets its own port and
+**Buses | Pins** (in the toolbar) switches between what flows and what to connect.
+**Buses**: one line between two parts, whatever number of wires it stands for (a radio's SPI, chip
+select and reset are one line), with what it carries written on it. Click a line that stands for
+several wires to pick one. The words come from the wire's **What it carries**; without it the line
+says its kind (SPI, I²C, PWM, Analog…). Free ports of a board keep their name and pin, so you can
+wire them. **Pins**: every signal gets its own port and
 wire, so you can see exactly what to connect: `SPI1 MOSI A7` on the board goes to `spi MOSI` on
 the module. A module's signals take the board's names, with UART TX and RX crossed and encoder
 channels named A and B. Where the module's silkscreen says something else, give its port a
@@ -586,7 +590,12 @@ only what differs from the bus, e.g. its length). Stored on the connection as `w
 7. **A part** you added; its band is the colour of its kind.
 8. **Ports not in this view**, e.g. its power input, drawn in Power.
 
-Hover a part to highlight its wires.
+Hover a part to highlight its wires. The board most parts are wired to is drawn in the middle, with
+the subsystems split on both sides of it. Blocks you move are remembered for Buses and Pins separately.
+
+**Power** writes the voltage on each line. It follows the battery's voltage through fuses, switches and
+current sensors, so it is entered once, on the battery. A rail that feeds four parts or more is not
+drawn as lines: each part has a tag (`3.3 V`), and the parts that supply it say `3.3 V out`.
 
 **Hiding parts** (Electrical, Power, Mechanical). A part wired in another view
 but not in this one (a breaker in Electrical, a sensor in Power) is hidden there

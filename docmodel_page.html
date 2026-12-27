@@ -65,7 +65,7 @@ svg text{fill:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI"
 .leaf>rect.band{rx:2}.leaf.facts>rect.band{fill:var(--facts)}.leaf.arch>rect.band{fill:var(--arch)}
 .leaf text.t{font-size:12.5px;font-weight:650}.leaf text.ty{font-size:11px;fill:var(--muted)}.leaf text.more{font-size:10.5px;fill:var(--faint)}
 .leaf:hover>rect.b{stroke:var(--faint)}.sel>rect.b{stroke:var(--kc,var(--ink))!important;stroke-width:2.2!important}
-.port{fill:var(--surface);stroke-width:1.4}.port.wired{fill:var(--ink)}.plab{font-size:11px;fill:var(--muted)}.plab .plpin{fill:var(--accent);opacity:.85}
+.port{fill:var(--surface);stroke-width:1.4}.port.wired{fill:var(--ink)}.plab{font-size:11px;fill:var(--muted)}.plab .plpin{fill:var(--accent);opacity:.85}.plab.rail{fill:#f0883e;font-weight:600}
 .edge{fill:none;stroke-width:1.6;opacity:.9}.edge.Signal{stroke:var(--sig)}.edge.Power{stroke:var(--pwr);stroke-width:2.2}.edge.Mechanical{stroke:var(--mech);stroke-dasharray:6 3}
 .edge.wc{stroke-width:2.2}.edge.estripe{stroke:#151515!important;stroke-dasharray:5 5}.edge.ecase{stroke:#8c8c8c!important;stroke-width:3.6}.edge.ecase.hot{stroke-width:5}
 .csel .cv svg,.cmenu .ci svg{display:block}.cmenu.wmenu{display:grid;grid-template-columns:auto auto;gap:2px}.cmenu.wmenu .ci{padding:8px 12px}.cmenu.wmenu .ci:first-child{grid-column:1/-1}.fld .csel.wbtn{display:inline-flex;width:auto}
@@ -644,18 +644,63 @@ function portSigs(path, q) {
   sigs.forEach(x => { const own2 = m[x.label.toUpperCase()] || m[x.key]; if (own2) x.tag = own2; });
   return sigs.length >= 2 ? sigs : null;
 }
-const subText = (q, x) => x ? `${q.name} ${x.label}` : q.name;
-const subTag = (q, x) => x ? x.tag : pinTag(q);
+const subText = (q, x, id) => id && PLB[id] ? PLB[id].text : x ? `${q.name} ${x.label}` : q.name;
+const subTag = (q, x, id) => id && PLB[id] ? PLB[id].tag : x ? x.tag : pinTag(q);
+// Buses and Power show what a wire carries, not what its net is called: readable part names, one line per link
+// with its content on it, and a rail that feeds many parts as a tag on each of them. The port names stay in Pins and in the panels.
+const plain = () => view === "power" || view === "system" || (view === "electrical" && !PINS);
+const ABBR = new Set("ntc mcu imu adc dac ldo usb can gps gnss tof led rpi esc bms io rf lora".split(" "));
+const niceName = n => { const t = String(n).replace(/_/g, " ").trim().split(/\s+/).map(w => ABBR.has(w.toLowerCase()) || (/\d/.test(w) && /[a-z]/i.test(w)) ? w.toUpperCase() : w).join(" "); return t.charAt(0).toUpperCase() + t.slice(1); };
+function partTitle(path) { const p = M.parts[path], d = String(p.doc || "").trim().replace(/\s+module$/i, ""); return d && d.length <= 34 ? d : niceName(p.name); }
+const partSub = p => p.type && p.type.toLowerCase() !== p.name.toLowerCase() ? p.type : "";
+const headOf = p => partSub(p) ? HEAD : 36;
+const CARRY = {SpiBus: "SPI", I2cBus: "I²C", UartLink: "UART", CanBus: "CAN", EncoderIn: "Encoder", PwmOut: "PWM", AnalogIn: "Analog", AnalogOut: "Analog"};
+const portAt = e => ((M.parts[e[0]] || {}).ports || []).find(q => q.name === e[1]) || {};
+const mainWire = cs => cs.find(c => SPLIT.has(portAt(c.a).type)) || cs[0];  // the bus of a link; chip select, reset… go with it
+let VOLT = {}, NETS = [];
+function railVolts() {  // the voltage of every power port: its own, its net's, or the one passed on by a fuse, switch or sensor before it
+  const cs = M.connections.filter(c => c.ok && c.kind === "Power"), net = {}; VOLT = {}; NETS = [];
+  const num = v => { const m = String(v ?? "").match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };
+  cs.forEach(c => { const a = c.a.join("."), b = c.b.join("."), x = net[a] || new Set([a]), y = net[b] || new Set([b]); if (x !== y) y.forEach(k => x.add(k)); x.forEach(k => net[k] = x); });
+  NETS = [...new Set(Object.values(net))].map(set => ({ports: [...set], v: null}));
+  const q = k => portAt([k.slice(0, k.lastIndexOf(".")), k.slice(k.lastIndexOf(".") + 1)]), own = k => num((q(k).attrs || {}).voltage), of = k => k.slice(0, k.lastIndexOf("."));
+  NETS.forEach(n => { const vs = n.ports.map(own).filter(v => v !== null); if (vs.length) n.v = vs[0]; });
+  const stop = new Set(["power_conversion", "actuator", "driver", "mcu", "computer"]);
+  for (let go = true, i = 0; go && i < 50; i++) { go = false;
+    NETS.filter(n => n.v !== null).forEach(n => n.ports.filter(k => own(k) === null && q(k).conj && !stop.has(partKind(M.parts[of(k)]))).forEach(k =>
+      NETS.filter(m => m.v === null && m.ports.some(j => of(j) === of(k) && !q(j).conj && own(j) === null)).forEach(m => { m.v = n.v; go = true; }))); }
+  NETS.forEach(n => n.ports.forEach(k => VOLT[k] = n.v));
+}
+function carries(cs) {  // what a link (the wires between two parts) carries, in a few words
+  const said = [...new Set(cs.map(c => (c.attrs || {}).carries).filter(Boolean))]; if (said.length) return said.join(", ");
+  const c = mainWire(cs);
+  if (c.kind === "Power") { const v = [...new Set(cs.map(x => VOLT[x.a.join(".")]).filter(x => x != null))]; return v.map(x => `${x} V`).join(" / "); }
+  const ts = [...new Set(cs.map(x => portAt(x.a).type))], known = ts.filter(t => CARRY[t]);
+  return known.length ? [...new Set(known.map(t => CARRY[t]))].join(" + ") : cs.length > 1 ? `${cs.length} signals` : c.meaning && c.meaning.length < 22 ? c.meaning : "Signal";
+}
+let SIDE = {};  // port -> the side it is drawn on, when the plain layout decides it
+const sideAt = (path, q) => SIDE[`${path}.${q.name}`] || sideOf(M.parts[path], q);
+let PLB = {};  // port -> {text, tag, rail}: what a port says in the plain views
+function wireMenu(ev, cs) {  // a line that stands for several wires: pick one
+  document.querySelector(".cmenu")?.remove();
+  const m = document.createElement("div"); m.className = "cmenu";
+  m.innerHTML = cs.map((c, i) => `<div class="ci" data-i="${i}">${H(partTitle(c.a[0]))} <span class="mono dsub">${H(c.a[1])}</span> ↔ ${H(partTitle(c.b[0]))} <span class="mono dsub">${H(c.b[1])}</span></div>`).join("");
+  document.body.appendChild(m); Object.assign(m.style, {left: Math.max(8, Math.min(ev.clientX, innerWidth - m.offsetWidth - 8)) + "px", top: Math.max(8, Math.min(ev.clientY + 6, innerHeight - m.offsetHeight - 8)) + "px"});
+  const close = () => { m.remove(); document.removeEventListener("pointerdown", out, true); }, out = e => { if (!m.contains(e.target)) close(); };
+  setTimeout(() => document.addEventListener("pointerdown", out, true));
+  m.querySelectorAll("[data-i]").forEach(x => x.onclick = () => { const c = cs[+x.dataset.i]; close(); openWire(c); });
+}
+const openWire = c => openForm(c.ok ? "wire" : "disconnect", {a: c.a.join("."), b: c.b.join("."), sig: "", bus: view === "electrical" && SPLIT.has(portAt(c.a).type) ? "1" : ""});
 function leafNode(path, kinds, used) {
   const p = M.parts[path];
   const ports = p.ports.filter(q => used.has(`${path}.${q.name}`));
-  const east = ports.filter(q => sideOf(p, q) === "EAST"), west = ports.filter(q => sideOf(p, q) === "WEST");
+  const east = ports.filter(q => sideAt(path, q) === "EAST"), west = ports.filter(q => sideAt(path, q) === "WEST");
   const subs = q => { const sg = portSigs(path, q); return sg ? sg.map(x => { const id = `${path}.${q.name}#${x.key}`; SUBP[id] = x; return {q, x, id}; }) : [{q, x: null, id: `${path}.${q.name}`}]; };
   const E = east.flatMap(subs), W = west.flatMap(subs);
-  const lw = s => Math.max(0, ...s.map(({q, x}) => subText(q, x).length + (subTag(q, x) ? subTag(q, x).length + 1 : 0))) * 6.6;
-  const width = Math.max(150, p.name.length * 7.6 + 40, (p.type || "").length * 6.4 + 40, lw(E) + lw(W) + 60);
-  const height = HEAD + Math.max(E.length, W.length, 1) * PORT_H + (p.ports.length > ports.length ? 16 : 4);
-  return {id: path, width, height, ports: [...E, ...W].map(({q, id}) => ({id, width: 9, height: 9, layoutOptions: {"elk.port.side": sideOf(p, q)}})),
+  const lw = s => Math.max(0, ...s.map(({q, x, id}) => subText(q, x, id).length + (subTag(q, x, id) ? subTag(q, x, id).length + 1 : 0))) * 6.6;
+  const width = Math.max(130, partTitle(path).length * 7.4 + 34, partSub(p).length * 6.4 + 40, lw(E) + lw(W) + 60);
+  const height = headOf(p) + Math.max(E.length, W.length, 1) * PORT_H + (!plain() && p.ports.length > ports.length ? 16 : 4);
+  return {id: path, width, height, ports: [...E, ...W].map(({q, id}) => ({id, width: 9, height: 9, layoutOptions: {"elk.port.side": sideAt(path, q)}})),
           layoutOptions: {"elk.portConstraints": "FIXED_SIDE", "elk.portAlignment.default": "BEGIN", "elk.spacing.portPort": "11",
 }};
 }
@@ -705,6 +750,18 @@ function setAsm(code) { ASM = code; try { localStorage.setItem("syskeel.asm." + 
 const asmTabs = () => { if (!ASMV.has(view) || asmList().length < 2) return ""; const leaf = leafParts().filter(p => !p.children.length), cur = curAsm();
   return `<div class="itabs asmtabs">${[["", "All", "The whole system", leaf.length], ...asmList().map(a => [a.code, a.code, a.name, leaf.filter(p => asmOf(p.path) === a.code).length])]
     .map(([c, l, t, n]) => `<button class="itab ${c === cur ? "on" : ""}" data-asm="${H(c)}" title="${H(t)}">${H(l)} <span class="cnt">${n}</span></button>`).join("")}</div>`; };
+function twoSided(links) {  // a board that everything is wired to goes in the middle: the subsystems around it are split left and right
+  const deg = {}; links.forEach(cs => [cs[0].a[0], cs[0].b[0]].forEach(k => deg[k] = (deg[k] || 0) + 1));
+  const [hub, next] = Object.entries(deg).sort((a, b) => b[1] - a[1]); if (!hub) return;
+  const h = hub[0], box = k => inAsm(k) ? M.parts[k].subsystem : "ext " + asmOf(k), mine = links.filter(cs => cs[0].a[0] === h || cs[0].b[0] === h).map(cs => { const c = mainWire(cs), [n, f] = c.a[0] === h ? [c.a, c.b] : [c.b, c.a]; return {n: n.join("."), f: f.join("."), box: box(f[0])}; });
+  const split = hub[1] >= 6 && (!next || next[1] * 2 <= hub[1]), grp = {};  // boxes on one shared bus stay on one side
+  const root = x => grp[x] === x ? x : root(grp[x]);
+  mine.forEach(m => { grp[m.box] ||= m.box; grp["p " + m.n] ||= "p " + m.n; grp[root(m.box)] = root("p " + m.n); });
+  const all = {}; mine.forEach(m => (all[root(m.box)] ||= new Set()).add(m.f.slice(0, m.f.lastIndexOf("."))));
+  const left = new Set(); let L = 0, R = 0;
+  if (split) Object.entries(all).filter(([g]) => root(grp[box(h)] ? box(h) : g) !== g || !grp[box(h)]).sort((a, b) => b[1].size - a[1].size).forEach(([g, ps]) => { if (L < R) { left.add(g); L += ps.size; } else R += ps.size; });
+  mine.forEach(m => { const l = left.has(root(m.box)); SIDE[m.n] = l ? "WEST" : "EAST"; SIDE[m.f] = l ? "EAST" : "WEST"; });
+}
 function buildElectrical(kinds) {
   const cs = M.connections.filter(c => c.drawn && kinds.includes(c.kind));
   let keep = null;
@@ -713,7 +770,18 @@ function buildElectrical(kinds) {
     [...keep].forEach(k => { const seg = k.split("."); while (seg.length > 3) { seg.pop(); keep.add(seg.join(".")); } }); }
   const asm = curAsm(), far = {};  // far: parts of other assemblies that something in this one is wired to
   const used = new Set(); const shown = cs.filter(c => (!keep || (keep.has(c.a[0]) && keep.has(c.b[0]))) && (!asm || inAsm(c.a[0]) || inAsm(c.b[0])));
-  shown.forEach(c => { used.add(c.a.join(".")); used.add(c.b.join(".")); });
+  PLB = {}; SIDE = {}; const pl = plain(), links = [], away = new Set(), rail = new Set();
+  if (pl) { railVolts();
+    if (view === "power") NETS.filter(n => n.v !== null && n.ports.filter(k => { const i = k.lastIndexOf("."); return portAt([k.slice(0, i), k.slice(i + 1)]).conj; }).length >= 4).forEach(n => n.ports.forEach(k => rail.add(k)));
+    const by = {}; shown.forEach(c => { const k = [c.a[0], c.b[0]].sort().join("|"); if (c.ok && rail.has(c.a.join("."))) return; (by[c.ok ? k : k + c.a_txt + c.b_txt] ||= []).push(c); });
+    Object.values(by).forEach(cs => links.push(cs)); const main = new Set(rail);
+    links.forEach(cs => { const c = mainWire(cs); [c.a, c.b].forEach(e => { const id = e.join("."), q = portAt(e); main.add(id);
+      if (!q.missing && !rail.has(id)) PLB[id] = M.parts[e[0]].source === "facts" && !q.own && (q.pins || []).length ? {text: SPLIT.has(q.type) || q.pins.length > 1 ? q.name : "", tag: SPLIT.has(q.type) || q.pins.length > 1 ? "" : pinTag(q)} : {text: "", tag: ""}; }); });
+    rail.forEach(k => PLB[k] = {text: `${VOLT[k]} V${sideAt(k.slice(0, k.lastIndexOf(".")), portAt([k.slice(0, k.lastIndexOf(".")), k.slice(k.lastIndexOf(".") + 1)])) === "EAST" ? " out" : ""}`, tag: "", rail: true});
+    shown.forEach(c => [c.a, c.b].forEach(e => { if (!main.has(e.join("."))) away.add(e.join(".")); }));
+    if (view === "electrical") twoSided(links); }
+  else if (view === "electrical") twoSided(shown.filter(c => c.ok).map(c => [c]));
+  shown.forEach(c => [c.a, c.b].forEach(e => { if (!away.has(e.join("."))) used.add(e.join(".")); }));
   const hasUsed = k => M.parts[k].ports.some(q => used.has(`${k}.${q.name}`)) || M.parts[k].children.some(hasUsed);
   const hid = DVIEWS[view] ? hiddenIn(view) : new Set();
   const holds = k => inAsm(k) || M.parts[k].children.some(holds);
@@ -726,13 +794,13 @@ function buildElectrical(kinds) {
       if (!n.children.length) n.children.push({id: `${k}::add`, width: 130, height: 40, ports: [], layoutOptions: {}, add: k});
       return byId[k] = n;
     }
-    p.ports.forEach(q => { if (kinds.includes(q.kind) && !q.missing) used.add(`${k}.${q.name}`); });
+    p.ports.forEach(q => { if (kinds.includes(q.kind) && !q.missing && !away.has(`${k}.${q.name}`)) used.add(`${k}.${q.name}`); });
     leafIds.add(k);
     return byId[k] = leafNode(k, kinds, used);
   };
   const gone = k => { while (k && M.parts[k] && M.parts[k].depth >= 2) { if (hid.has(k)) return true; k = k.slice(0, k.lastIndexOf(".")); } return false; };
   if (asm) shown.forEach(c => { const [n, f] = inAsm(c.a[0]) ? [c.a, c.b] : [c.b, c.a];
-    if (inAsm(f[0]) || gone(n[0]) || gone(f[0])) return; ((far[asmOf(f[0])] ||= {})[f[0]] ||= new Set()).add(f.join(".")); });
+    if (inAsm(f[0]) || gone(n[0]) || gone(f[0])) return; const fs = ((far[asmOf(f[0])] ||= {})[f[0]] ||= new Set()); if (!away.has(f.join("."))) fs.add(f.join(".")); });
   const containers = M.subsystems.map(s => {
     const kids = M.parts[`${M.top}.${s}`].children.filter(visible).map(make);
     if (editing && view === "electrical" && !asm && !kids.length && (!keep || s === focus)) kids.push({id: `${M.top}.${s}::add`, width: 150, height: 44, ports: [], layoutOptions: {}, add: `${M.top}.${s}`});
@@ -743,28 +811,30 @@ function buildElectrical(kinds) {
     children: Object.entries(ps).map(([k, us]) => { leafIds.add(k); const n = leafNode(k, kinds, us); n.ext = code; n.width = Math.max(n.width, short(k).length * 7.6 + 40); return n; })}));
   const extOf = k => asm && !inAsm(k);
   const root = {id: "root", layoutOptions: {"elk.algorithm": "layered", "elk.direction": "RIGHT", "elk.hierarchyHandling": "INCLUDE_CHILDREN", "elk.edgeRouting": "ORTHOGONAL",
-    "elk.layered.spacing.nodeNodeBetweenLayers": "70", "elk.spacing.nodeNode": "30", "elk.spacing.edgeNode": "18", "elk.spacing.edgeEdge": "9", "elk.layered.spacing.edgeNodeBetweenLayers": "18",
+    "elk.layered.spacing.nodeNodeBetweenLayers": pl ? "36" : "70", "elk.spacing.nodeNode": pl ? "20" : "30", ...(pl ? {"elk.edgeLabels.inline": "true", "elk.spacing.edgeLabel": "2"} : {}), "elk.spacing.edgeNode": "18", "elk.spacing.edgeEdge": "9", "elk.layered.spacing.edgeNodeBetweenLayers": "18",
     "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX", "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
     "elk.separateConnectedComponents": "true", "elk.aspectRatio": "1.8", "elk.spacing.componentComponent": "40"}, children: containers, edges: []};
   const lca = (a, b) => { const x = a.split("."), y = b.split("."); for (let i = Math.min(x.length, y.length) - 1; i >= 2; i--) { const id = x.slice(0, i).join("."); if (id === y.slice(0, i).join(".") && byId[id] && !leafIds.has(id)) return byId[id]; } return root; };
-  shown.filter(c => leafIds.has(c.a[0]) && leafIds.has(c.b[0])).forEach((c, i) => {
+  (pl ? links.map(cs => ({a: cs[0].a, b: cs[0].b, all: cs})) : shown).filter(c => leafIds.has(c.a[0]) && leafIds.has(c.b[0])).forEach((c0, i) => {
+    const all = c0.all, c = all ? mainWire(all) : c0;
     const pa = M.parts[c.a[0]].ports.find(q => q.name === c.a[1]), pb = M.parts[c.b[0]].ports.find(q => q.name === c.b[1]);
     const sa = portSigs(c.a[0], pa), sb = portSigs(c.b[0], pb), A = c.a.join("."), B = c.b.join(".");
     const pairs = sa && sb ? sa.filter(x => sb.some(y => y.key === x.key)).map(x => [`${A}#${x.key}`, `${B}#${x.key}`])
       : sa ? sa.map(x => [`${A}#${x.key}`, B]) : sb ? sb.map(x => [A, `${B}#${x.key}`]) : [[A, B]];
     pairs.forEach(([s, t], j) => {
       const edge = {id: `e${i}_${j}`, sources: [s], targets: [t], c};
+      if (all) { edge.all = all; const w = carries(all); if (w) edge.labels = [{text: w, width: w.length * 6.4 + 14, height: 19}]; }
       const key = (s.includes("#") ? s : t.includes("#") ? t : "").split("#")[1];
       if (key) edge.sig = key;  // Pins: one wire of a bus, with its own colour and details
       else if (view === "electrical" && pa && SPLIT.has(pa.type)) edge.bus = true;  // Buses: the bus as a whole, no colour
-      if (sideOf(M.parts[c.a[0]], pa) === "WEST") { edge.sources = [t]; edge.targets = [s]; }
+      if (sideAt(c.a[0], pa) === "WEST") { edge.sources = [t]; edge.targets = [s]; }
       (extOf(c.a[0]) || extOf(c.b[0]) ? root : lca(c.a[0], c.b[0])).edges.push(edge);
     });
   });
   return {graph: root, kinds};
 }
 function buildSystem() {
-  const agg = {}, asm = curAsm(), far = {};
+  railVolts(); const agg = {}, asm = curAsm(), far = {};
   const nk = p => asm && !inAsm(p) ? `ext::${asmOf(p)}` : M.parts[p].subsystem;  // a box: a subsystem, or another assembly
   conns.forEach(c => {
     const sa = nk(c.a[0]), sb = nk(c.b[0]);
@@ -775,12 +845,13 @@ function buildSystem() {
     const k = `${x}|${y}|${c.kind}`; (agg[k] ||= {s: x, t: y, kind: c.kind, items: []}).items.push(c);
   });
   const nodes = M.subsystems.filter(s => !asm || M.parts[`${M.top}.${s}`].children.some(inAsm)).map(s => { const kids = M.parts[`${M.top}.${s}`].children.filter(inAsm); const full = (M.prefix_names || {})[s] || "";
-    return {id: `${M.top}.${s}`, width: Math.max(190, s.length * 11 + 110, full.length * 6.6 + 40, ...kids.map(k => (M.parts[k].name.length + Math.min(30, (M.parts[k].type || M.parts[k].doc || "").length) + 3) * 6.6 + 40)), height: 52 + (full ? 16 : 0) + kids.length * 17 + 6, kids}; });
+    return {id: `${M.top}.${s}`, width: Math.max(190, s.length * 11 + 110, full.length * 6.6 + 40, ...kids.map(k => partTitle(k).length * 6.4 + 36)), height: 52 + (full ? 16 : 0) + kids.length * 17 + 6, kids}; });
   Object.entries(far).forEach(([x, ps]) => { const kids = [...ps], name = (asmList().find(a => a.code === x.slice(5)) || {}).name || "";
     nodes.push({id: `${M.top}.${x}`, ext: x.slice(5), width: Math.max(190, name.length * 6.6 + 40, ...kids.map(k => short(k).length * 6.6 + 40)), height: 68 + kids.length * 17 + 6, kids}); });
   const edges = Object.values(agg).map((a, i) => {
-    const end = (p, q) => { const pt = (M.parts[p].ports || []).find(x => x.name === q) || {}; return pt.ip || pt.label || q; };
-    let lines = [...new Set(a.items.map(c => nk(c.a[0]) === a.s ? `${end(c.a[0], c.a[1])} — ${end(c.b[0], c.b[1])}` : `${end(c.b[0], c.b[1])} — ${end(c.a[0], c.a[1])}`))];
+    const by = {}, cnt = {}; a.items.forEach(c => (by[[c.a[0], c.b[0]].sort().join("|")] ||= []).push(c));  // one entry per link, equal ones counted (voltages once)
+    Object.values(by).forEach(cs => { const w = carries(cs) || "Power"; cnt[w] = (cnt[w] || 0) + 1; });
+    let lines = Object.entries(cnt).map(([w, n]) => n > 1 && a.kind !== "Power" ? `${w} ×${n}` : w);
     if (lines.length > 5) lines = [...lines.slice(0, 4), `+${lines.length - 4} more`];
     lines = lines.map(t => t.length > 46 ? t.slice(0, 45) + "…" : t);
     return {id: "s" + i, sources: [`${M.top}.${a.s}`], targets: [`${M.top}.${a.t}`], a, labels: [{text: lines.join("\n"), width: Math.max(...lines.map(t => t.length)) * 6.3 + 14, height: lines.length * 15 + 5}]};
@@ -789,7 +860,7 @@ function buildSystem() {
     "elk.spacing.nodeNode": "40", "elk.spacing.edgeLabel": "4", "elk.edgeLabels.inline": "true", "elk.layered.spacing.edgeEdgeBetweenLayers": "16"}, children: nodes, edges}};
 }
 let LAYOUT = {}; try { LAYOUT = SERVED ? JSON.parse(JSON.stringify(M.layout || {})) : JSON.parse((localStorage.getItem("syskeel-layout:" + M.name) || localStorage.getItem("doc-kit-layout:" + M.name)) || "{}"); } catch (e) {}
-const lkey = () => view + (curAsm() ? "@" + curAsm() : "") + (focus ? ":" + focus : "");
+const lkey = () => view + (view === "electrical" && PINS ? "~pins" : "") + (curAsm() ? "@" + curAsm() : "") + (focus ? ":" + focus : "");
 const curOff = () => (LAYOUT[lkey()] ||= {});
 let layoutTimer = null, layoutDirty = new Set();
 const saveLayout = () => {
@@ -931,9 +1002,9 @@ function drawEdges(root, out, abs, cls) {
       const pts = r.pts.map(p => `${p.x},${p.y}`);
       let hit = null;
       if (editing && e.c && e.c.ok !== undefined) { hit = el("path", {d: "M" + pts.join(" L"), class: "ehit"}, root);
-        el("title", {}, hit).textContent = e.c.ok ? "Click for wire details, or to remove it" : "Click to remove this broken connection";
-        hit.addEventListener("click", ev => { ev.stopPropagation(); openForm(e.c.ok ? "wire" : "disconnect", {a: e.c.a.join("."), b: e.c.b.join("."), sig: e.sig || "", bus: e.bus ? "1" : ""}); }); }
-      const wa = (e.c && e.c.attrs) || {}, wc = e.c && (e.sig ? wireColor(wa[sigKey(e.sig, "color")] || wa.color) : e.bus ? null : wireColor(wa.color)), d = "M" + pts.join(" L"), ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : "";
+        el("title", {}, hit).textContent = e.all ? e.all.map(c => `${c.a_txt} → ${c.b_txt}`).join("\n") : e.c.ok ? "Click for wire details, or to remove it" : "Click to remove this broken connection";
+        hit.addEventListener("click", ev => { ev.stopPropagation(); if (e.all && e.all.length > 1) return wireMenu(ev, e.all); openForm(e.c.ok ? "wire" : "disconnect", {a: e.c.a.join("."), b: e.c.b.join("."), sig: e.sig || "", bus: e.bus ? "1" : ""}); }); }
+      const wa = (e.c && e.c.attrs) || {}, wc = e.c && !(e.all && e.all.length > 1) && (e.sig ? wireColor(wa[sigKey(e.sig, "color")] || wa.color) : e.bus ? null : wireColor(wa.color)), d = "M" + pts.join(" L"), ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : "";
       if (wc && wc.casing) el("path", {d, class: cls(e) + " ecase"}, root).dataset.ends = ends;
       const path = el("path", {d, class: cls(e) + (wc ? " wc" : "")}, root);
       if (wc) { path.style.stroke = wc.base; if (wc.stripe) el("path", {d, class: cls(e) + " wc estripe"}, root).dataset.ends = ends; }
@@ -948,8 +1019,7 @@ function drawEdges(root, out, abs, cls) {
 function hot(path) { document.querySelectorAll("path.edge").forEach(p => { const on = path && p.dataset.ends.split("|").includes(path); p.classList.toggle("hot", !!on); p.classList.toggle("dim", !!path && !on); }); }
 
 async function drawParts(kinds, title, lead) {
-  const extra = `<div class="legend">${kinds.map(k => `<span><i style="border-color:${KCOL[k]}${k === "Mechanical" ? ";border-top-style:dashed" : ""}"></i>${k}</span>`).join("")}${[...new Set(Object.values(M.parts).filter(p => p.depth >= 2).map(partKind))].map(k => `<span><i class="box" style="background:${kindCol(k)}"></i>${H(k)}</span>`).join("")}</div>` +
-    (focus ? `<span class="chip focus" id="unfocus">Focus: ${H(focus)} ✕</span>` : "");
+  const extra = (focus ? `<span class="chip focus" id="unfocus">Focus: ${H(focus)} ✕</span>` : "");
   const nh = [...hiddenIn(view)].filter(inAsm).length;
   const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details); new parts are added in Electrical.");
   if ($("#unfocus")) $("#unfocus").onclick = () => { focus = null; render(); };
@@ -968,7 +1038,7 @@ async function drawParts(kinds, title, lead) {
     const base = id => id.split("#")[0], top = {}; laid.ports.forEach(pt => { top[base(pt.id)] = Math.min(top[base(pt.id)] ?? 1e9, pt.y); });
     const order = id => n.ports.findIndex(q => q.id === id);
     Object.values(bySide).forEach(list => list.sort((a, b) => top[base(a.id)] - top[base(b.id)] || (base(a.id) === base(b.id) ? order(a.id) - order(b.id) : a.y - b.y)).forEach((pt, i) => {
-      const src = n.ports.find(q => q.id === pt.id); src.x = pt.x; src.y = HEAD - 4 + i * PORT_H; }));
+      const src = n.ports.find(q => q.id === pt.id); src.x = pt.x; src.y = headOf(M.parts[n.id]) - 4 + i * PORT_H; }));
     n.layoutOptions["elk.portConstraints"] = "FIXED_POS";
   });
   const out = await lay(graph);
@@ -980,7 +1050,7 @@ async function drawParts(kinds, title, lead) {
     if (c.ext) { g.classList.add("ext"); el("text", {x: 14, y: 24, class: "t"}, g).textContent = `${c.ext} ↗`; el("title", {}, g).textContent = `In ${c.ext}: click to open its tab`;
       g.style.cursor = "pointer"; g.addEventListener("click", ev => { if (ev.target.closest(".leaf")) return; setAsm(c.ext); }); return; }
     el("text", {x: 14, y: 24, class: "t"}, g).textContent = M.parts[c.id].name;
-    const nr = partReqs(c.id).length; el("text", {x: 14 + M.parts[c.id].name.length * 11 + 10, y: 24, class: "s"}, g).textContent = `${nr} requirement${nr === 1 ? "" : "s"}`;
+    const nr = partReqs(c.id).length; el("text", {x: 14 + M.parts[c.id].name.length * 11 + 10, y: 24, class: "s"}, g).textContent = [(M.prefix_names || {})[M.parts[c.id].name], nr ? `${nr} requirement${nr === 1 ? "" : "s"}` : ""].filter(Boolean).reduce((t, x) => { const u = t ? `${t} · ${x}` : x; return u.length * 5.6 < c.width - M.parts[c.id].name.length * 11 - 30 ? u : t; }, "");
     g.style.cursor = "pointer"; g.addEventListener("click", ev => { if (ev.target.closest(".leaf")) return; showPart(c.id); });
   });
   const missing = new Set(M.connections.filter(c => !c.ok).flatMap(c => [c.a_txt, c.b_txt]));
@@ -1000,16 +1070,16 @@ async function drawParts(kinds, title, lead) {
     const g = el("g", {class: `leaf ${p.source}${n.ext ? " ext" : ""}`, transform: `translate(${a.x},${a.y})`}, root); g.dataset.part = n.id; tagMv(g, n.id, abs, false);
     el("rect", {class: "b", width: n.width, height: n.height, rx: 8}, g);
     el("rect", {class: "band", x: 0, y: 8, width: 4, height: n.height - 16, style: `fill:${kindCol(partKind(p))}`}, g); g.style.setProperty("--kc", kindCol(partKind(p)));  // a selected part is outlined in this colour
-    el("text", {x: 14, y: 20, class: "t"}, g).textContent = n.ext ? short(n.id) : p.name;
-    el("text", {x: 14, y: 35, class: "ty"}, g).textContent = p.type || "";
-    const shownBase = new Set(n.ports.map(pt => pt.id.split("#")[0])), hidden = p.ports.filter(q => !q.missing && !shownBase.has(`${n.id}.${q.name}`)).length; if (hidden > 0 && !n.ext) el("text", {x: 14, y: n.height - 7, class: "more"}, g).textContent = `+${hidden} port${hidden > 1 ? "s" : ""} not in this view`;
+    el("text", {x: 14, y: 20, class: "t"}, g).textContent = partTitle(n.id); el("title", {}, g).textContent = `${short(n.id)} · ${partKind(p)}`;
+    el("text", {x: 14, y: 35, class: "ty"}, g).textContent = partSub(p);
+    const shownBase = new Set(n.ports.map(pt => pt.id.split("#")[0])), hidden = p.ports.filter(q => !q.missing && !shownBase.has(`${n.id}.${q.name}`)).length; if (hidden > 0 && !n.ext && !plain()) el("text", {x: 14, y: n.height - 7, class: "more"}, g).textContent = `+${hidden} port${hidden > 1 ? "s" : ""} not in this view`;
     n.ports.forEach(pt => { const bid = pt.id.split("#")[0], sx = pt.id.includes("#") ? SUBP[pt.id] : null; const q = p.ports.find(x => `${n.id}.${x.name}` === bid); const east = pt.x > n.width / 2;
       const pr = el("rect", {class: wired.has(bid) ? "port wired" : "port", x: pt.x, y: pt.y, width: pt.width, height: pt.height, rx: 2, stroke: q.missing ? "var(--crit)" : KCOL[q.kind], "stroke-dasharray": q.missing ? "2 2" : ""}, g); pr.dataset.full = `${n.id}.${q.name}`;
       if (pend && pend.full === pr.dataset.full) pr.classList.add("pend");
-      const t = el("text", {class: "plab", x: east ? pt.x - 5 : pt.x + pt.width + 5, y: pt.y + 8, "text-anchor": east ? "end" : "start", style: q.missing ? "fill:var(--crit-ink)" : ""}, g); t.textContent = q.missing ? `${q.name} (gone)` : subText(q, sx);
-      const tag = q.missing ? "" : subTag(q, sx); if (tag) el("tspan", {class: "plpin", dx: 5}, t).textContent = tag;
-      if (editing && !q.missing && !n.ext) { const w = (subText(q, sx).length + (tag ? tag.length + 1 : 0)) * 6.4 + 8; const hit = el("rect", {class: "phit", x: east ? pt.x - w : pt.x, y: pt.y - 4, width: w + pt.width, height: pt.height + 8}, g);
-        hit.addEventListener("click", ev => { ev.stopPropagation(); portClick(n.id, q); }); }
+      const t = el("text", {class: "plab", x: east ? pt.x - 5 : pt.x + pt.width + 5, y: pt.y + 8, "text-anchor": east ? "end" : "start", style: q.missing ? "fill:var(--crit-ink)" : ""}, g); t.textContent = q.missing ? `${q.name} (gone)` : subText(q, sx, pt.id);
+      const tag = q.missing ? "" : subTag(q, sx, pt.id); if (PLB[pt.id] && PLB[pt.id].rail) t.classList.add("rail"); if (tag) el("tspan", {class: "plpin", dx: 5}, t).textContent = tag;
+      if (editing && !q.missing && !n.ext) { const w = (subText(q, sx, pt.id).length + (tag ? tag.length + 1 : 0)) * 6.4 + 8; const hit = el("rect", {class: "phit", x: east ? pt.x - w : pt.x, y: pt.y - 4, width: w + pt.width, height: pt.height + 8}, g);
+        hit.addEventListener("click", ev => { ev.stopPropagation(); portClick(n.id, q); }); el("title", {}, hit).textContent = `${q.name}: ${q.meaning || q.type}`; }
       el("title", {}, t).textContent = sx ? `${q.name} ${sx.label}${sx.tag ? `: ${sx.tag}` : ""}${(q.pins || []).find(x => roleOf(x[1]) === sx.key) ? ` (${(q.pins || []).find(x => roleOf(x[1]) === sx.key)[0]} on the chip)` : ""}` : `${q.name}: ${q.meaning || q.type}${q.pins && q.pins.length ? " · " + q.pins.map(x => `${bpin(x[0])} on the board (${x[0]}) ${x[1]}`).join(", ") : ""}`; });
     g.addEventListener("click", ev => { ev.stopPropagation(); if (pend) { const a = pend.full; cancelPend(); return openForm("connect", {a, bpart: n.id}); } showPart(n.id); });
     g.addEventListener("mouseenter", () => !selected && hot(n.id)); g.addEventListener("mouseleave", () => !selected && hot(null));
@@ -1030,7 +1100,7 @@ async function drawSystem() {
     if (src.ext) { const g = el("g", {class: "leaf sysnode ext", transform: `translate(${abs[n.id].x},${abs[n.id].y})`}, root); tagMv(g, n.id, abs);
       el("rect", {class: "b", width: n.width, height: n.height, rx: 10}, g); el("text", {x: 14, y: 24, class: "t", style: "font-size:14px;letter-spacing:.04em"}, g).textContent = `${src.ext} ↗`;
       el("text", {x: 14, y: 41, class: "ty"}, g).textContent = (asmList().find(a => a.code === src.ext) || {}).name || "";
-      src.kids.forEach((k, i) => { el("text", {x: 14, y: 62 + i * 17, class: "ty"}, g).textContent = short(k); });
+      src.kids.forEach((k, i) => { el("text", {x: 14, y: 62 + i * 17, class: "ty"}, g).textContent = partTitle(k); });
       el("title", {}, g).textContent = `In ${src.ext}: click to open its tab`; g.addEventListener("click", ev => { ev.stopPropagation(); setAsm(src.ext); }); return; }
     const g = el("g", {class: "leaf sysnode arch", transform: `translate(${abs[n.id].x},${abs[n.id].y})`}, root); g.dataset.part = n.id; tagMv(g, n.id, abs);
     el("rect", {class: "b", width: n.width, height: n.height, rx: 10}, g);
@@ -1039,11 +1109,11 @@ async function drawSystem() {
     if (full) el("text", {x: 14, y: 41, class: "ty"}, g).textContent = full;
     const rs = partReqs(n.id), v = rs.filter(r => r.status === "Verified").length, f = rs.filter(r => r.status === "Failed").length;
     { const t = el("text", {x: n.width - 12, y: 24, class: "ty", "text-anchor": "end"}, g);  // tested / total · passed · failed
-      if (!rs.length) t.textContent = "no reqs";
+      if (!rs.length) t.textContent = "";
       else { const sp = (txt, st) => { const e = el("tspan", st ? {style: st} : {}, t); e.textContent = txt; };
         sp(`${v + f}/${rs.length}`); sp(" · "); sp(`${v} ✓`, v ? "fill:var(--good-ink)" : ""); sp(" · "); sp(`${f} ✕`, f ? "fill:var(--crit-ink)" : "");
         el("title", {}, t).textContent = `${v + f} of ${rs.length} requirement${rs.length === 1 ? "" : "s"} tested: ${v} passed (Verified), ${f} failed`; } }
-    src.kids.forEach((k, i) => { el("text", {x: 14, y: 46 + y0 + i * 17, class: "ty"}, g).textContent = M.parts[k].name + (M.parts[k].type ? ` : ${M.parts[k].type}` : M.parts[k].doc ? ` · ${M.parts[k].doc.slice(0, 28)}` : ""); });
+    src.kids.forEach((k, i) => { el("text", {x: 14, y: 46 + y0 + i * 17, class: "ty"}, g).textContent = partTitle(k); });
     if (false) { const ph = el("g", {class: "addph", transform: `translate(14,${54 + y0 + src.kids.length * 17})`}, g); el("rect", {x: -6, y: -14, width: 62, height: 20, rx: 6}, ph); el("text", {x: 0, y: 0}, ph).textContent = "+ Part";
       ph.addEventListener("click", ev => { ev.stopPropagation(); openForm("part", {parent: n.id}); }); }
     const oi = issuesFor(s.name, []).filter(i => i.state === "open").length;
@@ -1935,8 +2005,9 @@ function formSpec(kind, d) {
         `<div class="fld"><label>Details of this wire</label><div class="hint">Only what differs from the bus${bus.length ? ` (the bus has ${bus.map(([k, v]) => `${H(k.replace(/_/g, " "))} ${H(v)}`).join(", ")})` : ""}: its length, a different gauge, notes…</div>${kvBox(Object.fromEntries(Object.entries(mine).filter(([k]) => k !== "color")), ["length", "gauge", "notes"], "pattr")}</div>`,
         extra: {a: d.a, b: d.b, sig: d.sig}}; }
       return {title: d.bus ? "Bus" : "Wire", sub: `${H(short(d.a))} ↔ ${H(short(d.b))} · ${H(c?.type || "")}${d.bus ? " · switch to Pins to set each wire's colour" : ""}`, html:
+      fld("carries", "What it carries", "In a few words, e.g. Motor 1 current. Written on the line in Buses, Power and System.", inp("carries", ca.carries, c ? carries([{...c, attrs: {}}]) : "")) +
       (d.bus ? "" : fld("wcolor", "Colour", "How the wire is drawn in Electrical and Power.", wireSel(ca.color))) +
-      `<div class="fld"><label>${d.bus ? "Details shared by all its wires" : "Details"}</label><div class="hint">${d.bus ? "Gauge, cable, connector, length… for every wire of the bus; a wire's own details (Pins) win over these." : "Gauge, length, connector, cable… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table."}</div>${kvBox(Object.fromEntries(Object.entries(ca).filter(([k]) => !own(k) && (k !== "color" || !wireColor(ca.color)))), SUGGEST.wire, "pattr")}</div>
+      `<div class="fld"><label>${d.bus ? "Details shared by all its wires" : "Details"}</label><div class="hint">${d.bus ? "Gauge, cable, connector, length… for every wire of the bus; a wire's own details (Pins) win over these." : "Gauge, length, connector, cable… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table."}</div>${kvBox(Object.fromEntries(Object.entries(ca).filter(([k]) => !own(k) && k !== "carries" && (k !== "color" || !wireColor(ca.color)))), SUGGEST.wire, "pattr")}</div>
        <button class="act dz" type="button" onclick="document.querySelector('.modal').remove();openForm('disconnect', {a: '${H(d.a)}', b: '${H(d.b)}'})">Remove this connection…</button>`, extra: {a: d.a, b: d.b, bus: d.bus || ""}}; }
     case "part_delete": return {title: `Delete ${short(d.path)}`, sub: "Removes the part, its connections, and the links of requirements and ROS nodes to it. The preview lists them.", html: "", extra: {path: d.path}};
     case "connect": { const ports = leafParts().flatMap(p => p.ports.filter(q => !q.missing).map(q => [`${p.path}.${q.name}`, portLabel(p.path, q)]));
@@ -2347,6 +2418,7 @@ function openForm(kind, data = {}) {
     if ($("#pattr")) o.attrs = kvCollect($("#pattr"));
     if (kind === "procedure") o.steps = [...document.querySelectorAll("#steps .srow")].map(r => ({text: r.querySelector("[data-st]").value.trim(), photo: r.dataset.photo || ""})).filter(x => x.text || x.photo);
     if ("wcolor" in o) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "color"), ...(o.wcolor ? [{key: "color", value: o.wcolor}] : [])]; delete o.wcolor; }
+    if (kind === "wire" && "carries" in o) { const v = o.carries.trim(); o.attrs = [...(o.attrs || []).filter(x => x.key !== "carries"), ...(v ? [{key: "carries", value: v}] : [])]; delete o.carries; }
     if (kind === "wire") {  // the form shows one level (the bus, or one of its wires): keep the other level's details as they are
       const c = M.connections.find(x => x.a && x.b && [x.a.join("."), x.b.join(".")].sort().join() === [o.a, o.b].sort().join()), ca = (c && c.attrs) || {};
       if (o.sig) { const pre = sigKey(o.sig, "");
