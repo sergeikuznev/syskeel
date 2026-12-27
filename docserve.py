@@ -19,6 +19,7 @@ so it never commits half of your own edits.
 """
 
 import difflib
+import errno
 import hashlib
 import json
 import mimetypes
@@ -32,6 +33,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import docedit
@@ -955,7 +957,7 @@ def make_handler(S):
                 except (docstock.StockError, OSError) as e:
                     return self.send(400, {"error": str(e)})
             if path == "/api/version":
-                return self.send(200, {"version": S.version, "error": S.error, "log": S.log[-8:], "pending": S.pending, "page": _page_code(),
+                return self.send(200, {"version": S.version, "error": S.error, "log": S.log[-8:], "pending": S.pending, "page": _page_code(), "root": S.root,
                                        "sync_error": S.sync_error})
             if path == "/api/model":
                 return self.send(200, S.model_json, "application/json")
@@ -1125,12 +1127,52 @@ def _restart_when_updated(S):
             os.execv(sys.executable, [sys.executable] + args + ([] if "--no-open" in args else ["--no-open"]))
 
 
-def serve(root, port=8765, push=True, interval=60, open_browser=True, follow=True):
+def _who_has(port):
+    """What answers on a taken port: the folder a keel serve works on, "" for another program, None when nothing answers."""
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{port}/api/version", timeout=3) as r:
+            d = json.loads(r.read())
+        return d.get("root") or "" if isinstance(d, dict) else ""
+    except (ValueError, urllib.error.HTTPError):
+        return ""
+    except OSError:
+        return None
+
+
+def _bind(root, port, handler, fixed, open_browser=False):
+    """The server on a free port. None when this project is served already: a second one would only get in the way."""
+    for n in range(port, port + (1 if fixed else 20)):
+        try:
+            return ThreadingHTTPServer(("127.0.0.1", n), handler)
+        except OSError as e:
+            if e.errno not in (errno.EADDRINUSE, errno.EACCES):
+                raise
+        who = _who_has(n)
+        if who and os.path.realpath(who) == os.path.realpath(root):
+            print(f"\n  keel serve is already running for this project: http://127.0.0.1:{n}/")
+            print("  Use that one. To stop it, press Ctrl+C in the Terminal tab it runs in, or run:")
+            print(f"  kill $(lsof -ti tcp:{n} -sTCP:LISTEN)\n", flush=True)
+            if open_browser:
+                import webbrowser
+                webbrowser.open(f"http://127.0.0.1:{n}/")
+            return None
+        if who is None:
+            print(f"  port {n}: something holds it but does not answer, often a keel serve paused with Ctrl+Z. To end it:")
+            print(f"  kill -9 $(lsof -ti tcp:{n} -sTCP:LISTEN)", flush=True)
+        else:
+            print(f"  port {n} is taken by {'keel serve for ' + os.path.basename(who) if who else 'another program'}", flush=True)
+    raise SystemExit(f"keel serve: port {port} is taken. Pick another one with --port" if fixed else "keel serve: no free port found")
+
+
+def serve(root, port=8765, push=True, interval=60, open_browser=True, follow=True, fixed=False):
     S = Server(root, push=push, interval=interval)
+    httpd = _bind(root, port, make_handler(S), fixed, open_browser)
+    if httpd is None:
+        return
+    port = httpd.server_address[1]
     print(f"keel serve: building the model for {root}", flush=True)
     S.rebuild(force=True)
     threading.Thread(target=S.loop, daemon=True).start()
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(S))
     if follow and os.name == "posix":
         threading.Thread(target=_restart_when_updated, args=(S,), daemon=True).start()
     if open_browser:

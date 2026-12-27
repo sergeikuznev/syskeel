@@ -1329,6 +1329,9 @@ from the page itself, so other websites cannot post to it.
 
 ## 14. Running the server long-term
 
+Started twice for one project, `keel serve` says where the first one is. If the port belongs to another
+project or program, it takes the next free one.
+
 After an update of SysKeel's own files the server starts again by itself, and the page reloads as soon as no form is open.
 
 The server is one command in a clone of the project, so moving it is easy:

@@ -1112,7 +1112,7 @@ def cmd_serve(args):
         print(f"  Edits go to a scratch copy in {root}, never to this folder: nothing here changes and nothing is committed.")
         print("  The copy starts fresh from this folder every time you run keel serve.\n", flush=True)
     docserve.serve(root, port=port, push=push, interval=interval, open_browser="--no-open" not in args,
-                   follow=root == ROOT)  # a scratch copy would lose its edits
+                   follow=root == ROOT, fixed="--port" in args)  # a scratch copy would lose its edits
 
 
 def scratch_copy(src):
