@@ -1,0 +1,269 @@
+"""
+docstock.py - workshop stock: what you own and where it is.
+
+One list for every project: workshop/stock.toml in a folder above the project (e.g. Projects/workshop next to
+Projects/rover), in its own git repo. The page (Stock) reads and edits it; changes are committed there, not pushed.
+Up to 20 pieces are counted exactly; above that the count is just ">20". Python standard library only (3.11+).
+"""
+import atexit
+import os
+import re
+import subprocess
+import threading
+
+try:
+    import tomllib
+except ImportError:
+    tomllib = None
+
+MANY = 20
+FIELDS = ("name", "size", "category", "qty", "location", "low", "part_number", "link", "price", "notes")
+HEAD = "# Workshop stock. Edited from the SysKeel page (Stock). Hand edits are fine, but the page rewrites this file in this layout.\n"
+_lock = threading.RLock()
+_pending, _timer = [], None
+
+
+class StockError(Exception):
+    pass
+
+
+def _tq(s):
+    return '"' + re.sub(r"\s+", " ", str(s)).strip().replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def parents(root):
+    """Folders above the project where a shared stock can live, nearest first (inside the home folder only)."""
+    out, d, home = [], os.path.dirname(os.path.realpath(root)), os.path.realpath(os.path.expanduser("~"))
+    while len(out) < 4 and d != os.path.dirname(d) and d != home:
+        out.append(d)
+        d = os.path.dirname(d)
+    return out
+
+
+def find(root):
+    return next((p for p in (os.path.join(d, "workshop", "stock.toml") for d in parents(root)) if os.path.isfile(p)), None)
+
+
+def load(path):
+    if tomllib is None:
+        raise StockError("Stock needs Python 3.11 or newer")
+    try:
+        with open(path, "rb") as fh:
+            d = tomllib.load(fh)
+    except tomllib.TOMLDecodeError as e:
+        raise StockError(f"workshop/stock.toml: {e}")
+    items = [{k: str(i.get(k, "")) for k in FIELDS} for i in d.get("item", []) if i.get("name")]
+    locs = [{"code": str(x["code"]), "about": str(x.get("about", ""))} for x in d.get("location", []) if x.get("code")]
+    return {"items": items, "locations": locs}
+
+
+def natural(s):
+    return [(0, float(t), "") if re.fullmatch(r"\d+(?:\.\d+)?", t) else (1, 0.0, t) for t in re.findall(r"\d+(?:\.\d+)?|[^\d]+", str(s).lower())]
+
+
+def _text(d):
+    out = [HEAD.rstrip("\n")]
+    for x in sorted(d["locations"], key=lambda x: natural(x["code"])):
+        out += ["", "[[location]]", f"code = {_tq(x['code'])}"] + ([f"about = {_tq(x['about'])}"] if x.get("about") else [])
+    for i in sorted(d["items"], key=lambda i: (i["category"].lower(), i["name"].lower(), natural(i["size"]), natural(i["location"]))):
+        out += ["", "[[item]]"] + [f"{k} = {_tq(i[k])}" for k in FIELDS if i.get(k)]
+    return "\n".join(out) + "\n"
+
+
+def _write(path, d):
+    tmp = path + ".new"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(_text(d))
+    os.replace(tmp, path)
+
+
+def key(i):
+    return "|".join(str(i.get(k, "")).strip().lower() for k in ("name", "size", "location"))
+
+
+def size_of(s):
+    s = re.sub(r"\s+", " ", str(s or "")).strip()
+    m = re.fullmatch(r"[mM](\d+(?:\.\d+)?)(?:\s*[xX×*]\s*(\d+(?:\.\d+)?)(?:\s*mm)?)?", s)
+    return (f"M{m.group(1)}" + (f"x{m.group(2)}" if m.group(2) else "")) if m else s
+
+
+def place(s):
+    s = re.sub(r"\s+", " ", str(s or "")).strip()
+    return s.upper() if re.fullmatch(r"[A-Za-z]{1,2}-?\d{1,3}", s) else s
+
+
+def qty_of(v):
+    """'7' stays 7; 21, '>20' and '20+' all become '>20'."""
+    s = str(v or "").strip().replace(" ", "")
+    if re.fullmatch(r">\d+|\d+\+", s):
+        return f">{MANY}"
+    if not re.fullmatch(r"\d+", s):
+        raise StockError(f"Quantity: a number, or >{MANY} for plenty")
+    return f">{MANY}" if int(s) > MANY else str(int(s))
+
+
+def _clean(f):
+    i = {k: re.sub(r"\s+", " ", str(f.get(k) or "")).strip() for k in FIELDS}
+    if not i["name"]:
+        raise StockError("What is it? The name is required")
+    i["size"], i["location"], i["qty"], i["category"] = size_of(i["size"]), place(i["location"]), qty_of(i["qty"] or "0"), i["category"] or "Other"
+    if i["low"]:
+        if not re.fullmatch(r"\d+", i["low"]) or int(i["low"]) > MANY:
+            raise StockError(f"Low limit: a number up to {MANY}")
+        i["low"] = str(int(i["low"])) if int(i["low"]) else ""
+    return i
+
+
+def _title(i):
+    return " ".join(x for x in (i["name"], i["size"]) if x)
+
+
+def _know(d, code):
+    if code and not any(x["code"].lower() == code.lower() for x in d["locations"]):
+        d["locations"].append({"code": code, "about": ""})
+
+
+def _find(d, k):
+    i = next((x for x in d["items"] if key(x) == str(k or "").strip().lower()), None)
+    if i is None:
+        raise StockError("That item is not in the list any more: reload the page")
+    return i
+
+
+def apply(root, op, f):
+    """One change from the page. Returns the message to show."""
+    with _lock:
+        if op == "create":
+            base = str(f.get("folder") or "")
+            if base not in parents(root):
+                raise StockError("Pick one of the folders above this project")
+            folder = os.path.join(base, "workshop")
+            path = os.path.join(folder, "stock.toml")
+            if os.path.exists(path):
+                raise StockError("There is a stock list there already")
+            os.makedirs(folder, exist_ok=True)
+            _write(path, {"items": [], "locations": []})
+            _later(path, "start the stock list")
+            return "Stock list created"
+        path = find(root)
+        if not path:
+            raise StockError("No stock list yet")
+        d = load(path)
+        msg = globals().get("_op_" + op, _unknown)(d, f)
+        _write(path, d)
+        _later(path, msg)
+        return msg
+
+
+def _unknown(d, f):
+    raise StockError("unknown action")
+
+
+def _op_item(d, f):
+    new, old = _clean(f), _find(d, f["orig"]) if f.get("orig") else None
+    twin = next((x for x in d["items"] if key(x) == key(new) and x is not old), None)
+    if twin:
+        raise StockError(f"{_title(new)} is already in the list{' in ' + new['location'] if new['location'] else ''}: change that one")
+    _know(d, new["location"])
+    if old is None:
+        d["items"].append(new)
+        return f"add {_title(new)}"
+    old.update(new)
+    return f"edit {_title(new)}"
+
+
+def _op_many(d, f):
+    """A pasted list: new items are added, ones already there get the new count."""
+    rows = [_clean(x) for x in f.get("items") or []]
+    if not rows:
+        raise StockError("Nothing to add")
+    added = 0
+    for r in rows:
+        have = next((x for x in d["items"] if key(x) == key(r)), None)
+        _know(d, r["location"])
+        if have:
+            have["qty"] = r["qty"]
+        else:
+            d["items"].append(r)
+            added += 1
+    return ", ".join(x for x in (f"add {added} item{'s' if added != 1 else ''}" if added else "", f"update {len(rows) - added}" if len(rows) > added else "") if x)
+
+
+def _op_qty(d, f):
+    i = _find(d, f.get("key"))
+    old, i["qty"] = i["qty"], qty_of(f.get("qty"))
+    return f"{_title(i)}: {old} to {i['qty']}"
+
+
+def _op_delete(d, f):
+    i = _find(d, f.get("key"))
+    d["items"].remove(i)
+    return f"remove {_title(i)}"
+
+
+def _op_location(d, f):
+    orig, code, about = str(f.get("orig") or ""), place(f.get("code")), str(f.get("about") or "").strip()
+    if not code:
+        raise StockError("The label is required (e.g. A2)")
+    if any(x["code"].lower() == code.lower() and x["code"] != orig for x in d["locations"]):
+        raise StockError(f"{code} already exists")
+    if not orig:
+        d["locations"].append({"code": code, "about": about})
+        return f"add location {code}"
+    x = next((x for x in d["locations"] if x["code"] == orig), None)
+    if x is None:
+        raise StockError(f"no location {orig}")
+    for i in d["items"]:
+        if i["location"].lower() == orig.lower():
+            i["location"] = code
+    x.update({"code": code, "about": about})
+    return f"edit location {code}"
+
+
+def _op_location_delete(d, f):
+    code = str(f.get("code") or "")
+    n = sum(i["location"].lower() == code.lower() for i in d["items"])
+    if n:
+        raise StockError(f"{code} still holds {n} item{'s' if n != 1 else ''}: move them first")
+    d["locations"] = [x for x in d["locations"] if x["code"] != code]
+    return f"remove location {code}"
+
+
+# ---------------------------------------------------------------- git: several quick clicks become one commit
+def _git(folder, *a):
+    return subprocess.run(["git", *a], cwd=folder, capture_output=True, text=True, timeout=30)
+
+
+def _later(path, msg):
+    global _timer
+    _pending.append((path, msg))
+    if _timer:
+        _timer.cancel()
+    _timer = threading.Timer(6, flush)
+    _timer.daemon = True
+    _timer.start()
+
+
+def flush():
+    with _lock:
+        todo, _pending[:] = list(_pending), []
+        for path in dict.fromkeys(p for p, _ in todo):
+            msgs, folder = [m for p, m in todo if p == path], os.path.dirname(path)
+            try:
+                if _git(folder, "rev-parse", "--is-inside-work-tree").returncode:
+                    _git(folder, "init", "-q")
+                head = msgs[0] if len(msgs) == 1 else f"{len(msgs)} changes"
+                _git(folder, "add", "stock.toml")
+                _git(folder, "commit", "-q", "-m", "stock: " + head, *(["-m", "\n".join("- " + m for m in msgs)] if len(msgs) > 1 else []), "--", "stock.toml")
+            except (OSError, subprocess.TimeoutExpired):
+                pass  # no git here: the file itself is saved
+
+
+atexit.register(flush)
+
+
+def data(root):
+    path = find(root)
+    if not path:
+        return {"found": False, "folders": parents(root)}
+    return {"found": True, "path": os.path.relpath(path, root), "many": MANY, **load(path)}

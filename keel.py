@@ -1187,7 +1187,7 @@ def cmd_init(args):
     created.append("tools/syskeel/keel.py (updated to " + __version__ + ")" if existed else "tools/syskeel/keel.py")
     if renamed:
         created.append("tools/doc-kit/ moved to tools/syskeel/ (hooks and the Pages workflow follow)")
-    for extra in ("docmodel.py", "docmodel_page.html", "docserve.py", "docedit.py", "dockicad.py", os.path.join("vendor", "elk.bundled.js"),
+    for extra in ("docmodel.py", "docmodel_page.html", "docserve.py", "docedit.py", "dockicad.py", "docstock.py", os.path.join("vendor", "elk.bundled.js"),
                   os.path.join("vendor", "LICENSE-elkjs.md"), os.path.join("vendor", "three.bundle.js"), os.path.join("vendor", "LICENSE-three.md"), "README.md", os.path.join("docs", "PAGE.md"),
                   os.path.join("docs", "TERMINAL.md"), os.path.join("docs", "HANDBOOK.md"), os.path.join("docs", "CAD.md")):
         src = os.path.join(kit, extra)

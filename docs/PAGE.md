@@ -986,6 +986,28 @@ page, move them out first.
 
 ---
 
+### Stock
+
+What is in your workshop and where. One list for every project: it is
+`workshop/stock.toml` in a folder above the project, with its own git history,
+so two robots see the same drawer. **Start a stock list** makes it.
+
+- **How many.** Up to 20 pieces are counted: **−** when you use one, **+** when
+  you get one, or click the number to type it. Above 20 it just says `>20`.
+  When the pile gets small, press **−** and type what is left.
+- **Where.** A label such as `A2` that you also write on the box. Click it to see
+  everything in there. **Locations** lists the labels and what each one is.
+- **Warn below.** An item under its limit, or at 0, is listed in **Running low**.
+- **Screws.** Thread across, length down, the count and the box in each cell. A
+  dot means none; click it to add that size.
+- **Paste a list** fills it fast, one item per line: `M3x12 socket >20 A2`,
+  `INA240A1 2 C1`. The last number is the count, what follows it is the place.
+  A line such as `# Sensors` sets the category for the lines under it. Items
+  already in the list get the new count.
+
+Search (⌘K) finds stock from any page. Changes are committed in the workshop
+folder and not pushed.
+
 ## 8. Writing records
 
 ![+ New](images/new-menu.png)

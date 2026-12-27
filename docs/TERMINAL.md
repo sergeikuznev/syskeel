@@ -46,7 +46,7 @@ docs/requirements.md, fdir.md, devlog.md
 docs/decisions/, procedures/, icd/, media/
 docs/model/model.toml         project name; Setup adds subsystems, boards, ROS2 folders
 .github/ISSUE_TEMPLATE/       Idea and Bug forms; Setup writes their subsystem list
-tools/syskeel/                keel.py, docmodel.py, docserve.py, docedit.py, the page, vendor/elkjs, guides/
+tools/syskeel/                keel.py, docmodel.py, docserve.py, docedit.py, docstock.py, the page, vendor/elkjs, guides/
 ```
 
 Commit what it created.

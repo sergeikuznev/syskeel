@@ -36,6 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import docedit
 import docmodel
+import docstock
 
 doc = sys.modules.get("__main__")
 
@@ -948,6 +949,11 @@ def make_handler(S):
                     return self.send(200, dockicad.preview(S.root, q["file"][0], S.model))
                 except dockicad.KicadError as e:
                     return self.send(400, {"error": str(e)})
+            if path == "/api/stock":  # the workshop's stock list, shared by every project
+                try:
+                    return self.send(200, docstock.data(S.root))
+                except (docstock.StockError, OSError) as e:
+                    return self.send(400, {"error": str(e)})
             if path == "/api/version":
                 return self.send(200, {"version": S.version, "error": S.error, "log": S.log[-8:], "pending": S.pending,
                                        "sync_error": S.sync_error})
@@ -1004,11 +1010,15 @@ def make_handler(S):
                 if path == "/api/upload":
                     return self.send(200, S.upload(urllib.parse.unquote(self.headers.get("X-Filename", "upload")), raw,
                                                    urllib.parse.unquote(self.headers.get("X-Folder", ""))))
+                m = re.match(r"^/api/stock/(\w+)$", path)
+                if m:
+                    msg = docstock.apply(S.root, m.group(1), json.loads(raw or b"{}"))
+                    return self.send(200, {"message": msg[0].upper() + msg[1:], "stock": docstock.data(S.root)})
                 m = re.match(r"^/api/(preview|apply)/(\w+)$", path)
                 if not m:
                     return self.send(404, {"error": "not found"})
                 return self.send(200, S.apply(m.group(2), json.loads(raw or b"{}"), dry=m.group(1) == "preview", who=S.who))
-            except (doc.OpError, docedit.EditError, docmodel.ModelError) as e:
+            except (doc.OpError, docedit.EditError, docmodel.ModelError, docstock.StockError) as e:
                 return self.send(400, {"error": str(e)})
             except Exception as e:
                 return self.send(500, {"error": f"{type(e).__name__}: {e}"})

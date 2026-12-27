@@ -148,7 +148,7 @@ docs/
   report.html, system.html  generated pages
 .github/ISSUE_TEMPLATE/     Idea and Bug forms for the GitHub website
 tools/syskeel/              everything SysKeel installs, in one folder: keel.py, the page and its
-                            server (docmodel.py, docserve.py, docedit.py, docmodel_page.html, vendor/),
+                            server (docmodel.py, docserve.py, docedit.py, docstock.py, docmodel_page.html, vendor/),
                             guides/ (shown in the page's Docs section)
 ```
 
