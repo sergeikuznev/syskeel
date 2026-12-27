@@ -306,6 +306,8 @@ tr.row:hover td,
 .cklist{max-height:260px;overflow:auto;border:1px solid var(--hair);border-radius:8px;padding:6px 10px}.cklist label{display:block;font-weight:400;font-size:13px;padding:2px 0}.cklist .g{font-size:11px;text-transform:uppercase;color:var(--faint);margin-top:6px}
 .fld input[type=checkbox]{width:auto;margin-right:6px}
 .kvr{display:grid;grid-template-columns:1fr 1.4fr auto;gap:6px;margin-bottom:5px}.kvr input{font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--hair);border-radius:7px;background:var(--bg);color:var(--ink)}
+.bst{display:flex;gap:4px 9px;align-items:center;white-space:nowrap}.bst .ok{color:var(--good-ink)}.bst .in{color:var(--accent)}.bst .buy{color:var(--warn-ink,#f0883e);font-weight:600}.bst small{color:var(--muted);font-family:var(--mono)}.bst .act{margin:-4px 0;padding:2px 8px;font-size:12px}
+.combo{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' width='10' height='10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%235bc2f5' stroke-width='1.4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important;padding-right:28px!important}
 .prow.wto{grid-template-columns:1.35fr .85fr 1fr auto}.phead{font-size:11.5px;color:var(--faint);margin-bottom:4px}.pto{align-self:start;font-size:13px;line-height:32px;color:var(--ink)!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prow .csel{min-width:0}.prow .csel .cv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pattrs{border-left:2px solid var(--hair);padding:6px 0 2px 10px;margin:2px 0 4px}.prow{grid-template-columns:1fr 1.3fr auto}
 .bom td,.bom th{white-space:nowrap}.bom td.w{white-space:normal;min-width:180px}.rail{margin-bottom:12px}.meter{height:8px;border-radius:4px;background:var(--sunk);overflow:hidden;margin:6px 0}.meter span{display:block;height:100%}
@@ -1973,6 +1975,22 @@ const today_ = () => new Date().toISOString().slice(0, 10);
 const SET = () => S_.setup || {subsystems: [], boards: [], ros_paths: [], ioc_candidates: [], ros_candidates: [], port_types: []};
 const boxSubs = () => SET().subsystems.filter(s => s.box && !s.deleted);
 const leafParts = () => Object.values(M.parts).filter(p => p.depth >= 2);
+// a text box with a list under it: pick one, or type anything
+function combo(x, options, picked = () => {}) {
+  let m = null, k = -1; const close = () => { if (m) m.remove(); m = null; k = -1; };
+  const open = all => { close(); const t = x.value.trim().toLowerCase(), os = options().filter(o => all || !t || `${o.v} ${o.sub || ""}`.toLowerCase().includes(t)); if (!os.length) return;
+    document.querySelector(".cmenu")?.remove(); m = document.createElement("div"); m.className = "cmenu"; m.innerHTML = os.map((o, i) => `<div class="ci" data-i="${i}">${H(o.v)}${o.sub ? ` <span class="dsub">${H(o.sub)}</span>` : ""}</div>`).join(""); document.body.appendChild(m);
+    const r = x.getBoundingClientRect(), h = Math.min(m.scrollHeight, 300), below = innerHeight - r.bottom > h + 8; Object.assign(m.style, {left: r.left + "px", top: (below ? r.bottom + 4 : r.top - h - 4) + "px", minWidth: r.width + "px"});
+    m.onpointerdown = ev => ev.preventDefault(); m.querySelectorAll(".ci").forEach(c => c.onclick = () => take(os[+c.dataset.i])); m.os = os; };
+  const take = o => { x.value = o.v; close(); picked(o); };
+  x.addEventListener("focus", () => open(true)); x.addEventListener("click", () => { if (!m) open(true); }); x.addEventListener("input", () => open(false)); x.addEventListener("blur", close);
+  x.addEventListener("keydown", ev => { if (!m) return; if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); close(); }
+    else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); const cs = [...m.querySelectorAll(".ci")]; k = Math.max(0, Math.min(cs.length - 1, k + (ev.key === "ArrowDown" ? 1 : -1))); cs.forEach((c, i) => c.classList.toggle("kb", i === k)); cs[k].scrollIntoView({block: "nearest"}); }
+    else if (ev.key === "Enter" && k >= 0) { ev.preventDefault(); ev.stopPropagation(); take(m.os[k]); } });
+}
+const bomPicks = () => (M.bom?.rows || []).filter(r => ["part", "extra"].includes(r.kind)).map(r => ({v: (r.values || {}).part_number || r.item, sub: `needs ${r.qty}`, r}));
+const stockPicks = () => { const seen = new Set(); return ((STOCK && STOCK.items) || []).map(i => ({v: i.part_number || stTitle(i), sub: `${i.part_number && i.part_number !== i.name ? stTitle(i) + " · " : ""}${i.qty} in stock`, i})).filter(o => !seen.has(o.v) && seen.add(o.v)); };
+const STCAT_OF = {Compute: "Boards", Sensing: "Sensors", Actuation: "Actuators", Power: "Power", Comms: "Boards", Interconnect: "Connectors", Safety: "Power"};
 const portLabel = (path, q) => `${short(path)}.${q.name} · ${q.meaning || q.type}`;
 function typeOpts(v) {
   const groups = {}; SET().port_types.forEach(t => (groups[t.kind] ||= []).push(t));
@@ -2045,9 +2063,10 @@ function formSpec(kind, d) {
     case "stock_item": { const i = d.key ? STOCK.items.find(x => stKey(x) === d.key) : null, v = k => i ? i[k] : d[k] || "";
       return {title: i ? stTitle(i) : "Add to stock", sub: "", html:
       `<div class="two">${fld("name", "What", "", inp("name", v("name"), "Socket head screw"))}${fld("size", "Size", "", inp("size", v("size"), "M3x12"))}</div>` +
+      fld("part_number", "Part number", "Pick it from this project, so its BOM knows you have it, or write your own.", `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}" placeholder="INA240A1">`) +
       `<div class="two">${fld("qty", "How many", "A number, or >10 for more than 10.", inp("qty", v("qty"), "7 or >10"))}${fld("low", "Warn below", "Optional.", inp("low", v("low"), "10"))}</div>` +
       `<div class="two">${fld("location", "Where", "The label on the box.", `<input name="location" value="${H(v("location"))}" placeholder="A2" list="stlocs"><datalist id="stlocs">${STOCK.locations.map(x => `<option value="${H(x.code)}">${H(x.about)}</option>`).join("")}</datalist>`)}${fld("category", "Category", "", `<input name="category" value="${H(v("category"))}" placeholder="Fasteners" list="stcats"><datalist id="stcats">${stCats().map(c => `<option value="${H(c)}">`).join("")}</datalist>`)}</div>` +
-      `<details class="fld" ${["part_number", "link", "price", "notes"].some(v) ? "open" : ""}><summary class="dsub">Part number, link, price, notes</summary>${fld("part_number", "Part number", "The same as in the BOM, e.g. INA240A1.", inp("part_number", v("part_number")))}${fld("link", "Link", "", inp("link", v("link")))}${fld("price", "Price", "", inp("price", v("price"), "RM 6"))}${fld("notes", "Notes", "", inp("notes", v("notes")))}</details>`,
+      `<details class="fld" ${["link", "price", "notes"].some(v) ? "open" : ""}><summary class="dsub">Link, price, notes</summary>${fld("link", "Link", "", inp("link", v("link")))}${fld("price", "Price", "", inp("price", v("price"), "RM 6"))}${fld("notes", "Notes", "", inp("notes", v("notes")))}</details>`,
       extra: i ? {orig: d.key} : {}}; }
     case "stock_paste": return {title: "Paste a list", sub: `One item per line: what it is, how many, where. A line starting with # sets the category for the lines under it.`, wide: true, html:
       `<div class="fld"><textarea name="text" id="stpaste" rows="9" class="mono" style="min-height:190px" spellcheck="false" placeholder="M3x12 socket >20 A2&#10;M4x16 socket 7 A2&#10;M3 nut >20 A3&#10;# Sensors&#10;INA240 2 C1"></textarea></div><div id="stprev"></div>`};
@@ -2447,6 +2466,10 @@ function openForm(kind, data = {}) {
     const box = $("#pattr");
     box.innerHTML = Object.entries(t.attrs || {}).map(([k, v]) => kvRow(k, v, box.dataset.list)).join("");
     $("#prows").querySelectorAll(".prow:not(.phead)").forEach(x => x.remove()); $("#prows").insertAdjacentHTML("beforeend", (t.ports || []).map(q => prow(q, false, "")).join("")); };
+  if (kind === "stock_item") combo(frm.part_number, bomPicks, ({r}) => { const v = r.values || {}, set = (n, t) => { if (t && !frm[n].value.trim()) frm[n].value = t; };
+    set("name", r.item.replace(/\s+module$/i, "")); set("category", STCAT_OF[r.category]); set("link", v.link); set("price", v.unit_cost); });
+  if (["part", "bom_item", "template"].includes(kind)) frm.addEventListener("focusin", ev => { const x = ev.target; if (!x.matches(".kvr [data-v]") || x.dataset.combo || x.closest(".pattrs") || x.closest(".kvr").querySelector("[data-k]").value.trim() !== "part_number" && x.closest(".kvr").querySelector("[data-k]").placeholder !== "part_number") return;
+    x.dataset.combo = "1"; combo(x, stockPicks); x.dispatchEvent(new Event("click")); });
   if ($("#addport")) $("#addport").onclick = () => { $("#prows").insertAdjacentHTML("beforeend", prow({}, false, kind === "part" ? $("#prows").dataset.self || "" : null)); if (kind !== "part") $("#prows").lastElementChild.querySelector("input").focus(); };
   if (kind === "part") $("#prows").addEventListener("change", ev => { if (ev.target.matches("[data-to]")) prowPick(ev.target.closest(".prow")); });
   if (kind === "part" && !data.orig && $("#prows") && !$("#prows").querySelector(".prow:not(.phead)")) $("#prows").insertAdjacentHTML("beforeend", prow({}, false, ""));
@@ -2642,7 +2665,21 @@ const BOM_STD = [["qty", "Qty"], ["item", "Item"], ["part_number", "Part number"
 const CUR = {MYR: {sym: "RM ", name: "ringgit"}, USD: {sym: "US$", name: "US dollars"}, CNY: {sym: "¥", name: "yuan"}};
 let LIVE = null;  // market rates from the server (ringgit per unit), refreshed hourly
 async function loadRates() { if (!SERVED) return; try { const r = await fetch("api/rates"); if (r.ok) { LIVE = await r.json(); if (view === "bom" && !bomEdit) bomPage(); } } catch (e) {} }
-let bomEdit = false;
+let bomEdit = false, bomBuy = false;  // bomBuy: only what is left to buy, with the number to buy
+// the workshop's stock behind a BOM row: the same part number, or a name that says the same ("INA226 module" and "INA226")
+const pnKey = s => String(s || "").toLowerCase().replace(/\bmodules?\b/g, "").replace(/[^a-z0-9.]+/g, "");
+const inStock = r => { const ks = new Set([(r.values || {}).part_number, r.item].map(pnKey).filter(Boolean)); return ((STOCK && STOCK.items) || []).filter(i => [i.part_number, i.name, stTitle(i)].some(x => ks.has(pnKey(x)))); };
+function bomNeed(r) {  // of what the project needs: on it already, waiting in stock, still to buy
+  if (!["part", "extra"].includes(r.kind) || typeof r.qty !== "number") return null;
+  const need = r.qty, got = Math.min(need, r.got || 0), items = inStock(r), have = items.reduce((n, i) => n + (stMany(i) ? Infinity : +i.qty || 0), 0), stock = Math.min(need - got, have);
+  return {need, got, stock, buy: need - got - stock, items: items.filter(i => i.qty !== "0")};
+}
+const bomSay = n => !n ? "" : [n.got && `Got ${n.got}`, n.stock && `In stock ${n.stock}`, n.buy && `Buy ${n.buy}`].filter(Boolean).join(", ");
+const rowRef = r => r.kind === "extra" ? {index: r.index} : {parts: r.parts};
+async function bomGot(r, n) { await post("api/apply/bom_edit", {changes: [{...rowRef(r), field: "got", value: String(n)}]}); await refreshModel(); if (view === "bom") bomPage(); if (window.syncNow) syncNow(); }
+async function bomTake(r) {  // out of the box and onto the project: the stock goes down, Got goes up
+  const n = bomNeed(r); let left = n.stock; for (const i of n.items) { if (!left) break; const k = stMany(i) ? left : Math.min(left, +i.qty); if (!stMany(i)) await stDo("qty", {key: stKey(i), qty: String(+i.qty - k)}); left -= k; }
+  await bomGot(r, n.got + n.stock); toast(`${n.stock} × ${r.item} taken from stock`); }
 let bomCur = (() => { try { return localStorage.getItem("doc.bomCur"); } catch (e) { return null; } })();
 function parsePrice(t, base) {  // "RM 12", "US$3.50", "$3.5", "20 CNY", "¥20", "12" -> {n, cur}
   const x = String(t ?? "").trim(); if (!x) return null;
@@ -2655,26 +2692,30 @@ const money = (n, cur) => isFinite(n) ? `${CUR[cur].sym}${n.toLocaleString("en-M
 function bomTable() {
   const B = M.bom || {}, base = B.currency || "MYR", rates = LIVE ? {USD: LIVE.USD, CNY: LIVE.CNY} : (B.rates || {}), show = CUR[bomCur] ? bomCur : base;
   const conv = p => p ? (p.cur === show ? p.n : toRM(p, rates) / (show === "MYR" ? 1 : rates[show])) : NaN;
-  const cols = [...BOM_STD, ...(B.columns || []).map(c => [c, c.replace(/_/g, " ")]), ["category", "Category"], ["where", "Where"]];
-  const rows = (B.rows || []).map(r => { const v = r.values || {}, pr = parsePrice(v.unit_cost, base), cost = conv(pr);
+  const st = (STOCK && STOCK.found) || (B.rows || []).some(r => r.got), cols = [...BOM_STD.slice(0, 2), ...(st ? [["status", "Status"]] : []), ...BOM_STD.slice(2), ...(B.columns || []).map(c => [c, c.replace(/_/g, " ")]), ["category", "Category"], ["where", "Where"]];
+  const buyOnly = bomBuy && st;
+  const rows = (B.rows || []).filter(r => !buyOnly || bomNeed(r)?.buy).map(r => { const v = r.values || {}, need = bomNeed(r), count = buyOnly ? need.buy : r.qty, pr = parsePrice(v.unit_cost, base), cost = conv(pr);
     const qty = r.kind === "wire" ? (r.length ? `${+r.length.toFixed(2)} m${r.unmeasured ? ` + ${r.unmeasured} unmeasured` : ""}` : `${r.qty} wire(s)`) : r.extra && !bomEdit ? `${r.qty} (${r.extra} extra)` : r.qty;
-    const tot = isFinite(cost) && typeof r.qty === "number" ? cost * r.qty : NaN;
-    return {r, num: tot, cost, src: pr && pr.cur !== show ? `${money(pr.n, pr.cur)} as entered` : "", cells: cols.map(([k]) => k === "qty" ? qty : k === "item" ? r.item : k === "total" ? money(tot, show) : k === "unit_cost" ? money(cost, show)
+    const tot = isFinite(cost) && typeof count === "number" ? cost * count : NaN;
+    return {r, need, count, num: tot, cost, src: pr && pr.cur !== show ? `${money(pr.n, pr.cur)} as entered` : "", cells: cols.map(([k]) => k === "qty" ? (buyOnly ? count : qty) : k === "item" ? r.item : k === "status" ? bomSay(need) : k === "total" ? money(tot, show) : k === "unit_cost" ? money(cost, show)
       : k === "category" ? (r.category || (r.kind === "wire" || r.kind === "connector" ? "Interconnect" : "")) : k === "where" ? (r.parts.length ? r.parts.map(short).join(", ") : r.kind === "extra" ? "extra item" : r.kind) : (v[k] ?? ""))}; });
   const total = rows.reduce((t, x) => t + (isFinite(x.num) ? x.num : 0), 0);
-  return {cols, rows, total: total ? money(total, show) : "", show, base, rates};
+  return {cols, rows, st, total: total ? money(total, show) : "", show, base, rates};
 }
 function bomPage() {
-  const {cols, rows, total, show, base, rates} = bomTable();
+  const {cols, rows, st, total, show, base, rates} = bomTable(), toBuy = (M.bom?.rows || []).filter(r => bomNeed(r)?.buy).length;
   const EDITABLE = new Set(["part_number", "manufacturer", "supplier", "link", "unit_cost", ...(M.bom?.columns || [])]);
   const canEdit = (r, k) => bomEdit && (r.kind === "part" || r.kind === "extra") && (EDITABLE.has(k) || k === "qty" || (r.kind === "extra" && k === "item"));
   const inp = (r, k, i) => { const raw = k === "item" ? r.item : k === "qty" ? r.qty : (r.values || {})[k] ?? "";
     return `<input class="bcell" data-row="${i}" data-k="${k}" data-orig="${H(raw)}" value="${H(raw)}" placeholder="${k === "unit_cost" && i === 0 ? "e.g. ¥20" : ""}" ${k === "qty" ? 'inputmode="decimal" style="width:60px"' : ""}>`; };
   const priceInp = (r, i) => { const raw = (r.values || {}).unit_cost ?? "", pr = parsePrice(raw, base), cur = pr ? pr.cur : base;
     return `<span class="pcell"><select class="bcur" data-row="${i}" title="Currency of this price">${Object.entries(CUR).map(([k2, c2]) => `<option value="${k2}"${k2 === cur ? " selected" : ""}>${c2.sym.trim()}</option>`).join("")}</select><input class="bcell" data-row="${i}" data-k="unit_cost" data-orig="${H(raw)}" value="${pr ? H(String(pr.n)) : ""}" inputmode="decimal" placeholder="${i === 0 ? "price" : ""}"></span>`; };
+  const statusCell = (r, i) => { const n = bomNeed(r); if (!n) return ""; const loc = [...new Set(n.items.map(x => x.location).filter(Boolean))].join(", ");
+    return `<div class="bst">${n.got || !n.stock && !n.buy ? `<span class="${n.got === n.need ? "ok" : ""}${SERVED ? " pcell" : ""}" ${SERVED ? `data-bgot="${i}" title="On the project already. Click to change the number"` : ""}>Got ${n.got}</span>` : ""}${n.stock ? `<span class="in">In stock ${n.stock}${loc ? ` <small>${H(loc)}</small>` : ""}</span>${SERVED ? `<button class="act" data-btake="${i}" title="Take ${n.stock} out of stock and onto the project">Take</button>` : ""}` : ""}${n.buy ? `<span class="buy">Buy ${n.buy}</span>${SERVED && !n.stock ? `<button class="act" data-ball="${i}" title="Already on the project, never in stock">Got it</button>` : ""}` : ""}</div>`; };
   const cell = (r, c, k, i) => canEdit(r, k) ? (k === "unit_cost" ? priceInp(r, i) : inp(r, k, i))
     : k === "link" && /^https?:/.test(c) ? `<a href="${H(c)}" target="_blank">link</a>`
     : k === "item" && r.parts.length ? `<span class="xref" data-part="${H(r.parts[0])}" title="Open ${H(short(r.parts[0]))}">${H(c)}</span>`
+    : k === "status" && !bomEdit ? statusCell(r, i)
     : k === "where" && r.parts.length ? r.parts.map(q => `<span class="xref mono" data-part="${H(q)}">${H(short(q))}</span>`).join(", ")
     : k === "unit_cost" && (r.values || {}).unit_cost ? `<span title="${H(rows.find(x => x.r === r)?.src || "")}">${H(c)}</span>` : H(c);
   const rateNote = LIVE ? `Live market rates${LIVE.stale ? " (offline: last known)" : ""}, ${H(LIVE.source || "")}${LIVE.updated ? `, updated ${H(LIVE.updated.replace(/ \+0000$/, " UTC"))}` : ""}`
@@ -2684,12 +2725,20 @@ function bomPage() {
     <span class="seg" title="Currency for unit cost and total">${Object.entries(CUR).map(([k, c]) => `<button class="${k === show ? "on" : ""}" data-cur="${k}">${c.sym.trim()}</button>`).join("")}</span>
     ${G(`<button class="act" id="bx">Excel</button><button class="act" id="bp">PNG</button><button class="act" id="bf">PDF</button>`)}</span></h2>
     <p class="lead">Built from the parts (grouped by part number), wires (total length per gauge), connectors, and extra items. Fill it in from each part's Details: part number, supplier, cost, or any column you add.</p>
-    <div class="panel" style="overflow:auto"><table class="icd bom"><tr>${cols.map(c => `<th>${H(c[1])}</th>`).join("")}</tr>
+    ${st && !bomEdit ? `<div class="itabs" style="margin-bottom:10px"><button class="itab ${bomBuy ? "" : "on"}" data-bbuy="0">All <span class="cnt">${(M.bom?.rows || []).length}</span></button><button class="itab ${bomBuy ? "on" : ""}" data-bbuy="1">To buy <span class="cnt">${toBuy}</span></button></div>` : ""}
+    ${bomBuy && !rows.length ? `<div class="empty">Nothing to buy.</div>` : ""}<div class="panel" style="overflow:auto${bomBuy && !rows.length ? ";display:none" : ""}"><table class="icd bom"><tr>${cols.map(c => `<th>${H(c[1])}</th>`).join("")}</tr>
     ${rows.map(({r, cells}, ri) => `<tr>${cells.map((c, i) => `<td class="${cols[i][0] === "item" || cols[i][0] === "where" ? "w" : ""}">${cell(r, c, cols[i][0], ri)}${!bomEdit && cols[i][0] === "item" && r.kind === "extra" && SERVED ? ` <span class="xref" data-form="bom_item" data-index="${r.index}">edit</span>` : ""}</td>`).join("")}</tr>`).join("")}
     <tr><td></td><td><b>Total</b></td>${cols.slice(2).map(c => `<td>${c[0] === "total" && total ? `<b>${H(total)}</b>` : ""}</td>`).join("")}</tr></table></div>
     <p class="dsub">${bomEdit ? "Editing: change any white cell, then <b>Save changes</b>. A part's value is saved on every part of its row. Write a price with its currency (¥20, US$3.50, RM 12); that price stays exactly as typed and the other currencies follow the market rate." : `Shown in ${CUR[show].name}. Each price keeps the currency it was typed in; the others are converted: 1 US$ = RM ${(+rates.USD).toFixed(4)}, 1 ¥ = RM ${(+rates.CNY).toFixed(4)}. ${rateNote}. Prices typed without a currency are in ${CUR[base].name}.${SERVED ? ` <span class="xref" data-form="bom_currency">Currency of unmarked prices…</span>` : ""}`}</p>`);
   if (SERVED && !LIVE) loadRates();
-  if ($("#bedit")) $("#bedit").onclick = () => { bomEdit = true; bomPage(); };
+  if ($("#bedit")) $("#bedit").onclick = () => { bomEdit = true; bomBuy = false; bomPage(); };
+  document.querySelectorAll("[data-bbuy]").forEach(b => b.onclick = () => { bomBuy = b.dataset.bbuy === "1"; bomPage(); });
+  const busy = (b, f) => { b.disabled = true; f().catch(e => { toast(e.message, true); b.disabled = false; loadStock(); }); };
+  document.querySelectorAll("[data-btake]").forEach(b => b.onclick = () => busy(b, () => bomTake(rows[+b.dataset.btake].r)));
+  document.querySelectorAll("[data-ball]").forEach(b => b.onclick = () => busy(b, () => bomGot(rows[+b.dataset.ball].r, rows[+b.dataset.ball].r.qty)));
+  document.querySelectorAll("[data-bgot]").forEach(s => s.onclick = () => { if (s.querySelector("input")) return; const r = rows[+s.dataset.bgot].r; s.innerHTML = `Got <input class="pin" style="width:46px;min-width:46px" inputmode="numeric" value="${r.got || 0}">`; const x = s.querySelector("input"); x.focus(); x.select(); let done = false;
+    const end = ok => { if (done) return; done = true; const v = x.value.trim(); if (!ok || v === String(r.got || 0)) return bomPage(); bomGot(r, v).catch(e => { toast(e.message, true); bomPage(); }); };
+    x.onkeydown = ev => { if (ev.key === "Enter") end(true); if (ev.key === "Escape") { ev.stopPropagation(); end(false); } }; x.onblur = () => end(true); });
   if ($("#bcancel")) $("#bcancel").onclick = () => { bomEdit = false; bomPage(); };
   if ($("#bsave")) $("#bsave").onclick = async () => {
     const valOf = e => { if (e.dataset.k !== "unit_cost") return e.value.trim();  // a price is saved with the currency picked beside it
@@ -2708,7 +2757,7 @@ function bomPage() {
   $("#bx").onclick = async () => { if (!SERVED) { const csv = grid().map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n"); return save(new Blob([csv], {type: "text/csv"}), `${M.name}_BOM.csv`); }
     const ci = k => cols.findIndex(c => c[0] === k), uc = ci("unit_cost"), tc = ci("total"), qc = ci("qty"), L = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
     const xg = [cols.map(c => c[1]), ...rows.map(x => x.cells.map((c, i) => i === uc ? (isFinite(x.cost) ? {n: +x.cost.toFixed(4), cur: show} : "")
-      : i === tc ? (isFinite(x.num) ? {n: +x.num.toFixed(4), cur: show} : "") : i === qc && typeof x.r.qty === "number" && x.r.kind !== "wire" ? x.r.qty : typeof c === "number" ? c : String(c))),
+      : i === tc ? (isFinite(x.num) ? {n: +x.num.toFixed(4), cur: show} : "") : i === qc && typeof x.count === "number" && x.r.kind !== "wire" ? x.count : typeof c === "number" ? c : String(c))),
       cols.map((c, i) => c[0] === "item" ? "Total" : i === tc ? {f: `SUM(${L(tc)}2:${L(tc)}${rows.length + 1})`, cur: show, b: 1} : "")];
     const r = await fetch("api/bom.xlsx", {method: "POST", headers: {"X-Doc": "1", "Content-Type": "application/json"}, body: JSON.stringify(xg)}); save(await r.blob(), `${M.name}_BOM.xlsx`); };
   $("#bp").onclick = () => { const g = grid(), c = document.createElement("canvas"), x = c.getContext("2d"); x.font = "13px -apple-system,Segoe UI,sans-serif";
@@ -2769,7 +2818,7 @@ const stMany = i => i.qty.startsWith(">");
 const stIsLow = i => !stMany(i) && (+i.qty === 0 || (i.low && +i.qty < +i.low));
 const M_SIZE = /^M(\d+(?:\.\d+)?)(?:\s*[x×*]\s*(\d+(?:\.\d+)?)(?:mm)?)?$/i;
 async function loadStock() { try { const r = await fetch("api/stock", {cache: "no-store"}), d = await r.json(); STOCK = r.ok ? d : {error: d.error || "not loaded"}; } catch (e) { return; }
-  chrome(); if (view === "stock" && !document.querySelector(".modal") && !document.querySelector("#main .pin")) stockPage(); }
+  chrome(); if (view === "stock" && !document.querySelector(".modal") && !document.querySelector("#main .pin")) stockPage(); if (view === "bom" && !bomEdit && !document.querySelector(".modal") && !document.querySelector("#main .pin")) bomPage(); }
 async function stDo(op, body) { const r = await post(`api/stock/${op}`, body); STOCK = r.stock; chrome(); if (view === "stock") stockPage(); if (op !== "qty") toast(r.message); return r; }
 const stTry = (op, body) => stDo(op, body).catch(e => { toast(e.message, true); loadStock(); });
 // "M3x12 socket >20 A2": the last number is the count, what follows it is the place, what comes before is the item
@@ -2885,7 +2934,7 @@ async function quick(op, body) {
 }
 
 loadHash(); const _sel = selected; chrome(); render(); if (_sel && M.parts[_sel]) setTimeout(() => showPart(_sel), 500);
-if (SERVED) { loadStock(); addEventListener("focus", () => { if (view === "stock") loadStock(); }); startPolling(); loadRates(); setInterval(loadRates, 3600e3); }
+if (SERVED) { loadStock(); addEventListener("focus", () => { if (view === "stock" || view === "bom") loadStock(); }); startPolling(); loadRates(); setInterval(loadRates, 3600e3); }
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if (pend) cancelPend(); else closeDrawer(); } });
 document.addEventListener("keydown", e => { if (e.altKey && e.key === "ArrowLeft" && $("#dback") && $("#drawer").classList.contains("open")) { e.preventDefault(); $("#dback").click(); } });
 // a click on empty space in a page closes the panel (the diagrams handle their own canvas)

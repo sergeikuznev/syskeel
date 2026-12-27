@@ -1014,6 +1014,25 @@ def op_bom_edit(cfg, A, f, ctx):
     changed = 0
     for ch in f.get("changes") or []:
         field, val = str(ch.get("field") or ""), str(ch.get("value") or "").strip()
+        if field == "got":  # how many of a row are already bought and on the project; kept on its first part
+            if not re.fullmatch(r"\d+", val or "x"):
+                raise EditError("How many you have must be a whole number")
+            if ch.get("index") not in (None, ""):
+                items = cfg.setdefault("bom_item", [])
+                if not 0 <= int(ch["index"]) < len(items):
+                    raise EditError("that BOM item no longer exists; reload")
+                holders = [items[int(ch["index"])]]
+            else:
+                ps = [node(A, split_path(tn, full)) for full in ch.get("parts") or []]
+                if not ps or any(p is None for p in ps):
+                    raise EditError("that BOM row no longer exists; reload")
+                holders = [p.setdefault("attrs", {}) for p in ps]
+            for at in holders:
+                at.pop("bom_got", None)
+            if int(val):
+                holders[0]["bom_got"] = str(int(val))
+            changed += 1
+            continue
         if ch.get("index") not in (None, ""):
             items = cfg.setdefault("bom_item", [])
             i = int(ch["index"])

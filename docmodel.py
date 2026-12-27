@@ -1711,6 +1711,7 @@ def build_bom(cfg, parts, connections):
         g["qty"] += int(q) if float(q).is_integer() else q
         g["qty"] += int(num(a.get("bom_extra")) or 0)  # bought on top of the model: spares, a ground station's radio
         g["extra"] = g.get("extra", 0) + int(num(a.get("bom_extra")) or 0)
+        g["got"] = g.get("got", 0) + int(num(a.get("bom_got")) or 0)  # already bought and on the project
         g["parts"].append(k)
         if p["subsystem"] not in g["subsystems"]:
             g["subsystems"].append(p["subsystem"])
@@ -1735,7 +1736,8 @@ def build_bom(cfg, parts, connections):
                                                    "qty": 0, "parts": [], "subsystems": [], "values": {}})
             cc["qty"] += 1
     extra = [{"kind": "extra", "item": e.get("item", ""), "qty": num(e.get("qty")) or 1, "parts": [], "subsystems": [],
-              "values": {k: v for k, v in e.items() if k not in ("item", "qty")}, "index": i}
+              "got": int(num(e.get("bom_got")) or 0),
+              "values": {k: v for k, v in e.items() if k not in ("item", "qty", "bom_got")}, "index": i}
              for i, e in enumerate(cfg.get("bom_item", []))]
     bc = cfg.get("bom", {})
     return {"currency": bc.get("currency", "MYR"), "rates": {"USD": 4.2, "CNY": 0.59, **(bc.get("rates") or {})},

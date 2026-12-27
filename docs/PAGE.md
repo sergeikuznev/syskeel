@@ -922,6 +922,23 @@ The bill of materials is built from the model: parts grouped by part number
 link, unit cost and total. Wires are totalled by gauge from their lengths,
 connectors counted from the wires.
 
+#### What you have and what to buy
+
+With a [stock list](#stock), each row gets a **Status**:
+
+![BOM with stock](images/bom-stock.png)
+
+1. **All | To buy.** *To buy* keeps only what is missing, with the number to buy and its cost: your
+   shopping list. The Excel, PNG and PDF buttons export what is shown.
+2. **Got**: on the project already. Click it to change the number.
+3. **In stock**, and in which box. **Take** moves it onto the project: the stock goes down and *Got* goes up.
+4. **Buy**: what is still missing. **Got it** is for parts already on the project that never went
+   through the stock list.
+
+A row finds its stock by **part number**, or by name (`INA226 module` and `INA226` are the same). In the
+stock form, pick the part number from the project's list or write your own; in a part's Details,
+`part_number` offers what is in stock.
+
 ![Editing the BOM](images/bom-edit.png)
 
 1. **Cancel** or **Save changes** (Enter saves, Esc cancels).
@@ -1044,6 +1061,8 @@ so two robots see the same drawer. **Start a stock list** makes it.
   When the pile gets small, press **−** and type what is left.
 - **Where.** A label such as `A2` that you also write on the box. Click it to see
   everything in there. **Locations** lists the labels and what each one is.
+- **Part number.** Pick it from the project's parts, or write your own. It links the item to the
+  [BOM](#what-you-have-and-what-to-buy), which then shows what you have and what to buy.
 - **Warn below.** An item under its limit, or at 0, is listed in **Running low**.
 - **Screws.** Thread across, length down, the count and the box in each cell. A
   dot means none; click it to add that size.
