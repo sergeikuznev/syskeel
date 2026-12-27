@@ -2101,9 +2101,9 @@ function formSpec(kind, d) {
       `<div class="two">${fld("location", "Where it is", i ? "Pick another place to move it." : "With me, or the label on the box.", `<input name="location" class="combo" autocomplete="off" value="${H(v("location") || "With me")}">`)}<div id="stmv" style="display:none">${fld("move", "How many to move", "Empty: all of them.", inp("move", "", i ? `all ${i.qty}` : ""))}</div></div>` +
       `<details class="fld" ${["link", "price", "notes"].some(v) ? "open" : ""}><summary class="dsub">Link, price, notes</summary>${fld("link", "Link", "", inp("link", v("link")))}${fld("price", "Price", "", moneyInp("price", v("price")))}${fld("notes", "Notes", "", inp("notes", v("notes")))}</details>`,
       extra: i ? {orig: d.key} : {}}; }
-    case "stock_paste": return {title: "Paste a list", sub: `One item per line: what it is, how many, where. A line starting with # sets the category for the lines under it.`, wide: true, html:
-      fld("owner", "Whose is all this", "", `<input name="owner" id="stpown" class="combo" autocomplete="off" value="${MINE}">`) +
-      `<div class="fld"><textarea name="text" id="stpaste" rows="9" class="mono" style="min-height:190px" spellcheck="false" placeholder="M3x12 socket >20 A2&#10;M4x16 socket 7 A2&#10;M3 nut >20 A3&#10;# Sensors&#10;INA240 2 C1"></textarea></div><div id="stprev"></div>`};
+    case "stock_paste": return {title: "Paste a list", sub: `One item per line: what it is, how many, and a label at the end if it is somewhere else than the rest. A line starting with # sets the category for the lines under it.`, wide: true, html:
+      `<div class="two">${fld("owner", "Whose is all this", "", `<input name="owner" id="stpown" class="combo" autocomplete="off" value="${MINE}">`)}${fld("location", "Where is all this", "", `<input name="location" id="stploc" class="combo" autocomplete="off" value="With me">`)}</div>` +
+      `<div class="fld"><textarea name="text" id="stpaste" rows="9" class="mono" style="min-height:190px" spellcheck="false" placeholder="M3x12 socket >20&#10;M4x16 socket 7&#10;M3 nut >20 A3&#10;# Sensors&#10;INA240 2"></textarea></div><div id="stprev"></div>`};
     case "stock_location": { const x = STOCK.locations.find(y => y.code === d.code);
       return {title: x ? `Location ${x.code}` : "New location", sub: x ? "Changing the label moves everything in it along." : "A shelf, box or compartment. Write the same label on it.", html:
       fld("code", "Label", "", inp("code", x ? x.code : "", "A2")) + fld("about", "What it is", "Optional.", inp("about", x ? x.about : "", "Blue organiser, 2nd slot")) +
@@ -2487,9 +2487,9 @@ function openForm(kind, data = {}) {
     $("#addstep").onclick = addStep; addStep();
     $("#steps").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches("[data-st]")) { ev.preventDefault(); addStep(); } });
   }
-  if ($("#stpaste")) $("#stpaste").oninput = () => { const p = stParse($("#stpaste").value);
+  if ($("#stpaste")) $("#stploc").oninput = $("#stpaste").oninput = () => { const p = stPlaced(stParse($("#stpaste").value), $("#stploc").value);
     $("#stprev").innerHTML = p.length ? `<table class="stab"><tr><th>What</th><th>Size</th><th>How many</th><th>Where</th><th>Category</th><th></th></tr>${p.map(x => x.error ? `<tr><td colspan="6" style="color:var(--crit-ink)">${H(x.line)} — ${H(x.error)}</td></tr>`
-      : `<tr><td>${H(x.name)}</td><td class="mono">${H(x.size)}</td><td class="mono">${H(x.qty)}</td><td class="mono">${H(x.location)}</td><td>${H(x.category)}</td><td class="dsub">${STOCK.items.some(i => stKey(i) === stKey({...x, owner: ($("#stpown").value.trim() || MINE).toLowerCase() === "mine" ? "" : $("#stpown").value})) ? "updates the count" : "new"}</td></tr>`).join("")}</table>` : ""; };
+      : `<tr><td>${H(x.name)}</td><td class="mono">${H(x.size)}</td><td class="mono">${H(x.qty)}</td><td>${x.location ? `<span class="mono">${H(x.location)}</span>` : `<span class="dsub">With me</span>`}</td><td>${H(x.category)}</td><td class="dsub">${STOCK.items.some(i => stKey(i) === stKey({...x, owner: ($("#stpown").value.trim() || MINE).toLowerCase() === "mine" ? "" : $("#stpown").value})) ? "updates the count" : "new"}</td></tr>`).join("")}</table>` : ""; };
   // dependent fields
   const fv = $("#fv");
   const drawFv = () => { if (!fv) return; const fieldv = frm.field.value, r = reqById[data.rid], dec = M.decisions.find(x => x.num === data.num);
@@ -2518,6 +2518,7 @@ function openForm(kind, data = {}) {
     set("name", r.item.replace(/\s+module$/i, "")); set("category", STCAT_OF[r.category]); set("link", v.link); const pr = parsePrice(v.unit_cost, M.bom?.currency || "MYR"); if (pr && !frm.price.value.trim()) { frm.price.value = pr.n; frm.price_cur.value = pr.cur; } });
   if (kind === "stock_item") { const was = (data.key ? frm.location.value : "").toLowerCase(), mv = () => { const on = was && frm.location.value.trim() && frm.location.value.trim().toLowerCase() !== was && frm.qty.value.trim() !== "0"; $("#stmv").style.display = on ? "" : "none"; if (!on) frm.move.value = ""; };
     combo(frm.location, () => [{v: "With me", sub: "no box label"}, ...STOCK.locations.map(x => ({v: x.code, sub: x.about}))], mv); frm.location.addEventListener("input", mv); }
+  if (kind === "stock_paste") combo(frm.location, () => [{v: "With me", sub: "no box label"}, ...STOCK.locations.map(x => ({v: x.code, sub: x.about}))], () => $("#stpaste").oninput());
   if (kind === "stock_item" || kind === "stock_paste") combo(frm.owner, () => [MINE, ...owners()].map(v => ({v})), () => { if ($("#stpaste")) $("#stpaste").oninput(); });
   if (kind === "bom_row") combo(frm.part_number, stockPicks);
   if (kind === "bom_got") $("#gotsrc").addEventListener("change", () => { const r = M.bom.rows[+data.row], i = STOCK && (STOCK.items || []).find(x => stKey(x) === frm.src.value), n = bomNeed(r), w = $("#gotwarn");
@@ -2633,7 +2634,7 @@ function openForm(kind, data = {}) {
     try { $("#fgo").disabled = true; $("#fmsg").textContent = "Saving…";
       const body = collect();
       if (kind.startsWith("stock_")) { let op2 = {stock_create: "create", stock_item: "item", stock_paste: "many", stock_location: "location"}[kind], b2 = body;
-        if (kind === "stock_paste") { const p = stParse(body.text); if (p.some(x => x.error)) throw new Error("Fix the lines in red first"); b2 = {items: p.map(x => ({...x, owner: body.owner}))}; }
+        if (kind === "stock_paste") { const p = stPlaced(stParse(body.text), body.location); if (p.some(x => x.error)) throw new Error("Fix the lines in red first"); b2 = {items: p.map(x => ({...x, owner: body.owner}))}; }
         if (kind === "stock_item") body.price = moneyOf(body, "price");
         const old = kind === "stock_item" && body.orig ? STOCK.items.find(x => stKey(x) === body.orig) : null; await stDo(op2, b2); m.remove();
         if (kind === "stock_item") await stockPrice(body.name, body.size, body.price, !(old && sameMoney(old.price, body.price))); return; }
@@ -2932,6 +2933,7 @@ async function loadStock() { try { const r = await fetch("api/stock", {cache: "n
   chrome(); if (view === "stock" && !document.querySelector(".modal") && !document.querySelector("#main .pin")) stockPage(); if (view === "bom" && !bomEdit && !document.querySelector(".modal") && !document.querySelector("#main .pin")) bomPage(); }
 async function stDo(op, body) { const r = await post(`api/stock/${op}`, body); STOCK = r.stock; chrome(); if (view === "stock") stockPage(); if (op !== "qty") toast(r.message); return r; }
 const stTry = (op, body) => stDo(op, body).catch(e => { toast(e.message, true); loadStock(); });
+const stPlaced = (p, at) => { const one = t => { t = String(t || "").trim(); return /^with me$/i.test(t) ? "" : (STOCK.locations.find(l => l.code.toLowerCase() === t.toLowerCase()) || {code: t}).code; }; return p.map(x => x.error ? x : {...x, location: one(x.location || at)}); };  // the place of the whole list, for lines without their own
 // "M3x12 socket >20 A2": the last number is the count, what follows it is the place, what comes before is the item
 function stParse(text) {
   const HEADS = [[/\bbutton\b/i, "Button head screw"], [/countersunk|\bcsk\b|\bflat\b(?=.*(head|screw|cross|phil))/i, "Countersunk screw"], [/\bpan\b/i, "Pan head screw"], [/\bsocket\b|\bshcs\b/i, "Socket head screw"], [/lock\s?nut|nyloc/i, "Lock nut"], [/\bnuts?\b/i, "Nut"], [/\bwashers?\b/i, "Washer"], [/\binserts?\b/i, "Heat-set insert"], [/standoffs?/i, "Standoff"], [/\bhex\b/i, "Hex head screw"]];
