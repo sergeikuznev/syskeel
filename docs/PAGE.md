@@ -580,7 +580,8 @@ says its kind (SPI, I²C, PWM, Analog…). Free ports of a board keep their name
 wire them. **Pins**: every signal gets its own port and
 wire, so you can see exactly what to connect: `SPI1 MOSI A7` on the board goes to `spi MOSI` on
 the module. A module's signals take the board's names, with UART TX and RX crossed and encoder
-channels named A and B. Where the module's silkscreen says something else, give its port a
+channels named A and B. A module port named just `SPI`, `I2C`, `AB`, `UART` or `CAN`
+shows only the signal (`MOSI`), as printed on the module. Where the module's silkscreen says something else, give its port a
 `pins` detail in the part form, e.g. `SCK=SCLK, MISO=SDO, MOSI=SDI` or
 `SDA=GPIO2 (pin 3), SCL=GPIO3 (pin 5)`: those names are shown in cyan next to the signal.
 The page remembers your choice. USB, Ethernet and camera links stay one wire: they are cables.

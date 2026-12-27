@@ -644,7 +644,8 @@ function portSigs(path, q) {
   sigs.forEach(x => { const own2 = m[x.label.toUpperCase()] || m[x.key]; if (own2) x.tag = own2; });
   return sigs.length >= 2 ? sigs : null;
 }
-const subText = (q, x, id) => id && PLB[id] ? PLB[id].text : x ? `${q.name} ${x.label}` : q.name;
+const BUSN = /^(SPI|I2C|AB|UART|CAN)$/i;  // a module port named after its bus: Pins shows just the signal, as printed on the module
+const subText = (q, x, id) => id && PLB[id] ? PLB[id].text : x ? (BUSN.test(q.name) ? x.label : `${q.name} ${x.label}`) : q.name;
 const subTag = (q, x, id) => id && PLB[id] ? PLB[id].tag : x ? x.tag : pinTag(q);
 // Buses and Power show what a wire carries, not what its net is called: readable part names, one line per link
 // with its content on it, and a rail that feeds many parts as a tag on each of them. The port names stay in Pins and in the panels.
