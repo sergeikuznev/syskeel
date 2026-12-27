@@ -580,7 +580,7 @@ says its kind (SPI, I²C, PWM, Analog…). Free ports of a board keep their name
 wire them. **Pins**: every signal gets its own port and
 wire, so you can see exactly what to connect: `SPI1 MOSI A7` on the board goes to `spi MOSI` on
 the module. A module's signals take the board's names, with UART TX and RX crossed and encoder
-channels named A and B. A module port named just `SPI`, `I2C`, `AB`, `UART` or `CAN`
+channels named A and B. A CubeMX pin label wins over that: `ENC1_B` goes to B, `PWM1` to PWM1. A module port named just `SPI`, `I2C`, `AB`, `UART` or `CAN`
 shows only the signal (`MOSI`), as printed on the module. Where the module's silkscreen says something else, give its port a
 `pins` detail in the part form, e.g. `SCK=SCLK, MISO=SDO, MOSI=SDI` or
 `SDA=GPIO2 (pin 3), SCL=GPIO3 (pin 5)`: those names are shown in cyan next to the signal.
@@ -741,17 +741,16 @@ something are red.
 
 ![Interfaces](images/interfaces.png)
 
-1. **+ Connection** opens the connect form.
-2. **A pair of subsystems** and how many links cross between them.
-3. **One link** and its kind.
-4. **Both ends**. Click to open the part.
-5. **Pins** on the MCU side.
-6. **Bus settings** that matter at the interface: speed, role, SPI mode, data
-   size, first bit, UART frame. A value tagged `main.c` was read from the
-   generated init code, because the `.ioc` leaves defaults out (section 4).
+1. **Between computers**: every link between MCUs and other computers (part kinds MCU and
+   Computer), one card per bus: what it carries, its speed and role, and each computer's port and pins.
+2. **MCU peripherals**: for each board, its clocks, then every peripheral with its pins, settings
+   (role, clock, speed, encoder counts, PWM frequency…) and the parts it goes to, then the single pins.
+   All of it is read from the `.ioc`.
+3. **Between units**: the wires to unplug when one assembly comes off. Click to open.
+4. **All wires between subsystems.** Click to open.
 
-Nobody types this table. It is generated from the wiring, so it cannot drift
-from it.
+A computer with no CubeMX project yet can be drawn as a plain part. When its `.ioc` exists, add the
+board in Setup with the same name and subsystem: the part becomes the board and its wires stay.
 
 ### Requirements
 

@@ -571,16 +571,23 @@ def op_board(cfg, A, f, ctx):
         raise EditError(f"the name {name} clashes with an existing type ({dfn}); pick another")
     b = {"name": name, "ioc": ioc}
     try:
-        dm.parse_ioc(full, b)
+        facts = dm.parse_ioc(full, b)
     except Exception as e:
         raise EditError(f"could not read {ioc}: {e}")
     cfg["board"].append(b)
     ensure_boxes(cfg, A)
     box = node(A, [sub])
-    if any(c["name"] == name for c in box["parts"]):
-        raise EditError(f"{sub} already has a part called {name}")
-    box["parts"].append({"name": name, "type": dfn, "doc": "", "ports": [], "parts": []})
     notes = []
+    was = next((c for c in box["parts"] if c["name"] == name), None)
+    if was is None:
+        box["parts"].append({"name": name, "type": dfn, "doc": "", "ports": [], "parts": []})
+    elif was["type"] or was["parts"]:
+        raise EditError(f"{sub} already has a part called {name}")
+    else:  # a part drawn before its .ioc existed: it becomes the board, and wires to ports of the same name stay
+        have = {q["name"] for q in facts["ports"]}
+        was["type"] = dfn
+        was["ports"] = [q for q in was["ports"] if q["name"] not in have]
+        notes.append(f"{sub}.{name} is now this board; its wires stay")
     src = os.path.join(os.path.dirname(ioc), "Core", "Src")
     if _bool(f.get("scan"), False) and os.path.isdir(os.path.join(root, src)) and src not in cfg["ros"]["paths"]:
         cfg["ros"]["paths"].append(src)
