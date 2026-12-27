@@ -1604,7 +1604,7 @@ function lightbox(f, list) {
   }
   if ($("#lbtext")) fetch(u).then(r => r.text()).then(t => $("#lbtext").textContent = t.slice(0, 20000)).catch(() => $("#lbtext").textContent = "Preview needs keel serve (browsers block reading local files). Use Open file.");
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape") { document.querySelector(".lightbox")?.remove(); document.querySelector(".modal")?.remove(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (document.querySelector(".lightbox")) return document.querySelector(".lightbox").remove(); const m = document.querySelector(".modal"); if (m) leaveForm(m); } });
 
 function mdInline(t) { return H(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img alt="$1" src="$2" style="max-width:100%;border-radius:6px">')
   .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank">$1</a>').replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>")
@@ -1901,7 +1901,9 @@ function mediaPage() {
 // in a field and releasing the mouse outside the box must not close it.
 function closeOnBackdrop(o) { let down = false;
   o.addEventListener("mousedown", ev => { down = ev.target === o; });
-  o.addEventListener("click", ev => { if (ev.target === o && down) o.remove(); down = false; }); }
+  o.addEventListener("click", ev => { if (ev.target === o && down) leaveForm(o); down = false; }); }
+// Esc or a click beside the form: with something typed in it, only the second time
+function leaveForm(m) { if (m.unsaved && m.unsaved() && !(Date.now() - (m.asked || 0) < 5000)) { m.asked = Date.now(); toast("Not saved yet. Once more closes it without saving", true); return; } m.remove(); }
 function toast(msg, err) {
   if (typeof msg === "string" && /^(Load failed|Failed to fetch|NetworkError when attempting to fetch resource\.?)$/i.test(msg.trim())) { msg = NOREACH; err = true; } const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = typeof msg === "string" ? sayOld(msg) : msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 7000 : 3500); }
 function derive() { setKinds(); reqById = Object.fromEntries(M.requirements.map(r => [r.id, r])); conns = M.connections.filter(c => c.ok);
@@ -1923,9 +1925,14 @@ function syncPill(v) {
   pendingSync = v.pending;
 }
 function startPolling() {
-  let timer = null;
+  let timer = null, code = null, told = false;
+  const fresh = v => {  // SysKeel itself was updated: load the new page, but never under a form or while you type
+    if (!v.page) return; code ??= v.page; if (v.page === code) return;
+    if (!document.querySelector(".modal") && !pend && !document.activeElement?.matches("input,textarea,select")) { try { sessionStorage.setItem("syskeel.scroll", $("#main").scrollTop); } catch (e) {} return location.reload(); }
+    if (!told) { told = true; toast("SysKeel was updated. The page loads it when you are done here"); } };
+  try { const y = sessionStorage.getItem("syskeel.scroll"); if (y !== null) { sessionStorage.removeItem("syskeel.scroll"); setTimeout(() => $("#main").scrollTop = +y, 400); } } catch (e) {}
   const check = () => fetch("api/version", {cache: "no-store"}).then(r => r.json()).then(async v => {
-    syncPill(v);
+    syncPill(v); fresh(v);
     if (v.version && v.version !== M.version) await refreshModel();
     if (v.error && !$("#banner")) { const b = document.createElement("div"); b.id = "banner"; b.className = "banner"; b.style.background = "var(--crit)"; b.textContent = "Model error: " + v.error; document.body.appendChild(b); }
     if (!v.error) $("#banner")?.remove();
@@ -2470,6 +2477,8 @@ function openForm(kind, data = {}) {
   closeOnBackdrop(m);
   $("#fcancel").onclick = () => m.remove();
   const frm = $("#frm");
+  { const all = () => [...frm.querySelectorAll("input,textarea,select")].map(x => x.type === "checkbox" ? x.checked : x.value).join("\u0001"); let first = null;  // as it was before the first touch
+    ["pointerdown", "keydown", "beforeinput", "focusin"].forEach(e => m.addEventListener(e, () => { first ??= all(); }, true)); m.unsaved = () => first !== null && all() !== first; }
   frm.querySelectorAll(".relpick").forEach(wireRel);
   if ($("#mdpic")) $("#mdpic").onchange = async () => {  // upload, then put the image under the line the cursor is on (indented, so it stays in a step)
     const file = $("#mdpic").files[0]; if (!file) return; const u = await upload(file); if (!u) return;
@@ -2495,6 +2504,12 @@ function openForm(kind, data = {}) {
   if ($("#stpaste")) $("#stploc").oninput = $("#stpaste").oninput = () => { const p = stPlaced(stParse($("#stpaste").value), $("#stploc").value);
     $("#stprev").innerHTML = p.length ? `<table class="stab"><tr><th>What</th><th>Size</th><th>How many</th><th>Where</th><th>Category</th><th></th></tr>${p.map(x => x.error ? `<tr><td colspan="6" style="color:var(--crit-ink)">${H(x.line)} — ${H(x.error)}</td></tr>`
       : `<tr><td>${H(x.name)}</td><td class="mono">${H(x.size)}</td><td class="mono">${H(x.qty)}</td><td>${x.location ? `<span class="mono">${H(x.location)}</span>` : `<span class="dsub">With me</span>`}</td><td>${stSame(x) ? H(stSame(x).category) : `<input data-pcat="${H(x.line)}" data-dl="stpcats" autocomplete="off" value="${H(x.category)}" title="Pick one or write your own">`}</td><td class="dsub">${stHas(x) ? "updates the count" : stSame(x) ? "one more place" : "new"}</td></tr>`).join("")}</table>` : ""; };
+  if (kind === "stock_paste") {  // the text survives closing the form and reloading the page, until it is saved
+    const draw = $("#stpaste").oninput, keep = () => { try { $("#stpaste").value.trim() ? localStorage.setItem("syskeel.paste", JSON.stringify({text: frm.text.value, owner: frm.owner.value, location: frm.location.value, cats: stCatOf})) : localStorage.removeItem("syskeel.paste"); } catch (e) {} };
+    $("#stploc").oninput = $("#stpaste").oninput = () => { draw(); keep(); }; $("#stprev").addEventListener("input", keep); frm.owner.addEventListener("input", () => $("#stpaste").oninput());
+    let d = null; try { d = JSON.parse(localStorage.getItem("syskeel.paste") || "null"); } catch (e) {}
+    if (d && d.text) { frm.text.value = d.text; frm.owner.value = d.owner || MINE; frm.location.value = d.location || "With me"; stCatOf = d.cats || {}; draw();
+      $("#fmsg").innerHTML = `Not saved last time. <button class="act" type="button" id="stpnew">Start empty</button>`; $("#stpnew").onclick = () => { frm.text.value = ""; stCatOf = {}; $("#stpaste").oninput(); $("#fmsg").textContent = ""; $("#stpaste").focus(); }; } }
   // dependent fields
   const fv = $("#fv");
   const drawFv = () => { if (!fv) return; const fieldv = frm.field.value, r = reqById[data.rid], dec = M.decisions.find(x => x.num === data.num);
@@ -2644,7 +2659,7 @@ function openForm(kind, data = {}) {
         if (kind === "stock_paste") { const p = stPlaced(stParse(body.text), body.location); if (p.some(x => x.error)) throw new Error("Fix the lines in red first"); b2 = {items: p.map(x => ({...x, owner: body.owner}))}; }
         if (kind === "stock_item") { body.price = moneyOf(body, "price"); body.places = [...document.querySelectorAll("#stpl .plrow")].map(x => ({location: x.querySelector("[data-pl]").value.trim(), qty: x.querySelector("[data-pc]").value.trim()})).filter(x => x.location || x.qty);
           const bad = body.places.find(x => !x.location || !x.qty); if (bad) throw new Error(bad.location ? `How many ${/^with me$/i.test(bad.location) ? "are with you" : `in ${bad.location}`}?` : "Write where they are, or With me"); }
-        const old = kind === "stock_item" && body.orig ? stPiles(body.orig)[0] : null; await stDo(op2, b2); m.remove();
+        const old = kind === "stock_item" && body.orig ? stPiles(body.orig)[0] : null; await stDo(op2, b2); if (kind === "stock_paste") try { localStorage.removeItem("syskeel.paste"); } catch (e) {} m.remove();
         if (kind === "stock_item") await stockPrice(body.name, body.size, body.price, !(old && sameMoney(old.price, body.price))); return; }
       if (kind === "bom_got") { await bomTake(body); m.remove(); return; }
       if (kind === "bom_back") { await bomBack(body); m.remove(); return; }
@@ -3081,7 +3096,7 @@ async function quick(op, body) {
 
 loadHash(); const _sel = selected; chrome(); render(); if (_sel && M.parts[_sel]) setTimeout(() => showPart(_sel), 500);
 if (SERVED) { loadStock(); addEventListener("focus", () => { if (view === "stock" || view === "bom") loadStock(); }); startPolling(); loadRates(); setInterval(loadRates, 3600e3); }
-document.addEventListener("keydown", e => { if (e.key === "Escape") { if (pend) cancelPend(); else closeDrawer(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.querySelector(".modal")) { if (pend) cancelPend(); else closeDrawer(); } });
 document.addEventListener("keydown", e => { if (e.altKey && e.key === "ArrowLeft" && $("#dback") && $("#drawer").classList.contains("open")) { e.preventDefault(); $("#dback").click(); } });
 // a click on empty space in a page closes the panel (the diagrams handle their own canvas)
 $("#main").addEventListener("click", ev => {

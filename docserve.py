@@ -955,7 +955,7 @@ def make_handler(S):
                 except (docstock.StockError, OSError) as e:
                     return self.send(400, {"error": str(e)})
             if path == "/api/version":
-                return self.send(200, {"version": S.version, "error": S.error, "log": S.log[-8:], "pending": S.pending,
+                return self.send(200, {"version": S.version, "error": S.error, "log": S.log[-8:], "pending": S.pending, "page": _page_code(),
                                        "sync_error": S.sync_error})
             if path == "/api/model":
                 return self.send(200, S.model_json, "application/json")
@@ -1076,6 +1076,15 @@ def html_pdf(html):
                         f"--user-data-dir={os.path.join(d, 'profile')}", f"--print-to-pdf={out}", "file://" + src],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
         return open(out, "rb").read() if os.path.exists(out) else None
+
+
+def _page_code():
+    """Changes when SysKeel's own page changes, not when the project does."""
+    try:
+        st = os.stat(os.path.join(os.path.dirname(os.path.abspath(__file__)), "docmodel_page.html"))
+        return f"{st.st_mtime_ns}-{st.st_size}"
+    except OSError:
+        return ""
 
 
 def _own_code():
