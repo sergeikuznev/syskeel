@@ -1081,7 +1081,7 @@ so two robots see the same drawer. **Start a stock list** makes it.
   `Uni` to your box `A1`: the count goes down there and up here. No labelled boxes? Pick *With me*.
 - **Part number.** Pick it from the project's parts, or write your own. It links the item to the
   [BOM](#what-you-have-and-what-to-buy), which then shows what you have and what to buy.
-- **Warn below.** An item under its limit, or at 0, is listed in **Running low**.
+- **Warn below.** Shown next to the count (*min 10*) on the items that have one. An item under its limit, or at 0, is listed in **Running low**.
 - **Screws.** Thread across, length down, the count and the box in each cell, one block per head type. A
   dot means none; click it to add that size.
 - **Paste a list** fills it fast, one item per line: `M3x12 socket >20 A2`,
