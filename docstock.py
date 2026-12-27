@@ -237,7 +237,15 @@ def _op_part(d, f):
 
 def _op_many(d, f):
     """A pasted list: new items are added, ones already there get the new count."""
-    rows = [_clean(x) for x in f.get("items") or []]
+    rows = []
+    for x in f.get("items") or []:
+        r = _clean(x)
+        same = next((y for y in rows if key(y) == key(r)), None)
+        if same:  # the same line twice in one list: counted together
+            many = same["qty"].startswith(">") or r["qty"].startswith(">")
+            same["qty"] = (">" if many else "") + str(int(same["qty"].strip(">")) + int(r["qty"].strip(">")))
+        else:
+            rows.append(r)
     if not rows:
         raise StockError("Nothing to add")
     added = 0

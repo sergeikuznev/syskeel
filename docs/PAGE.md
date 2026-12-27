@@ -1090,7 +1090,7 @@ so two robots see the same drawer. **Start a stock list** makes it.
   A size goes to *Size* by itself: `M3x12`, or a length in mm, cm or m, `Heat shrink 8.8mm 5` (1m is kept as 1000 mm). It knows the screw words socket, button, pan, countersunk, hex, and the drive: `M3x35 pan cross >20`.
   A line such as `# Sensors` sets the category for the lines under it; the table under
   the text also has a field for each, to pick or write one. Items
-  already in the list get the new count, or one more place.
+  already in the list get the new count, or one more place. The same line twice is counted together.
 
 Search (⌘K) finds stock from any page. Changes are committed in the workshop
 folder and not pushed.
