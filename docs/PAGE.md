@@ -1038,9 +1038,9 @@ so two robots see the same drawer. **Start a stock list** makes it.
 
 ![Stock](images/stock.png)
 
-- **How many.** Up to 20 pieces are counted: **−** when you use one, **+** when
+- **How many.** A number: **−** when you use one, **+** when
   you get one, or click the number to type it. Too many to count? Write `>10`, `>50`
-  or whatever fits; a plain number above 20 becomes `>20` by itself.
+  or whatever fits.
   When the pile gets small, press **−** and type what is left.
 - **Where.** A label such as `A2` that you also write on the box. Click it to see
   everything in there. **Locations** lists the labels and what each one is.

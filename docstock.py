@@ -3,7 +3,7 @@ docstock.py - workshop stock: what you own and where it is.
 
 One list for every project: workshop/stock.toml in a folder above the project (e.g. Projects/workshop next to
 Projects/rover), in its own git repo. The page (Stock) reads and edits it; changes are committed there, not pushed.
-A count is a number up to 20 or "more than" (">10"); a plain number above 20 becomes ">20". Python standard library only (3.11+).
+A count is a number, or "more than" (">10") for a pile nobody counts. Python standard library only (3.11+).
 """
 import atexit
 import os
@@ -16,7 +16,6 @@ try:
 except ImportError:
     tomllib = None
 
-MANY = 20
 FIELDS = ("name", "size", "category", "qty", "location", "low", "part_number", "link", "price", "notes")
 HEAD = "# Workshop stock. Edited from the SysKeel page (Stock). Hand edits are fine, but the page rewrites this file in this layout.\n"
 _lock = threading.RLock()
@@ -93,13 +92,13 @@ def place(s):
 
 
 def qty_of(v):
-    """'7' stays 7, '>10' and '10+' are '>10'; a plain 21 is not worth counting: '>20'."""
+    """'7' stays 7, '>10' and '10+' are '>10'."""
     s = str(v or "").strip().replace(" ", "")
     if re.fullmatch(r">\d+|\d+\+", s):
         return ">" + str(int(s.strip(">+")))
     if not re.fullmatch(r"\d+", s):
         raise StockError("Quantity: a number, or >10 for more than 10")
-    return f">{MANY}" if int(s) > MANY else str(int(s))
+    return str(int(s))
 
 
 def _clean(f):
@@ -108,8 +107,8 @@ def _clean(f):
         raise StockError("What is it? The name is required")
     i["size"], i["location"], i["qty"], i["category"] = size_of(i["size"]), place(i["location"]), qty_of(i["qty"] or "0"), i["category"] or "Other"
     if i["low"]:
-        if not re.fullmatch(r"\d+", i["low"]) or int(i["low"]) > MANY:
-            raise StockError(f"Low limit: a number up to {MANY}")
+        if not re.fullmatch(r"\d+", i["low"]):
+            raise StockError("Low limit: a number")
         i["low"] = str(int(i["low"])) if int(i["low"]) else ""
     return i
 
@@ -266,4 +265,4 @@ def data(root):
     path = find(root)
     if not path:
         return {"found": False, "folders": parents(root)}
-    return {"found": True, "path": os.path.relpath(path, root), "many": MANY, **load(path)}
+    return {"found": True, "path": os.path.relpath(path, root), **load(path)}

@@ -2782,7 +2782,7 @@ function stParse(text) {
     if (line.startsWith("#")) { const c = line.replace(/^#+\s*/, ""); cat = stCats().find(x => x.toLowerCase() === c.toLowerCase()) || c; return; }
     const w = line.split(" "); let q = -1; w.forEach((t, i) => { if (i && /^(>\s?\d+|\d+\+?|x\d+|\d+(pcs?|x))$/i.test(t)) q = i; });
     if (q < 0) return out.push({line, error: "how many? e.g. " + line + " 5"});
-    const n = w[q].match(/\d+/)[0], qty = /^>|\+$/.test(w[q]) ? `>${+n}` : +n > STOCK.many ? `>${STOCK.many}` : String(+n), before = w.slice(0, q), loc = w.slice(q + 1).join(" ");
+    const n = w[q].match(/\d+/)[0], qty = /^>|\+$/.test(w[q]) ? `>${+n}` : String(+n), before = w.slice(0, q), loc = w.slice(q + 1).join(" ");
     const si = before.findIndex(t => M_SIZE.test(t)), size = si < 0 ? "" : before[si].replace(M_SIZE, (_, a, b) => `M${a}${b ? "x" + b : ""}`), rest = before.filter((_, i) => i !== si).join(" ");
     const head = si >= 0 && HEADS.find(([re]) => re.test(rest)), name = si >= 0 ? (head ? head[1] : rest || (size.includes("x") ? "Screw" : "")) : rest;
     if (!name) return out.push({line, error: "what is it? e.g. nut, washer"});
@@ -2794,8 +2794,8 @@ function stGrid() {  // screws: thread across, length down, the count in each ce
   const ds = [...new Set([2, 2.5, 3, 4, 5, ...fs.map(x => +x.m[1])])].sort((a, b) => a - b), isScr = x => x.m[2] && /screw|bolt/i.test(x.i.name), scr = fs.filter(isScr), have = scr.map(x => +x.m[2]);
   const std = [4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 45, 50, 60], ls = [...new Set([...std.filter(l => l >= Math.min(...have) && l <= Math.max(...have)), ...have])].sort((a, b) => a - b);
   const cell = (xs, add) => { if (!xs.length) return `<td class="gc none" data-gadd="${H(JSON.stringify(add))}" title="None. Click to add">·</td>`;
-    const sum = xs.reduce((s, x) => s + (parseInt(x.i.qty.replace(">", "")) || 0), 0), many = xs.some(x => stMany(x.i)) || sum > STOCK.many, low = xs.every(x => stIsLow(x.i));
-    return `<td class="gc ${low ? "low" : ""}" data-gfind="${H(xs.every(x => stTitle(x.i) === stTitle(xs[0].i)) ? stTitle(xs[0].i) : isScr(xs[0]) ? xs[0].i.size : `${xs[0].i.name} M${xs[0].m[1]}`)}" title="${H(xs.map(x => `${x.i.name}: ${x.i.qty}${x.i.location ? " in " + x.i.location : ""}`).join("\n"))}">${many ? ">" + (xs.some(x => stMany(x.i)) ? sum : STOCK.many) : sum}${[...new Set(xs.map(x => x.i.location).filter(Boolean))].slice(0, 2).map(l => `<small>${H(l)}</small>`).join("")}</td>`; };
+    const sum = xs.reduce((s, x) => s + (parseInt(x.i.qty.replace(">", "")) || 0), 0), many = xs.some(x => stMany(x.i)), low = xs.every(x => stIsLow(x.i));
+    return `<td class="gc ${low ? "low" : ""}" data-gfind="${H(xs.every(x => stTitle(x.i) === stTitle(xs[0].i)) ? stTitle(xs[0].i) : isScr(xs[0]) ? xs[0].i.size : `${xs[0].i.name} M${xs[0].m[1]}`)}" title="${H(xs.map(x => `${x.i.name}: ${x.i.qty}${x.i.location ? " in " + x.i.location : ""}`).join("\n"))}">${many ? ">" : ""}${sum}${[...new Set(xs.map(x => x.i.location).filter(Boolean))].slice(0, 2).map(l => `<small>${H(l)}</small>`).join("")}</td>`; };
   const others = [...new Set(fs.filter(x => !isScr(x)).map(x => x.i.name))].sort();
   return `<div class="panel" style="overflow-x:auto"><table class="stab sgrid"><tr><th></th>${ds.map(d => `<th>M${d}</th>`).join("")}</tr>
     ${others.map(n => `<tr><th>${H(n)}</th>${ds.map(d => cell(fs.filter(x => !isScr(x) && x.i.name === n && +x.m[1] === d), {name: n, size: "M" + d, category: "Fasteners"})).join("")}</tr>`).join("")}
