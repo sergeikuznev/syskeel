@@ -2911,7 +2911,7 @@ async function stDo(op, body) { const r = await post(`api/stock/${op}`, body); S
 const stTry = (op, body) => stDo(op, body).catch(e => { toast(e.message, true); loadStock(); });
 // "M3x12 socket >20 A2": the last number is the count, what follows it is the place, what comes before is the item
 function stParse(text) {
-  const HEADS = [[/\bsocket\b|\bshcs\b/i, "Socket head screw"], [/\bbutton\b/i, "Button head screw"], [/countersunk|\bcsk\b/i, "Countersunk screw"], [/lock\s?nut|nyloc/i, "Lock nut"], [/\bnuts?\b/i, "Nut"], [/\bwashers?\b/i, "Washer"], [/\binserts?\b/i, "Heat-set insert"], [/standoffs?/i, "Standoff"], [/\bhex\b/i, "Hex head screw"]];
+  const HEADS = [[/\bbutton\b/i, "Button head screw"], [/countersunk|\bcsk\b|\bflat\b(?=.*(head|screw|cross|phil))/i, "Countersunk screw"], [/\bpan\b/i, "Pan head screw"], [/\bsocket\b|\bshcs\b/i, "Socket head screw"], [/lock\s?nut|nyloc/i, "Lock nut"], [/\bnuts?\b/i, "Nut"], [/\bwashers?\b/i, "Washer"], [/\binserts?\b/i, "Heat-set insert"], [/standoffs?/i, "Standoff"], [/\bhex\b/i, "Hex head screw"]];
   const CAT = [["Connectors", /xt[36]0|jst|connector|terminal|header|dupont|plug|lug|ferrule/i], ["Wire", /\bwire|\bawg\b|cable|heat.?shrink/i], ["Sensors", /^ina\d|^mt\d|^icm|^mpu|^bme|^bmp|^as5|sensor|encoder|\bimu\b|lidar|\btof\b|thermistor|camera/i],
     ["Boards", /stm32|esp32|arduino|raspberry|pico|teensy|\bboard\b|lora|sx12/i], ["Actuators", /motor|servo|stepper/i], ["Power", /buck|boost|regulator|battery|charger|ams1117|\bbms\b|fuse|breaker|contactor|relay/i], ["Components", /resistor|capacitor|diode|\bled\b|transistor|mosfet|1n\d{4}|\d(k|ohm|Ω|uf|nf|pf)\b/i], ["Mechanical", /bearing|shaft|pulley|belt|gear|spring/i]];
   let cat = ""; const out = [];
@@ -2921,7 +2921,8 @@ function stParse(text) {
     if (q < 0) return out.push({line, error: "how many? e.g. " + line + " 5"});
     const n = w[q].match(/\d+/)[0], qty = /^>|\+$/.test(w[q]) ? `>${+n}` : String(+n), before = w.slice(0, q), loc = w.slice(q + 1).join(" ");
     const si = before.findIndex(t => M_SIZE.test(t)), size = si < 0 ? "" : before[si].replace(M_SIZE, (_, a, b) => `M${a}${b ? "x" + b : ""}`), rest = before.filter((_, i) => i !== si).join(" ");
-    const head = si >= 0 && HEADS.find(([re]) => re.test(rest)), name = si >= 0 ? (head ? head[1] : rest || (size.includes("x") ? "Screw" : "")) : rest;
+    const drive = si < 0 ? "" : /\bcross\b|\bphill?ips\b|\bph\d?\b/i.test(rest) ? "cross" : /\btorx\b/i.test(rest) ? "Torx" : "", known = si >= 0 && HEADS.find(([re]) => re.test(rest)), head = known ? [0, /screw/.test(known[1]) && drive ? `${known[1]}, ${drive}` : known[1]] : drive && /^(cross|phill?ips|ph\d?|torx)( head)?( screws?)?$/i.test(rest) ? [0, `Screw, ${drive}`] : null;
+    const name = si >= 0 ? (head ? head[1] : rest || (size.includes("x") ? "Screw" : "")) : rest;
     if (!name) return out.push({line, error: "what is it? e.g. nut, washer"});
     out.push({line, name, size, qty, location: /^[a-z]{1,2}-?\d{1,3}$/i.test(loc) ? loc.toUpperCase() : loc, category: cat || (si >= 0 ? "Fasteners" : (CAT.find(([, re]) => re.test(name)) || ["Other"])[0])}); });
   return out;
@@ -2932,11 +2933,13 @@ function stGrid() {  // screws: thread across, length down, the count in each ce
   const std = [4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 45, 50, 60], ls = [...new Set([...std.filter(l => l >= Math.min(...have) && l <= Math.max(...have)), ...have])].sort((a, b) => a - b);
   const cell = (xs, add) => { if (!xs.length) return `<td class="gc none" data-gadd="${H(JSON.stringify(add))}" title="None. Click to add">·</td>`;
     const sum = xs.reduce((s, x) => s + (parseInt(x.i.qty.replace(">", "")) || 0), 0), many = xs.some(x => stMany(x.i)), low = xs.every(x => stIsLow(x.i));
-    return `<td class="gc ${low ? "low" : ""}" data-gfind="${H(xs.every(x => stTitle(x.i) === stTitle(xs[0].i)) ? stTitle(xs[0].i) : isScr(xs[0]) ? xs[0].i.size : `${xs[0].i.name} M${xs[0].m[1]}`)}" title="${H(xs.map(x => `${x.i.name}: ${x.i.qty}${x.i.location ? " in " + x.i.location : ""}`).join("\n"))}">${many ? ">" : ""}${sum}${[...new Set(xs.map(x => x.i.location).filter(Boolean))].slice(0, 2).map(l => `<small>${H(l)}</small>`).join("")}</td>`; };
+    return `<td class="gc ${low ? "low" : ""}" data-gfind="${H(xs.every(x => stTitle(x.i) === stTitle(xs[0].i)) ? stTitle(xs[0].i) : isScr(xs[0]) ? stTitle(xs[0].i) : `${xs[0].i.name} M${xs[0].m[1]}`)}" title="${H(xs.map(x => `${x.i.name}: ${x.i.qty}${x.i.location ? " in " + x.i.location : ""}`).join("\n"))}">${many ? ">" : ""}${sum}${[...new Set(xs.map(x => x.i.location).filter(Boolean))].slice(0, 2).map(l => `<small>${H(l)}</small>`).join("")}</td>`; };
+  const kinds = [...new Map(scr.map(x => [x.i.name.toLowerCase(), x.i.name])).values()].sort();
   const others = [...new Set(fs.filter(x => !isScr(x)).map(x => x.i.name))].sort();
   return `<div class="panel" style="overflow-x:auto"><table class="stab sgrid"><tr><th></th>${ds.map(d => `<th>M${d}</th>`).join("")}</tr>
     ${others.map(n => `<tr><th>${H(n)}</th>${ds.map(d => cell(fs.filter(x => !isScr(x) && x.i.name === n && +x.m[1] === d), {name: n, size: "M" + d, category: "Fasteners"})).join("")}</tr>`).join("")}
-    ${scr.length ? ls.map(l => `<tr><th>${l} mm</th>${ds.map(d => cell(scr.filter(x => +x.m[1] === d && +x.m[2] === l), {name: "Socket head screw", size: `M${d}x${l}`, category: "Fasteners"})).join("")}</tr>`).join("") : ""}</table></div>`;
+    ${kinds.map(n => { const of = scr.filter(x => x.i.name.toLowerCase() === n.toLowerCase()), hv = of.map(x => +x.m[2]);  // each head type has its own rows: they do not replace each other
+      return `<tr class="scat"><td colspan="${ds.length + 1}">${H(n)}</td></tr>` + ls.filter(l => l >= Math.min(...hv) && l <= Math.max(...hv)).map(l => `<tr><th>${l} mm</th>${ds.map(d => cell(of.filter(x => +x.m[1] === d && +x.m[2] === l), {name: n, size: `M${d}x${l}`, category: "Fasteners"})).join("")}</tr>`).join(""); }).join("")}</table></div>`;
 }
 function stockPage() {
   if (!STOCK) { page(`<h2>Stock</h2><p class="lead">Loading…</p>`); return loadStock(); }

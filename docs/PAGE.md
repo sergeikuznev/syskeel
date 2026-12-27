@@ -1081,10 +1081,11 @@ so two robots see the same drawer. **Start a stock list** makes it.
 - **Part number.** Pick it from the project's parts, or write your own. It links the item to the
   [BOM](#what-you-have-and-what-to-buy), which then shows what you have and what to buy.
 - **Warn below.** An item under its limit, or at 0, is listed in **Running low**.
-- **Screws.** Thread across, length down, the count and the box in each cell. A
+- **Screws.** Thread across, length down, the count and the box in each cell, one block per head type. A
   dot means none; click it to add that size.
 - **Paste a list** fills it fast, one item per line: `M3x12 socket >20 A2`,
   `INA240A1 2 C1`. The last number is the count, what follows it is the place.
+  It knows the screw words socket, button, pan, countersunk, hex, and the drive: `M3x35 pan cross >20`.
   A line such as `# Sensors` sets the category for the lines under it. Items
   already in the list get the new count.
 
