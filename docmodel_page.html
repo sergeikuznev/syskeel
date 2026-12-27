@@ -2093,7 +2093,7 @@ function formSpec(kind, d) {
     case "stock_item": { const i = d.key ? STOCK.items.find(x => stKey(x) === d.key) : null, v = k => i ? i[k] : d[k] || "";
       return {title: i ? stTitle(i) : "Add to stock", sub: "", html:
       `<div class="two">${fld("name", "What", "", inp("name", v("name"), "Socket head screw"))}${fld("size", "Size", "", inp("size", v("size"), "M3x12"))}</div>` +
-      fld("part_number", "Part number", "Pick it from this project, so its BOM knows you have it, or write your own.", `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}" placeholder="INA240A1">`) +
+      fld("part_number", "Which part in the BOM", `The BOM of ${H(M.name || "this project")} then knows you have it and takes its price. Not in the list: write its part number, or leave it empty.`, `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}" placeholder="pick…">`) +
       `<div class="two">${fld("qty", "How many", "A number, or >10 for more than 10.", inp("qty", v("qty"), "7 or >10"))}${fld("low", "Warn below", "Optional.", inp("low", v("low"), "10"))}</div>` +
       fld("category", "Category", "", `<input name="category" value="${H(v("category"))}" placeholder="Fasteners" data-dl="stcats"><datalist id="stcats">${stCats().map(c => `<option value="${H(c)}">`).join("")}</datalist>`) +
       fld("owner", "Whose it is", "Yours, or a club or lab that lends it. Pick or write your own.", `<input name="owner" class="combo" autocomplete="off" value="${H(v("owner") || MINE)}">`) +
@@ -2194,7 +2194,7 @@ function formSpec(kind, d) {
       fld("n", "How many", "", `<input name="n" inputmode="numeric" value="${who.length > 1 ? 1 : bomNeed(r).got}">`), extra: one ? {row: d.row, src: "none:" + who[0]} : {row: d.row}}; }
     case "bom_row": { const r = M.bom.rows[+d.row], v = k => bomRaw(r, k), n = r.parts.length;
       return {title: r.item, sub: n > 1 ? `Saved on all ${n} parts of this row: ${H(r.parts.map(short).join(", "))}.` : `In the model as ${H(placeOf(r.parts[0]))}.`, html:
-      `<div class="two">${fld("part_number", "Part number", "Pick it from stock or write your own.", `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}">`)}${fld("qty", "Quantity", "More than in the model: spares.", inp("qty", v("qty")))}</div>` +
+      `<div class="two">${fld("part_number", "Part name or number", "Pick the same thing from stock or write your own.", `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}">`)}${fld("qty", "Quantity", "More than in the model: spares.", inp("qty", v("qty")))}</div>` +
       `<div class="two">${fld("unit_cost", "Unit cost", "RM 12, US$3.50 or ¥20.", inp("unit_cost", v("unit_cost")))}${fld("supplier", "Supplier", "Where you buy it.", inp("supplier", v("supplier")))}</div>` +
       `<div class="two">${fld("manufacturer", "Manufacturer", "", inp("manufacturer", v("manufacturer")))}${fld("link", "Link", "", inp("link", v("link")))}</div>` + (M.bom.columns || []).map(c => fld(c, c.replace(/_/g, " "), "", inp(c, v(c)))).join(""), extra: {row: d.row}}; }
     case "bom_columns": return {title: "BOM columns", sub: "Extra columns after the standard ones (qty, item, part number, manufacturer, supplier, link, unit cost, total). A part fills a column from its detail of the same name.", html:
@@ -2633,7 +2633,8 @@ function openForm(kind, data = {}) {
       const body = collect();
       if (kind.startsWith("stock_")) { let op2 = {stock_create: "create", stock_item: "item", stock_paste: "many", stock_location: "location"}[kind], b2 = body;
         if (kind === "stock_paste") { const p = stParse(body.text); if (p.some(x => x.error)) throw new Error("Fix the lines in red first"); b2 = {items: p.map(x => ({...x, owner: body.owner}))}; }
-        await stDo(op2, b2); m.remove(); return; }
+        const old = kind === "stock_item" && body.orig ? STOCK.items.find(x => stKey(x) === body.orig) : null; await stDo(op2, b2); m.remove();
+        if (kind === "stock_item") await stockPrice(body.name, body.size, body.price, body.price.trim() !== (old ? old.price : "")); return; }
       if (kind === "bom_got") { await bomTake(body); m.remove(); return; }
       if (kind === "bom_back") { await bomBack(body); m.remove(); return; }
       if (kind === "bom_row") { const r = M.bom.rows[+body.row], ch = {}; Object.entries(body).forEach(([k, v]) => { if (k === "row") return; const was = bomRaw(r, k).trim(), t = (k === "unit_cost" ? samePrice(v, was) : v).trim(); if (t !== was) ch[k] = t; });
@@ -2751,7 +2752,7 @@ async function bomTake(f) {  // the form behind "Got it": the piece you picked l
   if (!f.src.startsWith("none:")) { const i = STOCK.items.find(x => stKey(x) === f.src); if (!i) throw new Error("That item is not in stock any more: reload the page"); who = i.owner || "";
     if (!stMany(i) && +i.qty < n) throw new Error(`Only ${i.qty} of these in stock`);
     it = {...i, orig: f.src, qty: stMany(i) ? i.qty : String(+i.qty - n), part_number: i.part_number || (r.values || {}).part_number || ""}; }  // the next time the BOM knows it by itself
-  await bomGot(r, who, n); if (it) await stDo("item", it); if (view === "bom") bomPage();  // the project first: if it refuses, the stock stays as it was
+  await bomGot(r, who, n); if (it) await stDo("item", it); if (it) await stockPrice(it.name, it.size, it.price, false); if (view === "bom") bomPage();  // the project first: if it refuses, the stock stays as it was
   toast(`${n} × ${r.item}: on the project`); }
 async function bomBack(f) {  // the way back from "Got it": off the project, into stock again if that is where it goes
   const r = M.bom.rows[+f.row], n = +f.n;
@@ -2762,7 +2763,18 @@ async function bomBack(f) {  // the way back from "Got it": off the project, int
   if (n > on) throw new Error(`Only ${on} ${who ? `from ${who}` : "of yours"} on the project`);
   await bomGot(r, who, -n); if (i && !stMany(i)) await stDo("qty", {key: stKey(i), qty: String((+i.qty || 0) + n)}); if (view === "bom") bomPage();
   toast(gone ? `${n} × ${r.item}: to buy again` : `${n} × ${r.item}: back in stock`); }
-async function bomChange(r, vals) { const changes = Object.entries(vals).map(([field, value]) => ({...rowRef(r), field, value: String(value).trim()})); if (!changes.length) return;
+// a price written in stock goes to the BOM row of the same part; "488" alone is in the BOM's own currency
+const bomMoney = t => { const base = M.bom?.currency || "MYR"; t = String(t || "").trim(); return /^[\d.,]+$/.test(t) ? `${((CUR[base] || {}).sym || base + " ").trim()} ${t}` : t; };
+const sameMoney = (a, b) => { const base = M.bom?.currency || "MYR", x = parsePrice(a, base), y = parsePrice(b, base); return !!x && !!y && x.n === y.n && x.cur === y.cur; };
+async function stockPrice(name, size, price, typed) {  // typed: just written by hand, so it also replaces another price; otherwise it only fills an empty one
+  if (!String(price || "").trim() || !parsePrice(price, M.bom?.currency || "MYR")) return;
+  const eq = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+  const rows = (M.bom?.rows || []).filter(r => ["part", "extra"].includes(r.kind) && STOCK.items.some(i => eq(i.name, name) && eq(i.size, size) && inStock({...r}).concat(pnKey(i.part_number) && pnKey(i.part_number) === pnKey((r.values || {}).part_number || r.item) ? [i] : []).includes(i)));
+  const to = rows.filter(r => { const was = bomRaw(r, "unit_cost").trim(); return !was || typed && !sameMoney(was, price); }); if (!to.length) return;
+  await post("api/apply/bom_edit", {changes: to.map(r => ({...rowRef(r), field: "unit_cost", value: bomMoney(price)}))}); await refreshModel();
+  toast(`BOM: ${to.map(r => r.item).join(", ")} costs ${bomMoney(price)}`); if (view === "bom") bomPage(); if (window.syncNow) syncNow(); }
+async function bomChange(r, vals) {
+  if (vals.part_number && !vals.unit_cost && !bomRaw(r, "unit_cost").trim()) { const i = ((STOCK && STOCK.items) || []).find(x => x.price && [x.part_number, stTitle(x)].some(n => n && pnKey(n) === pnKey(vals.part_number))); if (i) vals = {...vals, unit_cost: bomMoney(i.price)}; } const changes = Object.entries(vals).map(([field, value]) => ({...rowRef(r), field, value: String(value).trim()})); if (!changes.length) return;
   const res = await post("api/apply/bom_edit", {changes}); toast(res.message); await refreshModel(); if (view === "bom") bomPage(); if (window.syncNow) syncNow(); }
 const bomRaw = (r, k) => String(k === "qty" ? r.qty : k === "item" ? r.item : (r.values || {})[k] ?? "");
 const samePrice = (t, was) => /^[\d.,]+$/.test(t.trim()) && t.trim() && /[^\d.,\s]/.test(was) ? was.replace(/[\d.,]+/, t.trim()) : t;  // only the number typed: it keeps the currency it had
