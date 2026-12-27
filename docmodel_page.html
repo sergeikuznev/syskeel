@@ -306,6 +306,7 @@ tr.row:hover td,
 .cklist{max-height:260px;overflow:auto;border:1px solid var(--hair);border-radius:8px;padding:6px 10px}.cklist label{display:block;font-weight:400;font-size:13px;padding:2px 0}.cklist .g{font-size:11px;text-transform:uppercase;color:var(--faint);margin-top:6px}
 .fld input[type=checkbox]{width:auto;margin-right:6px}
 .kvr{display:grid;grid-template-columns:1fr 1.4fr auto;gap:6px;margin-bottom:5px}.kvr input{font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--hair);border-radius:7px;background:var(--bg);color:var(--ink)}
+.prow.wto{grid-template-columns:1.35fr .85fr 1fr auto}.phead{font-size:11.5px;color:var(--faint);margin-bottom:4px}.pto{align-self:start;font-size:13px;line-height:32px;color:var(--ink)!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prow .csel{min-width:0}.prow .csel .cv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pattrs{border-left:2px solid var(--hair);padding:6px 0 2px 10px;margin:2px 0 4px}.prow{grid-template-columns:1fr 1.3fr auto}
 .bom td,.bom th{white-space:nowrap}.bom td.w{white-space:normal;min-width:180px}.rail{margin-bottom:12px}.meter{height:8px;border-radius:4px;background:var(--sunk);overflow:hidden;margin:6px 0}.meter span{display:block;height:100%}
 @media(max-width:900px){.docs{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
@@ -1996,8 +1997,29 @@ function kvBox(attrs, sugg, id, nolist) { const list = (nolist ? "nolist" : "dl"
 const kvCollect = box => box ? [...box.querySelectorAll(":scope > .kvr")].map(r => ({key: r.querySelector("[data-k]").value.trim() || (r.querySelector("[data-v]").value.trim() && r.querySelector("[data-k]").placeholder !== "field" ? r.querySelector("[data-k]").placeholder : ""), value: r.querySelector("[data-v]").value.trim()})).filter(x => x.key && x.value) : [];
 const typeKind = t => (SET().port_types.find(x => x.name === t) || {}).kind;
 const portSugg = t => typeKind(t) === "Power" ? SUGGEST.Power : t === "I2cBus" ? SUGGEST.I2cBus : SUGGEST.port;
-const prow = (q = {}, locked = false) => `<div class="prow" data-was="${H(q.name || "")}" ${locked ? "data-locked" : ""}><input data-pn placeholder="port name, e.g. usb_pi5_stm32" value="${H(q.name || "")}" ${locked ? "disabled" : ""}><select data-pt ${locked ? "disabled" : ""}><option value="">select…</option>${typeOpts(q.type)}</select><span style="white-space:nowrap"><button class="act" type="button" data-pa title="Details: voltage, current, address…">${Object.keys(q.attrs || {}).length ? "Details •" : "Details"}</button>${locked ? "" : `<button class="act dz" type="button" data-rm>✕</button>`}</span>
-  <div class="pattrs" style="display:none;grid-column:1/-1">${kvBox(Object.fromEntries(Object.entries(q.attrs || {}).filter(([k]) => k !== "kicad")), portSugg(q.type))}</div></div>`;
+// "Connects to" in the part form: the ports you can wire right now. Free ones first, then what several parts can share: buses and supplies.
+function openPorts(self, type = "") {
+  railVolts(); const used = new Set(conns.flatMap(c => [c.a.join("."), c.b.join(".")])), g = {free: [], bus: [], power: []};
+  leafParts().filter(p => p.path !== self && !p.children.length).forEach(p => p.ports.forEach(q => { const id = `${p.path}.${q.name}`; if (q.missing || q.kind === "Mechanical" || (type && !fitsType(q.type, type))) return;
+    const t = x => `${partTitle(p.path)} · ${x}`, pin = pinTag(q);
+    if (q.kind === "Power" && !q.conj && VOLT[id] != null) g.power.push([id, t(`${VOLT[id]} V`)]);
+    else if (!used.has(id)) g.free.push([id, t(`${q.name}${pin ? ` (${pin})` : ""}`) + ` · ${q.meaning || q.type}`]);
+    else if (["I2cBus", "SpiBus", "CanBus"].includes(q.type) && isComputer(p.path)) g.bus.push([id, t(q.name)]); }));
+  const o = (l, head) => l.length ? `<option disabled>${head}</option>` + l.map(([v, x]) => `<option value="${H(v)}">${H(x)}</option>`).join("") : "";
+  return `<option value="">Not yet</option>${o(g.free, "FREE PORTS")}${o(g.bus, "SHARED BUSES")}${o(g.power, "POWER")}`;
+}
+const PORTNAME = {SpiBus: "SPI", I2cBus: "I2C", CanBus: "CAN", UartLink: "UART", UsbLink: "USB", EncoderIn: "AB", PwmOut: "PWM", AnalogIn: "OUT", AnalogOut: "IN"};
+function prowPick(row) {  // a port was picked: fill in the type, and a name if there is none yet
+  const v = row.querySelector("[data-to]").value; if (!v) return; const i = v.lastIndexOf("."), q = portAt([v.slice(0, i), v.slice(i + 1)]), n = row.querySelector("[data-pn]"), t = row.querySelector("[data-pt]");
+  t.value = {AnalogIn: "AnalogOut", AnalogOut: "AnalogIn"}[q.type] || q.type; t.dispatchEvent(new Event("change", {bubbles: true}));
+  if (n.value.trim() && n.value !== row.dataset.auto) return;
+  const base = q.kind === "Power" ? "VCC" : PORTNAME[q.type] || q.name.split("_").pop(), taken = new Set([...document.querySelectorAll("#prows [data-pn]")].filter(x => x !== n).map(x => x.value.trim())); let nm = base, k = 2; while (taken.has(nm)) nm = base + k++;
+  n.value = row.dataset.auto = nm;
+}
+const prow = (q = {}, locked = false, wire = null) => { const far = wire && q.name ? conns.filter(c => [c.a, c.b].some(e => e.join(".") === `${wire}.${q.name}`)).map(c => c.a.join(".") === `${wire}.${q.name}` ? c.b : c.a) : [];
+  const to = wire === null || locked ? "" : far.length ? `<span class="pto dsub" title="${H(far.map(e => short(e.join("."))).join(", "))}">${H(far.map(e => `${partTitle(e[0])} · ${e[1]}`).join(", "))}</span>` : `<select data-to>${openPorts(wire, q.type || "")}</select>`;
+  return `<div class="prow${to ? " wto" : ""}" data-was="${H(q.name || "")}" ${locked ? "data-locked" : ""}>${to}<input data-pn placeholder="e.g. SCK" autocomplete="off" value="${H(q.name || "")}" ${locked ? "disabled" : ""}><select data-pt ${locked ? "disabled" : ""}><option value="">select…</option>${typeOpts(q.type)}</select><span style="white-space:nowrap"><button class="act" type="button" data-pa title="Details: voltage, current, address…">${Object.keys(q.attrs || {}).length ? "Details •" : "Details"}</button>${locked ? "" : `<button class="act dz" type="button" data-rm>✕</button>`}</span>
+  <div class="pattrs" style="display:none;grid-column:1/-1">${kvBox(Object.fromEntries(Object.entries(q.attrs || {}).filter(([k]) => k !== "kicad")), portSugg(q.type))}</div></div>`; };
 const folderInput = (name, val) => { const id = "fl" + Math.random().toString(36).slice(2, 7), L = SET().library || {};
   const opts = [...new Set([...(L.recent || []), ...(L.folders || []).map(f => f.path)])];
   return `<div style="display:flex;gap:8px"><input name="${name}" list="${id}" value="${H(val)}" placeholder="e.g. docs/model/parts or ~/robotics/parts" autocomplete="off" style="flex:1"><button class="btn" type="button" onclick="pickFolder(this.previousElementSibling)">Browse…</button></div><datalist id="${id}">${opts.map(o => `<option value="${H(o)}">`).join("")}</datalist>`; };
@@ -2063,8 +2085,8 @@ function formSpec(kind, d) {
       (asmList().length ? fld("assembly", "Assembly", "Where it is built in. The subsystem above says what it is for.", sel("assembly", asmList().map(a => [a.code, a.name === a.code ? a.code : `${a.code} · ${a.name}`]), part ? asmOf(part.path) : curAsm() || (parentPath.split(".").length > 2 ? asmOf(parentPath) : asmList()[0].code))) : "") + fld("pname", "Name", "What you call it, e.g. Raspberry Pi. Its part number goes in Details.", inp("pname", part ? partTitle(part.path) : "", "Raspberry Pi")) +
       fld("pkind", "Kind", "Colours the part in the diagrams.", sel("pkind", PKINDS.map(k => [k[0], `${(KGROUPS().find(g => g[0] === k[4]) || ["", ""])[1]} · ${k[1]}`]), part ? partKind(part) : "other")) +
       `<div class="fld"><label>Details</label><div class="hint">For the BOM and the checks: part number, supplier, cost, I2C address… Add any field you like.</div>${kvBox(Object.fromEntries(Object.entries(part ? part.attrs : {}).filter(([k]) => k !== "kind" && !(k === "assembly" && asmList().length))), SUGGEST.part, "pattr", true)}</div>` +
-      `<div class="fld"><label>Ports</label><div class="hint">${inherited.length ? `${inherited.length} come from ${part.board ? "its .ioc" : `its type ${H(part.type)}`} (name and type fixed, details editable). ` : ""}You can also add ports while connecting: click a port, then this part.</div>
-        <div id="prows">${inherited.map(q => prow(q, true)).join("")}${own.map(q => prow(q)).join("")}</div><button class="act" type="button" id="addport">+ Port</button> <span class="dsub">Missing a type? <span class="xref" onclick="parkModal()">Add one</span></span></div>`,
+      `<div class="fld"><label>Ports</label><div class="hint">${inherited.length ? `${inherited.length} come from ${part.board ? "its .ioc" : `its type ${H(part.type)}`} (name and type fixed, details editable). ` : ""}Pick a port it connects to, or leave <i>Not yet</i> and write your own: you can wire it later.</div>
+        <div id="prows" data-self="${H(part ? part.path : "")}">${inherited.map(q => prow(q, true)).join("")}<div class="prow wto phead"><span>Connects to</span><span>Name on this part</span><span>Type</span><span></span></div>${own.map(q => prow(q, false, part.path)).join("")}</div><button class="act" type="button" id="addport">+ Port</button> <span class="dsub">Missing a type? <span class="xref" onclick="parkModal()">Add one</span></span></div>`,
       extra: part ? {orig: d.orig} : {}}; }
     case "template": { const t = d.tidx !== undefined ? templates()[+d.tidx] : d.from ? (() => { const p = M.parts[d.from]; return {name: p.attrs.part_number || p.doc || p.name, doc: p.doc, attrs: p.attrs, ports: p.ports.filter(q => !q.missing).map(q => ({name: q.name, type: q.type, attrs: q.attrs || {}}))}; })() : null;
       const folders = (SET().library?.folders || []);
@@ -2424,9 +2446,10 @@ function openForm(kind, data = {}) {
     if (!frm.pname.value) frm.pname.value = t.name;
     const box = $("#pattr");
     box.innerHTML = Object.entries(t.attrs || {}).map(([k, v]) => kvRow(k, v, box.dataset.list)).join("");
-    $("#prows").innerHTML = (t.ports || []).map(q => prow(q)).join(""); };
-  if ($("#addport")) $("#addport").onclick = () => { $("#prows").insertAdjacentHTML("beforeend", prow()); $("#prows").lastElementChild.querySelector("input").focus(); };
-  if (kind === "part" && !data.orig && $("#prows") && !$("#prows").children.length) $("#prows").insertAdjacentHTML("beforeend", prow());
+    $("#prows").querySelectorAll(".prow:not(.phead)").forEach(x => x.remove()); $("#prows").insertAdjacentHTML("beforeend", (t.ports || []).map(q => prow(q, false, "")).join("")); };
+  if ($("#addport")) $("#addport").onclick = () => { $("#prows").insertAdjacentHTML("beforeend", prow({}, false, kind === "part" ? $("#prows").dataset.self || "" : null)); if (kind !== "part") $("#prows").lastElementChild.querySelector("input").focus(); };
+  if (kind === "part") $("#prows").addEventListener("change", ev => { if (ev.target.matches("[data-to]")) prowPick(ev.target.closest(".prow")); });
+  if (kind === "part" && !data.orig && $("#prows") && !$("#prows").querySelector(".prow:not(.phead)")) $("#prows").insertAdjacentHTML("beforeend", prow({}, false, ""));
   if (kind === "board") { const upd = () => { const c = SET().ioc_candidates.find(x => x.path === frm.ioc.value);
       if (c && !frm.name.value) frm.name.value = guessBoard(c.path);
       $("#scanf").style.display = c && c.src && !SET().ros_paths.includes(c.src) ? "" : "none"; if (c && c.src) $("#scanh").textContent = `Adds ${c.src} to the ROS2 code folders.`; };
@@ -2496,7 +2519,7 @@ function openForm(kind, data = {}) {
   const collect = () => { const o = {...(spec.extra || {})};
     new FormData(frm).forEach((v, k) => { if (/^o\d+_/.test(k)) return; if (k.endsWith("[]")) (o[k.slice(0, -2)] ||= []).push(v); else o[k] = v; });
     frm.querySelectorAll("input[type=checkbox][name]").forEach(cb => { if (!cb.name.endsWith("[]")) o[cb.name] = cb.checked; });
-    if ((kind === "part" || kind === "template") && $("#prows")) o.ports = [...frm.querySelectorAll("#prows > .prow")].map(r => ({name: r.querySelector("[data-pn]").value.trim(), type: r.querySelector("[data-pt]").value, was: r.dataset.was || "", attrs: kvCollect(r.querySelector(".kvbox"))}));
+    if ((kind === "part" || kind === "template") && $("#prows")) o.ports = [...frm.querySelectorAll("#prows > .prow:not(.phead)")].map(r => ({to: r.querySelector("[data-to]")?.value || "", name: r.dataset.locked !== undefined ? r.dataset.was : r.querySelector("[data-pn]").value.trim().replace(/\W+/g, "_").replace(/^(?=\d)/, "_"), type: r.querySelector("[data-pt]").value, was: r.dataset.was || "", attrs: kvCollect(r.querySelector(".kvbox"))}));
     if ($("#pattr")) o.attrs = kvCollect($("#pattr"));
     if (kind === "procedure") o.steps = [...document.querySelectorAll("#steps .srow")].map(r => ({text: r.querySelector("[data-st]").value.trim(), photo: r.dataset.photo || ""})).filter(x => x.text || x.photo);
     if ("wcolor" in o) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "color"), ...(o.wcolor ? [{key: "color", value: o.wcolor}] : [])]; delete o.wcolor; }

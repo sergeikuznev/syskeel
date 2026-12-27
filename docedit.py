@@ -716,6 +716,31 @@ def _is_board(cfg, p):
     return bool(p and p["type"] and any(board_def(b) == p["type"] for b in cfg["board"]))
 
 
+def _wire_rows(A, f, ctx, path, ports):
+    """Ports of the form with a "Connects to": wire each to the port picked there."""
+    tn, notes = A["top"]["name"], []
+    for r in f.get("ports") or []:
+        to, nm = str(r.get("to") or ""), str(r.get("name") or "").strip()
+        q = next((x for x in ports if x["name"] == nm), None)
+        if not to or q is None:
+            continue
+        far, _, qa = _model_port(ctx, to)
+        if not dm.fits(qa["type"], q["type"]):
+            raise EditError(f"port {nm} is {q['type']}, but {qa['name']} is {qa['type']}. Pick the same type, or leave it not connected.")
+        a, b = split_path(tn, far) + [qa["name"]], path + [nm]
+        if a[:-1] == path:
+            raise EditError("A part cannot be wired to itself")
+        if any(sorted([c[0], c[1]]) == sorted([a, b]) for c in A["connects"]):
+            continue
+        q["conj"] = not qa["conj"]
+        volts = (qa.get("attrs") or {}).get("voltage")
+        if volts and qa.get("kind") == "Power":
+            q.setdefault("attrs", {}).setdefault("voltage", volts)
+        A["connects"].append([a, b, {}])
+        notes.append(f"connects {nm} to {'.'.join(a)}")
+    return notes
+
+
 def op_part(cfg, A, f, ctx):
     tn = A["top"]["name"]
     orig = split_path(tn, f.get("orig"))
@@ -740,6 +765,7 @@ def op_part(cfg, A, f, ctx):
         ports, _, _ = _ports_from_form(f.get("ports"), known, [])
         pnode["parts"].append({"name": name, "type": None, "doc": str(f.get("doc") or "").strip(), "ports": ports, "parts": [],
                                "attrs": _attrs(f.get("attrs"))})
+        notes += _wire_rows(A, f, ctx, new_path, ports)
         return f"add part {'.'.join(new_path)}", notes
     if len(orig) < 2:
         raise EditError("Subsystems are edited in Setup")
@@ -769,6 +795,7 @@ def op_part(cfg, A, f, ctx):
         for r in removed:
             notes += [f"also removes {g}" for g in drop_refs(A, new_path, r)]
         p["ports"] = ports
+        notes += _wire_rows(A, f, ctx, new_path, [q for q in ports if q["name"] not in inherited])
     return f"edit part {'.'.join(new_path)}", notes
 
 

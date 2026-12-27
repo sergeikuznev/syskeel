@@ -353,9 +353,19 @@ polarity and phase, and derived facts such as *SPI mode 3*.
 3. **Kind** (section 3).
 4. **Details**: named fields with a value (below), such as the part number. **+ Field** adds any field.
 
-Further down, **Ports**: a name and a type each, with **Details** for each
-port. **+ Port** adds one; *Missing a type? Add one* opens the port type form
-on top, and brings you back. Renaming a port keeps its wires; removing one
+Further down, **Ports**: one row for each pin or bus of the part.
+
+![Ports of a new part](images/part-ports.png)
+
+1. **Connects to**: the ports you can wire now. *Free ports* are not used by anything yet, *Shared
+   buses* (I²C, SPI, CAN) take several parts, *Power* lists the supplies with their voltage. Picking one
+   fills in the type and a name, and **Save** draws the wire.
+2. **Not yet**: write your own name and type instead, for a pin that is not in CubeMX yet. The port
+   shows as a free one. Wire it later here, or by clicking it in the diagram.
+3. **Name on this part**: as printed on the module.
+
+**Details** holds each port's voltage, current or address. **+ Port** adds a row; *Missing a type? Add
+one* opens the port type form on top, and brings you back. Renaming a port keeps its wires; removing one
 removes its wires. **Start from the parts library** (at the top, when the
 library has parts) fills in everything.
 
