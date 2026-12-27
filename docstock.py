@@ -52,6 +52,8 @@ def load(path):
     except tomllib.TOMLDecodeError as e:
         raise StockError(f"workshop/stock.toml: {e}")
     items = [{k: str(i.get(k, "")) for k in FIELDS} for i in d.get("item", []) if i.get("name")]
+    items = [{**i, "location": str(x.get("where", "")), "qty": str(x.get("qty", "0"))} for i, raw in zip(items, [i for i in d.get("item", []) if i.get("name")])
+             for x in (raw.get("places") or [{"where": i["location"], "qty": i["qty"]}])]  # several places: one pile for each
     for i in items:  # "With me" is no label at all
         i["location"] = "" if i["location"].strip().lower() == "with me" else i["location"]
         m = None if i["size"] else re.fullmatch(r"(.*\S)\s+(M\d+(?:\.\d+)?(?:x\d+(?:\.\d+)?){1,2})", i["name"])
@@ -69,8 +71,15 @@ def _text(d):
     out = [HEAD.rstrip("\n")]
     for x in sorted(d["locations"], key=lambda x: natural(x["code"])):
         out += ["", "[[location]]", f"code = {_tq(x['code'])}"] + ([f"about = {_tq(x['about'])}"] if x.get("about") else []) + (["away = true"] if x.get("away") else [])
-    for i in sorted(d["items"], key=lambda i: (i["category"].lower(), i["name"].lower(), natural(i["size"]), natural(i["location"]), i["owner"].lower())):
-        out += ["", "[[item]]"] + [f"{k} = {_tq(i[k])}" for k in FIELDS if i.get(k)]
+    parts = {}
+    for i in sorted(d["items"], key=lambda i: (natural(i["location"]), i["location"])):
+        parts.setdefault(part(i), []).append(i)
+    for ps in sorted(parts.values(), key=lambda ps: (ps[0]["category"].lower(), ps[0]["name"].lower(), natural(ps[0]["size"]), ps[0]["owner"].lower())):
+        i = {k: next((x[k] for x in ps if x.get(k)), "") for k in FIELDS}
+        many = len(ps) > 1
+        out += ["", "[[item]]"] + [f"{k} = {_tq(i[k])}" for k in FIELDS if i.get(k) and not (many and k in ("qty", "location"))]
+        if many:
+            out += ["places = ["] + [f"  {{ where = {_tq(x['location'] or 'With me')}, qty = {_tq(x['qty'])} }}," for x in ps] + ["]"]
     return "\n".join(out) + "\n"
 
 
@@ -83,6 +92,20 @@ def _write(path, d):
 
 def key(i):
     return "|".join(str(i.get(k, "")).strip().lower() for k in ("name", "size", "location", "owner"))
+
+
+def part(i):
+    """The same thing of the same owner, wherever it is."""
+    return "|".join(str(i.get(k, "")).strip().lower() for k in ("name", "size", "owner"))
+
+
+SHARED = ("category", "low", "part_number", "link", "price", "notes")  # said once for a part, whatever its places
+
+
+def _share(d, i):
+    for x in d["items"]:
+        if x is not i and part(x) == part(i):
+            x.update({k: i[k] for k in SHARED})
 
 
 def size_of(s):
@@ -128,8 +151,11 @@ def _title(i):
 
 
 def _know(d, code):
-    if code and not any(x["code"].lower() == code.lower() for x in d["locations"]):
+    """The label as it is written in the list of locations; a new one is added there."""
+    have = next((x["code"] for x in d["locations"] if x["code"].lower() == code.lower()), None)
+    if code and have is None:
         d["locations"].append({"code": code, "about": "", "away": False})
+    return have or code
 
 
 def _find(d, k):
@@ -169,19 +195,44 @@ def _unknown(d, f):
 
 
 def _op_item(d, f):
+    """One pile, in the place it is in."""
     new, old = _clean(f), _find(d, f["orig"]) if f.get("orig") else None
-    to = None
-    if old and new["location"].lower() != old["location"].lower() and new["qty"] != "0":  # another place: some or all of it moves
-        to, new["location"] = new["location"] or "With me", old["location"]
-    twin = next((x for x in d["items"] if key(x) == key(new) and x is not old), None)
-    if twin:
+    if any(key(x) == key(new) and x is not old for x in d["items"]):
         raise StockError(f"{_title(new)} is already in the list{' in ' + new['location'] if new['location'] else ''}: change that one")
     _know(d, new["location"])
     if old is None:
         d["items"].append(new)
         return f"add {_title(new)}"
     old.update(new)
-    return _op_move(d, {"key": key(old), "to": to, "n": f.get("move") or old["qty"]}) if to else f"edit {_title(new)}"
+    _share(d, old)
+    return f"edit {_title(new)}"
+
+
+def _op_part(d, f):
+    """A part with all its places: [{location, qty}, ...]. What the form says replaces what was there."""
+    places, orig = f.get("places") or [], str(f.get("orig") or "").strip().lower()
+    if not places:
+        raise StockError("Where is it? One place at least")
+    new = []
+    for x in places:
+        try:
+            new.append(_clean({**f, "location": x.get("location"), "qty": x.get("qty")}))
+        except StockError as e:
+            raise StockError(f"{x.get('location') or 'With me'}: {e}" if str(e).startswith("Quantity") else str(e))
+    seen = set()
+    for i in new:
+        if i["location"].lower() in seen:
+            raise StockError(f"{i['location'] or 'With me'} is there twice: put them together")
+        seen.add(i["location"].lower())
+    old = [x for x in d["items"] if part(x) == orig] if orig else []
+    if orig and not old:
+        raise StockError("That item is not in the list any more: reload the page")
+    if part(new[0]) != orig and any(part(x) == part(new[0]) for x in d["items"]):
+        raise StockError(f"{_title(new[0])} is in the list already: add the place there, with Edit")
+    d["items"] = [x for x in d["items"] if not any(x is o for o in old)] + new
+    for i in new:
+        i["location"] = _know(d, i["location"])
+    return f"{'edit' if orig else 'add'} {_title(new[0])}"
 
 
 def _op_many(d, f):
@@ -192,10 +243,13 @@ def _op_many(d, f):
     added = 0
     for r in rows:
         have = next((x for x in d["items"] if key(x) == key(r)), None)
-        _know(d, r["location"])
+        r["location"] = _know(d, r["location"])
         if have:
             have["qty"] = r["qty"]
         else:
+            same = next((x for x in d["items"] if part(x) == part(r)), None)
+            if same:  # one more place of a part that is there
+                r.update({k: same[k] for k in SHARED})
             d["items"].append(r)
             added += 1
     return ", ".join(x for x in (f"add {added} item{'s' if added != 1 else ''}" if added else "", f"update {len(rows) - added}" if len(rows) > added else "") if x)
@@ -207,44 +261,13 @@ def _op_qty(d, f):
     return f"{_title(i)}: {old} to {i['qty']}"
 
 
-def _op_move(d, f):
-    """Some or all of an item to another place; it joins what is there already of the same thing and owner."""
-    i, to, n, many = _find(d, f.get("key")), place(f.get("to")), str(f.get("n") or "").strip().replace(" ", ""), lambda q: q.startswith(">")
-    if not to:
-        raise StockError("Where to? Pick a location or write a new label")
-    to = "" if to.lower() == "with me" else to  # at your place, in no labelled box
-    if to.lower() == i["location"].lower():
-        raise StockError(f"It is in {to} already" if to else "It is with you already")
-    whole = n == i["qty"]
-    if not whole:
-        if not re.fullmatch(r"\d+", n) or not int(n):
-            raise StockError("How many? Write a whole number")
-        n = str(int(n))
-        if not many(i["qty"]) and int(n) > int(i["qty"]):
-            raise StockError(f"Only {i['qty']} there")
-        whole = n == i["qty"]
-    if n == "0":
-        raise StockError("There are none to move")
-    src, there = i["location"], next((x for x in d["items"] if key(x) == key({**i, "location": to})), None)
-    _know(d, to)
-    if there:
-        there["qty"] = there["qty"] if many(there["qty"]) else n if many(n) else str(int(there["qty"]) + int(n))
-        if whole:
-            d["items"].remove(i)
-            there.update({k: i[k] for k in FIELDS if k != "location" and i[k] and not there[k]})
-    elif whole:
-        i["location"] = to
-    else:
-        d["items"].append({**i, "location": to, "qty": n, "low": ""})
-    if not whole and not many(i["qty"]):  # a pile nobody counts stays one
-        i["qty"] = str(int(i["qty"]) - int(n))
-    return f"move {n} {_title(i)}{' from ' + src if src else ''} to {to or 'your place'}"
-
-
 def _op_delete(d, f):
-    i = _find(d, f.get("key"))
-    d["items"].remove(i)
-    return f"remove {_title(i)}"
+    k = str(f.get("part") or "").strip().lower()
+    gone = [x for x in d["items"] if part(x) == k]
+    if not gone:
+        raise StockError("That item is not in the list any more: reload the page")
+    d["items"] = [x for x in d["items"] if part(x) != k]
+    return f"remove {_title(gone[0])}"
 
 
 def _op_location(d, f):

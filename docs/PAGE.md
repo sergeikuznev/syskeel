@@ -1070,18 +1070,17 @@ so two robots see the same drawer. **Start a stock list** makes it.
   you get one, or click the number to type it. Too many to count? Write `>10`, `>50`
   or whatever fits.
   When the pile gets small, press **−** and type what is left.
-- **Where.** A label such as `A2` that you also write on the box. Click it to see
-  everything in there. **Locations** lists the labels and what each one is.
+- **Where.** A label such as `A2` that you also write on the box; the *Where* filter shows one box. **Locations** lists the labels and what each one is.
   No label means it is *With me*.
 - **Whose it is.** *Mine*, or who lends it: a club, a lab. Pick or write your own.
 - **Not at my place.** A tick on a location, e.g. `Uni` for the club room. It covers `Uni C3` too.
 - **Mine | Borrowed | At Uni.** These tabs appear with the first borrowed part or the first such location.
   *Borrowed* is what is in your boxes and has to go back; under it, what is on the project.
-- **Moving.** Press **Edit** and pick another place in *Where it is*, then how many (empty: all). Two of five from
-  `Uni` to your box `A1`: the count goes down there and up here. No labelled boxes? Pick *With me*.
+- **Several places.** Half with you, half at home? It stays one part: press **Edit**, then **+ Place**, and write how many
+  are in each. The list shows the places under each other and the total. Moving some is changing the numbers.
 - **Which part in the BOM.** Pick what it is in this project, or write its part number. The BOM then counts it, and
   its **Price** goes to that row: always if the row has none, and also when you type a new price here.
-- **Warn below.** Shown next to the count (*min 10*) on the items that have one. An item under its limit, or at 0, is listed in **Running low**.
+- **Warn below.** Shown next to the count (*min 10*) on the items that have one. An item under its limit in all its places together, or at 0, is listed in **Running low**.
 - **Fasteners.** Every type and thread on a line, with a tile for each size you have: the length, the count and
   the box. Red means it is running low. Click a tile to edit it.
 - **Paste a list** fills it fast, one item per line: `M3x12 socket >20`, `INA240A1 2 C1`. The last number
@@ -1089,7 +1088,7 @@ so two robots see the same drawer. **Start a stock list** makes it.
   It knows the screw words socket, button, pan, countersunk, hex, and the drive: `M3x35 pan cross >20`.
   A line such as `# Sensors` sets the category for the lines under it; the table under
   the text also has a menu for each. Items
-  already in the list get the new count.
+  already in the list get the new count, or one more place.
 
 Search (⌘K) finds stock from any page. Changes are committed in the workshop
 folder and not pushed.

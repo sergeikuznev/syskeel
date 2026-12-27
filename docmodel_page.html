@@ -302,6 +302,7 @@ tr.row:hover td,
 .ebtn{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:7px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);cursor:pointer;white-space:nowrap}
 .ebtn.on{background:var(--accent);color:#fff}.dtool .act{white-space:nowrap}.hintbar{padding:7px 18px;background:var(--accent-soft);color:var(--accent);font-size:12.5px;border-bottom:1px solid var(--hair);display:flex;gap:10px;align-items:center}
 .money{display:flex;gap:8px}.fld .money .csel{flex:none;width:78px;min-width:78px}.money input{flex:1;min-width:0}
+.stab tr.more td:not([rowspan]){border-bottom:0;padding-bottom:0}.plrow{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:6px}#stpl.one [data-plrm]{visibility:hidden}
 .stsz{margin-left:4px;color:var(--ink)}.stlow{margin-left:10px;font-size:12px;color:var(--muted)}.stab tr.slow .stlow{color:var(--warn-ink,var(--warn))}
 .stab{width:100%;border-collapse:collapse;font-size:13px}.stab th,.stab td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--hair);vertical-align:middle}
 .stab th{color:var(--faint);font-size:11.5px;font-weight:600}.stab tr.gone td{color:var(--faint);text-decoration:line-through}.stab td.acts{text-align:right;white-space:nowrap}
@@ -408,7 +409,7 @@ const VIEWS = [
                ["faults", "Faults (FDIR)", null, () => M.faults.length], ["decisions", "Decisions", null, () => M.decisions.length],
                ["budget", "Power & checks", null, () => (M.gaps || []).filter(g => g.kind === "power" || g.kind === "electrical").length || ""], ["bom", "BOM", null, () => (M.bom?.rows || []).length]]],
   ["Project", [["issues", "Issues", null, () => (M.issues || []).filter(i => i.state === "open").length || ""], ["docs", "Docs", null, () => (M.docs || []).length],
-               ["media", "Media", null, () => (M.media || []).length], ...(SERVED ? [["stock", "Stock", null, () => STOCK && STOCK.found ? STOCK.items.length : ""]] : [])]],
+               ["media", "Media", null, () => (M.media || []).length], ...(SERVED ? [["stock", "Stock", null, () => STOCK && STOCK.found ? stCount(STOCK.items) : ""]] : [])]],
 ];
 let view = "overview", focus = null, selected = null, editing = SERVED, pend = null;
 function chrome() {
@@ -2021,7 +2022,7 @@ function combo(x, options, picked = () => {}) {
 document.addEventListener("focusin", ev => { const x = ev.target; if (!x.matches?.("input[data-dl]") || x.dataset.combo) return; x.dataset.combo = "1"; x.autocomplete = "off";
   combo(x, () => [...(document.getElementById(x.dataset.dl)?.options || [])].map(o => ({v: o.value})), () => x.dispatchEvent(new CustomEvent("input", {bubbles: true, detail: "picked"}))); });
 const bomPicks = () => (M.bom?.rows || []).filter(r => ["part", "extra"].includes(r.kind)).map(r => ({v: (r.values || {}).part_number || r.item, sub: `needs ${r.qty}`, r}));
-const stockPicks = () => { const seen = new Set(); return ((STOCK && STOCK.items) || []).map(i => ({v: i.part_number || stTitle(i), sub: `${i.part_number && i.part_number !== i.name ? stTitle(i) + " · " : ""}${i.qty} in stock`, i})).filter(o => !seen.has(o.v) && seen.add(o.v)); };
+const stockPicks = () => { const seen = new Set(); return ((STOCK && STOCK.items) || []).map(i => ({v: i.part_number || stTitle(i), sub: `${i.part_number && i.part_number !== i.name ? stTitle(i) + " · " : ""}${stTotal(stPiles(stPart(i)))} in stock`, i})).filter(o => !seen.has(o.v) && seen.add(o.v)); };
 const STCAT_OF = {Compute: "Boards", Sensing: "Sensors", Actuation: "Actuators", Power: "Power", Comms: "Boards", Interconnect: "Connectors", Safety: "Power"};
 const portLabel = (path, q) => `${short(`${path}.${q.name}`)} · ${q.meaning || q.type}`;
 function typeOpts(v) {
@@ -2092,14 +2093,13 @@ function formSpec(kind, d) {
       (sub && sub.reqs ? `<div class="dsub">${sub.reqs} requirement(s) use ${H(sub.prefix)}-, so the prefix cannot change (IDs never change).</div>` : ""), extra: sub ? {orig: sub.prefix} : {}, narrow: true};
     case "stock_create": return {title: "Start a stock list", sub: "One list for every project in the folder you pick. SysKeel makes a <span class=\"mono\">workshop</span> folder there, with its own git history.", html:
       fld("folder", "Folder", "Every project inside it sees the same stock.", sel("folder", (STOCK.folders || []).map(x => [x, x]), (STOCK.folders || [])[1] || (STOCK.folders || [])[0])), narrow: true};
-    case "stock_item": { const i = d.key ? STOCK.items.find(x => stKey(x) === d.key) : null, v = k => i ? i[k] : d[k] || "";
+    case "stock_item": { const ps = d.key ? stPiles(d.key) : [], i = ps[0] || null, v = k => i ? i[k] : d[k] || "";
       return {title: i ? stTitle(i) : "Add to stock", sub: "", html:
       `<div class="two">${fld("name", "What", "", inp("name", v("name"), "Socket head screw"))}${fld("size", "Size", "", inp("size", v("size"), "M3x12"))}</div>` +
       fld("part_number", "Which part in the BOM", `The BOM of ${H(M.name || "this project")} then knows you have it and takes its price. Not in the list: write its part number, or leave it empty.`, `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}" placeholder="pick…">`) +
-      `<div class="two">${fld("qty", "How many", "A number, or >10 for more than 10.", inp("qty", v("qty"), "7 or >10"))}${fld("low", "Warn below", "Optional.", inp("low", v("low"), "10"))}</div>` +
-      fld("category", "Category", "", `<input name="category" value="${H(v("category"))}" placeholder="Fasteners" data-dl="stcats"><datalist id="stcats">${stCats().map(c => `<option value="${H(c)}">`).join("")}</datalist>`) +
+      `<div class="two">${fld("category", "Category", "", `<input name="category" value="${H(v("category"))}" placeholder="Fasteners" data-dl="stcats"><datalist id="stcats">${stCats().map(c => `<option value="${H(c)}">`).join("")}</datalist>`)}${fld("low", "Warn below", "", inp("low", v("low"), "optional, e.g. 10"))}</div>` +
       fld("owner", "Whose it is", "Yours, or a club or lab that lends it. Pick or write your own.", `<input name="owner" class="combo" autocomplete="off" value="${H(v("owner") || MINE)}">`) +
-      `<div class="two">${fld("location", "Where it is", i ? "Pick another place to move it." : "With me, or the label on the box.", `<input name="location" class="combo" autocomplete="off" value="${H(v("location") || "With me")}">`)}<div id="stmv" style="display:none">${fld("move", "How many to move", "Empty: all of them.", inp("move", "", i ? `all ${i.qty}` : ""))}</div></div>` +
+      `<div class="fld"><label>Where and how many</label><div class="hint">A line for each place. With me, or the label on the box; a number, or >10 for more than 10.</div><div id="stpl">${(ps.length ? ps : [{location: d.location || "", qty: d.qty || ""}]).map(plRow).join("")}</div><button class="act" type="button" id="stpladd">+ Place</button></div>` +
       `<details class="fld" ${["link", "price", "notes"].some(v) ? "open" : ""}><summary class="dsub">Link, price, notes</summary>${fld("link", "Link", "", inp("link", v("link")))}${fld("price", "Price", "", moneyInp("price", v("price")))}${fld("notes", "Notes", "", inp("notes", v("notes")))}</details>`,
       extra: i ? {orig: d.key} : {}}; }
     case "stock_paste": return {title: "Paste a list", sub: `One item per line: what it is, how many, and a label at the end if it is somewhere else than the rest. Pick another category in the table that appears below, or write # Sensors above the lines it is for.`, wide: true, html:
@@ -2425,7 +2425,7 @@ function searchIndex() {
   M.faults.forEach(f => add("fault", f.id, f.failure || "", after("faults", () => showFault(f.id))));
   M.decisions.forEach(d => add("decision", `${d.num} ${d.title}`, d.status, () => { dtab = "All"; go("decisions"); setTimeout(() => document.getElementById("d" + d.num)?.scrollIntoView({behavior: "smooth"}), 300); }));
   (M.issues || []).forEach(i => add("issue", `#${i.number} ${i.title}`, `${(ST[i.status] || [i.status])[0]} · ${i.labels.filter(l => !l.startsWith("status: ")).join(", ")}`, after("issues", () => showIssue(i.number))));
-  ((STOCK && STOCK.items) || []).forEach(i => add("stock", stTitle(i), [`have ${i.qty}`, i.location && "in " + i.location, i.part_number].filter(Boolean).join(" · "), () => { stq = stTitle(i).toLowerCase(); stTab = "all"; stCat = stLoc = stOwn = ""; go("stock"); }));
+  ((STOCK && STOCK.items) || []).filter((i, n, a) => a.findIndex(x => stPart(x) === stPart(i)) === n).forEach(i => add("stock", stTitle(i), [`have ${stTotal(stPiles(stPart(i)))}`, stPiles(stPart(i)).map(x => x.location).filter(Boolean).join(", "), i.part_number].filter(Boolean).join(" · "), () => { stq = stTitle(i).toLowerCase(); stTab = "all"; stCat = stLoc = stOwn = ""; go("stock"); }));
   (M.docs || []).forEach((d, k) => add("doc", d.title, d.file, () => { curDoc = k; go("docs"); }));
   return out;
 }
@@ -2489,11 +2489,12 @@ function openForm(kind, data = {}) {
     $("#steps").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches("[data-st]")) { ev.preventDefault(); addStep(); } });
   }
   const stHas = x => STOCK.items.find(i => stKey(i) === stKey({...x, owner: ($("#stpown").value.trim() || MINE).toLowerCase() === "mine" ? "" : $("#stpown").value}));
+  const stSame = x => STOCK.items.find(i => stPart(i) === stPart({...x, owner: ($("#stpown").value.trim() || MINE).toLowerCase() === "mine" ? "" : $("#stpown").value}));
   if (kind === "stock_paste") stCatOf = {};
   if ($("#stpaste")) $("#stprev").addEventListener("change", ev => { const x = ev.target; if (x.dataset.pcat !== undefined) stCatOf[x.dataset.pcat] = x.value; });
   if ($("#stpaste")) $("#stploc").oninput = $("#stpaste").oninput = () => { const p = stPlaced(stParse($("#stpaste").value), $("#stploc").value);
     $("#stprev").innerHTML = p.length ? `<table class="stab"><tr><th>What</th><th>Size</th><th>How many</th><th>Where</th><th>Category</th><th></th></tr>${p.map(x => x.error ? `<tr><td colspan="6" style="color:var(--crit-ink)">${H(x.line)} — ${H(x.error)}</td></tr>`
-      : `<tr><td>${H(x.name)}</td><td class="mono">${H(x.size)}</td><td class="mono">${H(x.qty)}</td><td>${x.location ? `<span class="mono">${H(x.location)}</span>` : `<span class="dsub">With me</span>`}</td><td>${stHas(x) ? H(stHas(x).category) : `<select data-pcat="${H(x.line)}">${[...new Set([...stCats(), x.category])].map(c => `<option ${c === x.category ? "selected" : ""}>${H(c)}</option>`).join("")}</select>`}</td><td class="dsub">${stHas(x) ? "updates the count" : "new"}</td></tr>`).join("")}</table>` : ""; };
+      : `<tr><td>${H(x.name)}</td><td class="mono">${H(x.size)}</td><td class="mono">${H(x.qty)}</td><td>${x.location ? `<span class="mono">${H(x.location)}</span>` : `<span class="dsub">With me</span>`}</td><td>${stSame(x) ? H(stSame(x).category) : `<select data-pcat="${H(x.line)}">${[...new Set([...stCats(), x.category])].map(c => `<option ${c === x.category ? "selected" : ""}>${H(c)}</option>`).join("")}</select>`}</td><td class="dsub">${stHas(x) ? "updates the count" : stSame(x) ? "one more place" : "new"}</td></tr>`).join("")}</table>` : ""; };
   // dependent fields
   const fv = $("#fv");
   const drawFv = () => { if (!fv) return; const fieldv = frm.field.value, r = reqById[data.rid], dec = M.decisions.find(x => x.num === data.num);
@@ -2520,8 +2521,10 @@ function openForm(kind, data = {}) {
     $("#prows").querySelectorAll(".prow:not(.phead)").forEach(x => x.remove()); $("#prows").insertAdjacentHTML("beforeend", (t.ports || []).map(q => prow(q, false, "")).join("")); };
   if (kind === "stock_item") combo(frm.part_number, bomPicks, ({r}) => { const v = r.values || {}, set = (n, t) => { if (t && !frm[n].value.trim()) frm[n].value = t; };
     set("name", r.item.replace(/\s+module$/i, "")); set("category", STCAT_OF[r.category]); set("link", v.link); const pr = parsePrice(v.unit_cost, M.bom?.currency || "MYR"); if (pr && !frm.price.value.trim()) { frm.price.value = pr.n; frm.price_cur.value = pr.cur; } });
-  if (kind === "stock_item") { const was = (data.key ? frm.location.value : "").toLowerCase(), mv = () => { const on = was && frm.location.value.trim() && frm.location.value.trim().toLowerCase() !== was && frm.qty.value.trim() !== "0"; $("#stmv").style.display = on ? "" : "none"; if (!on) frm.move.value = ""; };
-    combo(frm.location, () => [{v: "With me", sub: "no box label"}, ...STOCK.locations.map(x => ({v: x.code, sub: x.about}))], mv); frm.location.addEventListener("input", mv); }
+  if (kind === "stock_item") { const box = $("#stpl"), wire = x => combo(x.querySelector("[data-pl]"), () => [{v: "With me", sub: "no box label"}, ...STOCK.locations.map(l => ({v: l.code, sub: l.about}))].filter(o => ![...box.querySelectorAll("[data-pl]")].some(p => p !== x.querySelector("[data-pl]") && p.value.trim().toLowerCase() === o.v.toLowerCase())));
+    const one = () => box.classList.toggle("one", box.children.length === 1); [...box.children].forEach(wire); one();
+    $("#stpladd").onclick = () => { box.insertAdjacentHTML("beforeend", plRow({location: " ", qty: ""})); const x = box.lastElementChild; x.querySelector("[data-pl]").value = ""; wire(x); one(); x.querySelector("[data-pl]").focus(); };
+    box.addEventListener("click", ev => { const b = ev.target.closest("[data-plrm]"); if (b) { b.closest(".plrow").remove(); one(); } }); }
   if (kind === "stock_paste") combo(frm.location, () => [{v: "With me", sub: "no box label"}, ...STOCK.locations.map(x => ({v: x.code, sub: x.about}))], () => $("#stpaste").oninput());
   if (kind === "stock_item" || kind === "stock_paste") combo(frm.owner, () => [MINE, ...owners()].map(v => ({v})), () => { if ($("#stpaste")) $("#stpaste").oninput(); });
   if (kind === "bom_row") combo(frm.part_number, stockPicks);
@@ -2637,10 +2640,11 @@ function openForm(kind, data = {}) {
   $("#fgo").onclick = async () => {
     try { $("#fgo").disabled = true; $("#fmsg").textContent = "Saving…";
       const body = collect();
-      if (kind.startsWith("stock_")) { let op2 = {stock_create: "create", stock_item: "item", stock_paste: "many", stock_location: "location"}[kind], b2 = body;
+      if (kind.startsWith("stock_")) { let op2 = {stock_create: "create", stock_item: "part", stock_paste: "many", stock_location: "location"}[kind], b2 = body;
         if (kind === "stock_paste") { const p = stPlaced(stParse(body.text), body.location); if (p.some(x => x.error)) throw new Error("Fix the lines in red first"); b2 = {items: p.map(x => ({...x, owner: body.owner}))}; }
-        if (kind === "stock_item") body.price = moneyOf(body, "price");
-        const old = kind === "stock_item" && body.orig ? STOCK.items.find(x => stKey(x) === body.orig) : null; await stDo(op2, b2); m.remove();
+        if (kind === "stock_item") { body.price = moneyOf(body, "price"); body.places = [...document.querySelectorAll("#stpl .plrow")].map(x => ({location: x.querySelector("[data-pl]").value.trim(), qty: x.querySelector("[data-pc]").value.trim()})).filter(x => x.location || x.qty);
+          const bad = body.places.find(x => !x.location || !x.qty); if (bad) throw new Error(bad.location ? `How many ${/^with me$/i.test(bad.location) ? "are with you" : `in ${bad.location}`}?` : "Write where they are, or With me"); }
+        const old = kind === "stock_item" && body.orig ? stPiles(body.orig)[0] : null; await stDo(op2, b2); m.remove();
         if (kind === "stock_item") await stockPrice(body.name, body.size, body.price, !(old && sameMoney(old.price, body.price))); return; }
       if (kind === "bom_got") { await bomTake(body); m.remove(); return; }
       if (kind === "bom_back") { await bomBack(body); m.remove(); return; }
@@ -2749,6 +2753,7 @@ async function bomGot(r, who, by) {  // `by` more (or fewer) of that owner's on 
 // whose a part is: empty is yours, else a club or a lab that lends it
 const MINE = "Mine", owners = () => [...new Set(["Engineering club", ...((STOCK && STOCK.items) || []).map(i => i.owner), ...(M.bom?.rows || []).flatMap(r => Object.keys(r.borrowed || {}))].filter(Boolean))];
 const onProject = r => { const got = bomNeed(r).got, out = {}; let left = got; Object.entries(r.borrowed || {}).forEach(([k, n]) => { const c = Math.min(left, n); if (c) out[k] = c; left -= c; }); return left ? {"": left, ...out} : out; };  // {owner: how many}, "" is yours
+const plRow = i => `<div class="plrow"><input data-pl autocomplete="off" value="${H(i.location || "With me")}" placeholder="where"><input data-pc autocomplete="off" value="${H(i.qty)}" placeholder="7 or >10"><button class="act dz" type="button" data-plrm title="Not there any more">✕</button></div>`;  // one place of a part, in its form
 const itemSay = i => `${stTitle(i)}${i.part_number && pnKey(i.part_number) !== pnKey(i.name) ? ` (${i.part_number})` : ""} · ${i.qty} ${i.location ? `in ${i.location}` : "with me"}${i.owner ? `, from ${i.owner}` : ""}`;
 async function bomTake(f) {  // the form behind "Got it": the piece you picked leaves the stock and goes on the project
   const r = M.bom.rows[+f.row], need = bomNeed(r), n = +f.n, left = need.need - need.got;
@@ -2823,7 +2828,7 @@ function bomPage() {
     return `<input class="bcell" data-row="${i}" data-k="${k}" data-orig="${H(raw)}" value="${H(raw)}" placeholder="${k === "unit_cost" && i === 0 ? "e.g. ¥20" : ""}" ${k === "qty" ? 'inputmode="decimal" style="width:60px"' : ""}>`; };
   const priceInp = (r, i) => { const raw = (r.values || {}).unit_cost ?? "", pr = parsePrice(raw, base), cur = pr ? pr.cur : base;
     return `<span class="pcell"><select class="bcur" data-row="${i}" title="Currency of this price">${Object.entries(CUR).map(([k2, c2]) => `<option value="${k2}"${k2 === cur ? " selected" : ""}>${c2.sym.trim()}</option>`).join("")}</select><input class="bcell" data-row="${i}" data-k="unit_cost" data-orig="${H(raw)}" value="${pr ? H(String(pr.n)) : ""}" inputmode="decimal" placeholder="${i === 0 ? "price" : ""}"></span>`; };
-  const statusCell = (r, i) => { const n = bomNeed(r); if (!n) return ""; const loc = [...new Set(n.items.map(x => [x.location || (x.owner ? "with me" : ""), x.owner && `from ${x.owner}`].filter(Boolean).join(", ")).filter(Boolean))].join(" · ");
+  const statusCell = (r, i) => { const n = bomNeed(r); if (!n) return ""; const loc = [...new Set(n.items.map(x => [x.location || (x.owner || n.items.length > 1 ? "with me" : ""), x.owner && `from ${x.owner}`].filter(Boolean).join(", ")).filter(Boolean))].join(" · ");
     return `<div class="bst">${n.got || !n.stock && !n.buy ? `<span class="${n.got === n.need ? "ok" : ""}" title="On the project already">Got ${n.got}${n.got ? `<small>${H(lentSay(r).replace(/^ \(|\)$/g, ""))}</small>` : ""}</span>${SERVED && n.got ? `<button class="act undo" data-bback="${i}" title="Not on the project after all: show Buy again">Undo</button>` : ""}` : ""}${n.stock ? `<span class="in">In stock ${n.stock}${loc ? ` <small>${H(loc)}</small>` : ""}</span>` : ""}${n.buy ? `<span class="buy">Buy ${n.buy}</span>` : ""}${SERVED && n.got < n.need ? `<button class="act" data-form="bom_got" data-row="${M.bom.rows.indexOf(r)}" title="Pick which one from stock, or say it is on the project already">Got it</button>` : ""}</div>`; };
   const inPlace = (r, k) => SERVED && !bomEdit && !bomBuy && (r.kind === "part" || r.kind === "extra") && (["qty", "part_number", "manufacturer", "supplier", "unit_cost", ...(M.bom?.columns || [])].includes(k));
   const cell = (r, c, k, i) => inPlace(r, k) ? `<span class="pcell bc" data-bc="${k}" data-row="${i}" title="Click to change">${cell1(r, c, k, i) || "&nbsp;"}</span>` : cell1(r, c, k, i);
@@ -2931,7 +2936,13 @@ const stCats = () => [...new Set([...ST_CATS, ...((STOCK && STOCK.items) || []).
 const stTitle = i => [i.name, i.size].filter(Boolean).join(" ");
 const stKey = i => [i.name, i.size, i.location, i.owner].map(x => String(x || "").trim().toLowerCase()).join("|");
 const stMany = i => i.qty.startsWith(">");
-const stIsLow = i => !stMany(i) && (+i.qty === 0 || (i.low && +i.qty < +i.low));
+// one part can be in several places: STOCK.items has a pile for each, stPart is what they share
+const stPart = i => [i.name, i.size, i.owner].map(x => String(x || "").trim().toLowerCase()).join("|");
+const stPiles = k => STOCK.items.filter(i => stPart(i) === k).sort((a, b) => a.location.localeCompare(b.location, undefined, {numeric: true}));
+const stTotal = ps => `${ps.some(stMany) ? ">" : ""}${ps.reduce((n, i) => n + (parseInt(i.qty.replace(">", "")) || 0), 0)}`;
+const stCount = xs => new Set(xs.map(stPart)).size;
+const stPlace = i => i.location || "With me";
+const stIsLow = i => { const ps = stPiles(stPart(i)); if (ps.some(stMany)) return false; const n = +stTotal(ps); return n === 0 || !!i.low && n < +i.low; };  // all the places together
 const M_SIZE = /^M(\d+(?:\.\d+)?)(?:\s*[x×*]\s*(\d+(?:\.\d+)?)(?:\s*[x×*]\s*(\d+(?:\.\d+)?))?(?:mm)?)?$/i;
 async function loadStock() { try { const r = await fetch("api/stock", {cache: "no-store"}), d = await r.json(); STOCK = r.ok ? d : {error: d.error || "not loaded"}; } catch (e) { return; }
   chrome(); if (view === "stock" && !document.querySelector(".modal") && !document.querySelector("#main .pin")) stockPage(); if (view === "bom" && !bomEdit && !document.querySelector(".modal") && !document.querySelector("#main .pin")) bomPage(); }
@@ -2958,10 +2969,10 @@ function stParse(text) {
   return out;
 }
 function stGrid() {  // fasteners by type and thread: one tile for each size you have, nothing for the ones you do not
-  const fs = STOCK.items.map(i => ({i, m: i.size.match(M_SIZE)})).filter(x => x.m); if (!fs.length) return `<div class="empty">No fasteners yet. Items with a size like M3 or M3x12 show up here.</div>`;
+  const fs = STOCK.items.filter((i, n, a) => a.findIndex(x => stPart(x) === stPart(i)) === n).map(i => ({i, m: i.size.match(M_SIZE)})).filter(x => x.m); if (!fs.length) return `<div class="empty">No fasteners yet. Items with a size like M3 or M3x12 show up here.</div>`;
   const by = (xs, f) => { const g = new Map(); xs.forEach(x => { const k = f(x); g.has(k) ? g.get(k).push(x) : g.set(k, [x]); }); return [...g.values()]; }, scr = x => /screw|bolt/i.test(x.i.name) ? 0 : 1;
-  const tile = ({i, m}) => { const len = [m[2], m[3]].filter(Boolean).join(" × "), at = [i.location, i.owner && (i.location ? "" : `from ${i.owner}`)].filter(Boolean).join("");
-    return `<button class="ftile ${stIsLow(i) ? "low" : ""}" data-form="stock_item" data-key="${H(stKey(i))}" title="${H(itemSay(i))}. Click to edit">${len ? `<span class="fl">${len} mm</span>` : ""}<b>${H(i.qty)}</b>${at ? `<span class="fl">${H(at)}</span>` : ""}</button>`; };
+  const tile = ({i, m}) => { const len = [m[2], m[3]].filter(Boolean).join(" × "), ps = stPiles(stPart(i)), at = ps.length > 1 ? ps.map(x => `${stPlace(x)} ${x.qty}`) : [i.location].filter(Boolean); if (i.owner) at.push(`from ${i.owner}`);
+    return `<button class="ftile ${stIsLow(i) ? "low" : ""}" data-form="stock_item" data-key="${H(stPart(i))}" title="${H(ps.map(itemSay).join("\n"))}. Click to edit">${len ? `<span class="fl">${len} mm</span>` : ""}<b>${H(stTotal(ps))}</b>${at.map(t => `<span class="fl">${H(t)}</span>`).join("")}</button>`; };
   const kinds = by(fs, x => x.i.name.toLowerCase()).sort((a, b) => scr(a[0]) - scr(b[0]) || a[0].i.name.localeCompare(b[0].i.name));
   return `<div class="panel"><table class="stab fgrid">${kinds.map(k => by(k, x => +x.m[1]).sort((a, b) => a[0].m[1] - b[0].m[1]).map((t, n, all) =>
     `<tr class="${n < all.length - 1 ? "more" : ""}"><td class="fk">${n ? "" : H(t[0].i.name)}</td><td class="mono ft">M${t[0].m[1]}</td><td><div class="ftiles">${t.sort((a, b) => (a.m[2] || 0) - (b.m[2] || 0) || (a.m[3] || 0) - (b.m[3] || 0)).map(tile).join("")}</div></td></tr>`).join("")).join("")}</table></div>`;
@@ -2978,16 +2989,18 @@ function stockPage() {
   const whose = lends.length > 0;  // the column: only when something is not yours
   const mine = all.filter(i => !i.owner), lent = all.filter(i => i.owner && !away(i) && i.qty !== "0"), far = all.filter(away);
   const onRover = (M.bom?.rows || []).filter(r => bomNeed(r)).flatMap(r => Object.entries(onProject(r)).filter(([k]) => k).map(([k, n]) => `${n} × ${r.item}${lends.length > 1 ? ` (${k})` : ""}`));
-  const TABS = [["all", "All", all.length], ...(lends.length || roots.length || onRover.length ? [["mine", "Mine", mine.length], ["lent", "Borrowed", lent.length]] : []), ...(roots.length ? [["far", roots.length === 1 ? `At ${roots[0]}` : "Elsewhere", far.length]] : []), ["low", "Running low", low.length], ["grid", "Fasteners", scr.length], ["loc", "Locations", STOCK.locations.length]];
+  const TABS = [["all", "All", stCount(all)], ...(lends.length || roots.length || onRover.length ? [["mine", "Mine", stCount(mine)], ["lent", "Borrowed", stCount(lent)]] : []), ...(roots.length ? [["far", roots.length === 1 ? `At ${roots[0]}` : "Elsewhere", stCount(far)]] : []), ["low", "Running low", stCount(low)], ["grid", "Fasteners", stCount(scr)], ["loc", "Locations", STOCK.locations.length]];
   if (!TABS.some(t => t[0] === stTab)) stTab = "all";
   const vis = ({low, mine, lent, far}[stTab] || all).filter(i => (!stCat || i.category === stCat) && (!stLoc || i.location.toLowerCase() === stLoc.toLowerCase()) && (!stOwn || stTab === "mine" || i.owner === stOwn) && hit(i));
   const nat = (a, b) => a.localeCompare(b, undefined, {numeric: true}), ord = c => { const k = ST_CATS.indexOf(c); return k < 0 ? 99 : k; };
-  vis.sort((a, b) => ord(a.category) - ord(b.category) || nat(a.category, b.category) || nat(a.name, b.name) || nat(a.size, b.size) || nat(a.location, b.location));
-  const row = i => { const k = H(stKey(i)); return `<tr class="${stIsLow(i) ? "slow" : ""}"><td>${H(i.name)}${i.size ? ` <span class="mono stsz">${H(i.size)}</span>` : ""}${i.part_number && i.part_number !== i.name ? ` <span class="dsub mono">${H(i.part_number)}</span>` : ""}${i.notes ? `<div class="dsub" style="margin:0">${H(i.notes)}</div>` : ""}</td>
-      <td class="sq"><button class="act" data-sq="-1" data-key="${k}" ${i.qty === "0" ? "disabled" : ""} title="${stMany(i) ? "Not so many any more: count them" : "Used one"}">−</button><span class="pcell ib" data-sqe="${k}" title="Click to type the number">${H(i.qty)}</span><button class="act" data-sq="1" data-key="${k}" ${stMany(i) ? "disabled" : ""} title="Got one more">+</button>${i.low ? `<span class="stlow" title="Running low below ${H(i.low)}">min ${H(i.low)}</span>` : ""}</td>
-      <td>${i.location ? `<span title="${H(about[i.location.toLowerCase()] || "")}">${H(i.location)}</span>` : `<span class="dsub">With me</span>`}</td>${whose ? `<td>${i.owner ? H(i.owner) : `<span class="dsub">${MINE}</span>`}</td>` : ""}
-      <td class="acts">${i.link ? `<a href="${H(i.link)}" target="_blank" class="dsub">link ↗</a> ` : ""}<button class="act" data-form="stock_item" data-key="${k}" title="Every field, and moving it to another place">Edit</button> <button class="act dz" data-sdel="${k}">Delete</button></td></tr>`; };
-  const table = () => vis.length ? `<div class="panel"><table class="stab"><tr><th>What</th><th>How many</th><th>Where</th>${whose ? "<th>Whose</th>" : ""}<th></th></tr>${vis.map((i, n) => `${n === 0 || vis[n - 1].category !== i.category ? `<tr class="scat"><td colspan="${whose ? 5 : 4}">${H(i.category)}</td></tr>` : ""}${row(i)}`).join("")}</table></div>`
+  vis.sort((a, b) => ord(a.category) - ord(b.category) || nat(a.category, b.category) || nat(a.name, b.name) || nat(a.size, b.size) || nat(a.owner, b.owner) || nat(a.location, b.location));
+  const pile = (i, first) => { const k = H(stKey(i)); return `<td class="sq"><button class="act" data-sq="-1" data-key="${k}" ${i.qty === "0" ? "disabled" : ""} title="${stMany(i) ? "Not so many any more: count them" : "Used one"}">−</button><span class="pcell ib" data-sqe="${k}" title="Click to type the number">${H(i.qty)}</span><button class="act" data-sq="1" data-key="${k}" ${stMany(i) ? "disabled" : ""} title="Got one more">+</button>${first && i.low ? `<span class="stlow" title="Running low below ${H(i.low)}, all places together">min ${H(i.low)}</span>` : ""}</td>
+      <td>${i.location ? `<span title="${H(about[i.location.toLowerCase()] || "")}">${H(i.location)}</span>` : `<span class="dsub">With me</span>`}</td>`; };
+  const row = ps => { const i = ps[0], n = ps.length, k = H(stPart(i)), rs = n > 1 ? ` rowspan="${n}"` : "", cls = stIsLow(i) ? "slow" : "";  // one part: its places under each other
+    return `<tr class="${cls}${n > 1 ? " more" : ""}"><td${rs}>${H(i.name)}${i.size ? ` <span class="mono stsz">${H(i.size)}</span>` : ""}${i.part_number && i.part_number !== i.name ? ` <span class="dsub mono">${H(i.part_number)}</span>` : ""}${n > 1 ? `<div class="dsub" style="margin:0">${H(stTotal(ps))} in all</div>` : ""}${i.notes ? `<div class="dsub" style="margin:0">${H(i.notes)}</div>` : ""}</td>${pile(i, true)}${whose ? `<td${rs}>${i.owner ? H(i.owner) : `<span class="dsub">${MINE}</span>`}</td>` : ""}
+      <td class="acts"${rs}>${i.link ? `<a href="${H(i.link)}" target="_blank" class="dsub">link ↗</a> ` : ""}<button class="act" data-form="stock_item" data-key="${k}" title="Every field, and its places">Edit</button> <button class="act dz" data-sdel="${k}">Delete</button></td></tr>${ps.slice(1).map((x, m) => `<tr class="${cls}${m < n - 2 ? " more" : ""}">${pile(x)}</tr>`).join("")}`; };
+  const parts = [...vis.reduce((g, i) => { const k = stPart(i); g.has(k) ? g.get(k).push(i) : g.set(k, [i]); return g; }, new Map()).values()];
+  const table = () => vis.length ? `<div class="panel"><table class="stab"><tr><th>What</th><th>How many</th><th>Where</th>${whose ? "<th>Whose</th>" : ""}<th></th></tr>${parts.map((ps, n) => `${n === 0 || parts[n - 1][0].category !== ps[0].category ? `<tr class="scat"><td colspan="${whose ? 5 : 4}">${H(ps[0].category)}</td></tr>` : ""}${row(ps)}`).join("")}</table></div>`
     : `<div class="empty">${!all.length ? `Nothing in stock yet.<br><br><button class="ebtn" data-form="stock_paste">Paste a list</button> is the fastest way to fill it.` : stTab === "low" && !low.length ? "Nothing is running low." : stTab === "lent" && !lent.length ? "Nothing borrowed in your boxes." : "Nothing matches."}</div>`;
   const places = () => `<div class="panel">${STOCK.locations.length ? `<table class="stab"><tr><th>Label</th><th>What it is</th><th>Items</th><th></th></tr>${STOCK.locations.slice().sort((a, b) => nat(a.code, b.code)).map(x => { const n = all.filter(i => i.location.toLowerCase() === x.code.toLowerCase());
       return `<tr><td><span class="xref mono" data-sloc="${H(x.code)}"><b>${H(x.code)}</b></span></td><td>${H(x.about)}${x.away ? `${x.about ? " · " : ""}<span class="dsub">not at my place</span>` : ""}</td><td>${n.length}<span class="dsub"> ${H(n.slice(0, 4).map(stTitle).join(", "))}${n.length > 4 ? "…" : ""}</span></td><td class="acts"><button class="act" data-form="stock_location" data-code="${H(x.code)}">Edit</button> <button class="act dz" data-slocdel="${H(x.code)}">Delete</button></td></tr>`; }).join("")}</table>` : `<div class="dsub">No locations yet. A label you type on an item appears here by itself.</div>`}</div>`;
@@ -3011,7 +3024,7 @@ function stockPage() {
     x.onclick = ev => ev.stopPropagation(); x.onkeydown = ev => { if (ev.key === "Enter") end(true); if (ev.key === "Escape") { ev.stopPropagation(); end(false); } }; x.onblur = () => end(true); };
   on("[data-sqe]", (d, e) => { if (!e.querySelector("input")) type(d.sqe, e); });
   on("[data-sq]", (d, e) => { const i = byKey(d.key); if (!i) return; if (stMany(i)) return type(d.key, e.parentElement.querySelector("[data-sqe]")); stTry("qty", {key: d.key, qty: String(Math.max(0, +i.qty + +d.sq))}); });
-  on("[data-sdel]", d => { const i = byKey(d.sdel); if (i) confirmBox(`Remove ${stTitle(i)} from the stock?`, () => stTry("delete", {key: d.sdel}), "Remove"); });
+  on("[data-sdel]", d => { const ps = stPiles(d.sdel); if (ps.length) confirmBox(`Remove ${stTitle(ps[0])} from the stock?${ps.length > 1 ? ` It goes from every place: ${ps.map(stPlace).join(", ")}.` : ""}`, () => stTry("delete", {part: d.sdel}), "Remove"); });
   on("[data-slocdel]", d => stTry("location_delete", {code: d.slocdel}));
 }
 function setupPage() {
