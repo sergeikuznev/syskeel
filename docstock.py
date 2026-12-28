@@ -119,13 +119,40 @@ def place(s):
     return s.upper() if re.fullmatch(r"[A-Za-z]{1,2}-?\d{1,3}", s) else s
 
 
-def qty_of(v):
-    """'7' stays 7, '>10' and '10+' are '>10'."""
+UNITS = {"kg": 1000, "g": 1, "L": 1000, "ml": 1}
+
+
+def unit(q):
+    m = re.search(r"[a-z]+$", str(q or ""), re.I)
+    return m[0] if m else ""
+
+
+def _num(q):
+    return float(re.sub(r"[^\d.]", "", q) or 0)
+
+
+def _plus(a, b):
+    """Two amounts together: 2 and 3, >20 and 5, 500 g and 1 kg."""
+    ua, ub = unit(a), unit(b)
+    u = ua if UNITS.get(ua, 0) >= UNITS.get(ub, 0) else ub
+    if bool(ua) != bool(ub) or ua and (ua in ("L", "ml")) != (ub in ("L", "ml")):
+        raise StockError(f"{a} and {b} can't be added up: use the same unit")
+    n = sum(_num(q) * UNITS.get(unit(q), 1) for q in (a, b)) / UNITS.get(u, 1)
+    return (">" if ">" in a + b else "") + f"{round(n, 3):.15g}" + (f" {u}" if u else "")
+
+
+def qty_of(v, was=""):
+    """'7' stays 7, '>10' and '10+' are '>10', '2.5kg' is '2.5 kg'. was: the amount before, whose unit a bare number keeps."""
     s = str(v or "").strip().replace(" ", "")
+    if unit(was) and re.fullmatch(r">?\d+(\.\d+)?\+?", s):
+        s = s.rstrip("+") + unit(was) if not s.endswith("+") else ">" + s[:-1] + unit(was)
+    m = re.fullmatch(r"(>?)(\d+(?:\.\d+)?)(kg|g|ml|l)", s, re.I)
+    if m:
+        return f"{m[1]}{float(m[2]):.15g} " + ("L" if m[3].lower() == "l" else m[3].lower())
     if re.fullmatch(r">\d+|\d+\+", s):
         return ">" + str(int(s.strip(">+")))
     if not re.fullmatch(r"\d+", s):
-        raise StockError("Quantity: a number, or >10 for more than 10")
+        raise StockError("Quantity: a number, >10 for more than 10, or a weight such as 2.5 kg")
     return str(int(s))
 
 
@@ -140,9 +167,10 @@ def _clean(f):
     if i["location"].lower() == "with me":
         i["location"] = ""
     if i["low"]:
-        if not re.fullmatch(r"\d+", i["low"]):
+        m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:kg|g|ml|l)?", i["low"], re.I)
+        if not m:
             raise StockError("Low limit: a number")
-        i["low"] = str(int(i["low"])) if int(i["low"]) else ""
+        i["low"] = f"{float(m[1]):.15g}" if float(m[1]) else ""
     return i
 
 
@@ -213,10 +241,10 @@ def _op_part(d, f):
     places, orig = f.get("places") or [], str(f.get("orig") or "").strip().lower()
     if not places:
         raise StockError("Where is it? One place at least")
-    new = []
-    for x in places:
+    new, was = [], next((str(x.get("qty")).strip() for x in places if unit(str(x.get("qty")).strip())), "")
+    for x in places:  # 3 kg here and 2 there: both in kg
         try:
-            new.append(_clean({**f, "location": x.get("location"), "qty": x.get("qty")}))
+            new.append(_clean({**f, "location": x.get("location"), "qty": qty_of(x.get("qty") or "0", was)}))
         except StockError as e:
             raise StockError(f"{x.get('location') or 'With me'}: {e}" if str(e).startswith("Quantity") else str(e))
     seen = set()
@@ -244,8 +272,7 @@ def _op_many(d, f):
             notes[part(r)] = r["notes"]
         same = next((y for y in rows if key(y) == key(r)), None)
         if same:  # the same line twice in one list: counted together
-            many = same["qty"].startswith(">") or r["qty"].startswith(">")
-            same["qty"] = (">" if many else "") + str(int(same["qty"].strip(">")) + int(r["qty"].strip(">")))
+            same["qty"] = _plus(same["qty"], r["qty"])
         else:
             rows.append(r)
     if not rows:
@@ -269,7 +296,7 @@ def _op_many(d, f):
 
 def _op_qty(d, f):
     i = _find(d, f.get("key"))
-    old, i["qty"] = i["qty"], qty_of(f.get("qty"))
+    old, i["qty"] = i["qty"], qty_of(f.get("qty"), i["qty"])
     return f"{_title(i)}: {old} to {i['qty']}"
 
 
