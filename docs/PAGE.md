@@ -1091,7 +1091,7 @@ so two robots see the same drawer. **Start a stock list** makes it.
   is the count. *Where is all this* is the place of every line, except a line that ends with its own label.
   A size goes to *Size* by itself: `M3x12`, or a length in mm, cm or m, `Heat shrink 8.8mm 5` (1m is kept as 1000 mm). `Fine sand 3kg` is 3 kg of it, `Wire red 12AWG 2m` is 2 m of size 12 AWG, `Solder 100g 2` is two packs of 100 g. It knows the screw words socket, button, pan, countersunk, hex, and the drive: `M3x35 pan cross >20`.
   A line such as `# Sensors` sets the category for the lines under it. Otherwise it is guessed, first from your own categories and parts; the table under
-  the text also has a field for each, to pick or write one, and one for **Notes**. Items
+  the text also has a field for each, to pick or write one, one for **Notes**, and one for whose that line is, when it differs from *Whose is all this*. Items
   already in the list get the new count, or one more place. The same line twice is counted together.
 
 Search (⌘K) finds stock from any page. Changes are committed in the workshop
