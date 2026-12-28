@@ -1074,7 +1074,7 @@ so two robots see the same drawer. **Start a stock list** makes it.
   No label means it is *With me*.
 - **Where a box is now.** In **Locations**, say that `T3` is *With me* or at `Home`. Everything in it goes along: the list
   shows `T3 Home`, and the *Where* filter on `Home` or *With me* finds its parts. You took the box with you? Change it there once.
-- **Whose it is.** *Personal*, or who lends it: a club, a lab. Pick or write your own.
+- **Whose it is.** *Personal*, or who lends it: a club, a lab. Pick or write your own. The same part of two owners is one row, with a line for each.
 - **Not at my place.** A tick on a location, e.g. `Uni` for the club room. It covers `Uni C3` too.
 - **Personal | Borrowed | At Uni.** These tabs appear with the first borrowed part or the first such location.
   *Borrowed* is what is in your boxes and has to go back; under it, what is on the project.
