@@ -238,29 +238,39 @@ def _op_item(d, f):
 
 
 def _op_part(d, f):
-    """A part with all its places: [{location, qty}, ...]. What the form says replaces what was there."""
+    """A part with all its places: [{location, qty, owner}, ...]. What the form says replaces what was there;
+    a place given to another owner joins what that owner has of it."""
     places, orig = f.get("places") or [], str(f.get("orig") or "").strip().lower()
     if not places:
         raise StockError("Where is it? One place at least")
     new, was = [], next((str(x.get("qty")).strip() for x in places if unit(str(x.get("qty")).strip())), "")
     for x in places:  # 3 kg here and 2 there: both in kg
         try:
-            new.append(_clean({**f, "location": x.get("location"), "qty": qty_of(x.get("qty") or "0", was)}))
+            new.append(_clean({**f, "location": x.get("location"), "qty": qty_of(x.get("qty") or "0", was), "owner": x.get("owner", f.get("owner", ""))}))
         except StockError as e:
             raise StockError(f"{x.get('location') or 'With me'}: {e}" if str(e).startswith("Quantity") else str(e))
     seen = set()
     for i in new:
-        if i["location"].lower() in seen:
+        if key(i) in seen:
             raise StockError(f"{i['location'] or 'With me'} is there twice: put them together")
-        seen.add(i["location"].lower())
+        seen.add(key(i))
     old = [x for x in d["items"] if part(x) == orig] if orig else []
     if orig and not old:
         raise StockError("That item is not in the list any more: reload the page")
-    if part(new[0]) != orig and any(part(x) == part(new[0]) for x in d["items"]):
+    renamed = not old or key({**old[0], "location": "", "owner": ""}) != key({**new[0], "location": "", "owner": ""})
+    if renamed and any(part(x) == part(i) and part(x) != orig for x in d["items"] for i in new):
         raise StockError(f"{_title(new[0])} is in the list already: add the place there, with Edit")
-    d["items"] = [x for x in d["items"] if not any(x is o for o in old)] + new
+    d["items"] = [x for x in d["items"] if not any(x is o for o in old)]
     for i in new:
+        have = [x for x in d["items"] if part(x) == part(i)]
+        there = next((x for x in have if key(x) == key(i)), None)
         i["location"] = _know(d, i["location"])
+        if there:
+            there["qty"] = _plus(there["qty"], i["qty"])
+            continue
+        if have:
+            i.update({k: have[0][k] for k in SHARED})
+        d["items"].append(i)
     return f"{'edit' if orig else 'add'} {_title(new[0])}"
 
 
