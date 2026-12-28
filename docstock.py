@@ -237,9 +237,11 @@ def _op_part(d, f):
 
 def _op_many(d, f):
     """A pasted list: new items are added, ones already there get the new count."""
-    rows = []
+    rows, notes = [], {}
     for x in f.get("items") or []:
         r = _clean(x)
+        if "notes" in x:  # written in the preview: it is for the part, whatever its places
+            notes[part(r)] = r["notes"]
         same = next((y for y in rows if key(y) == key(r)), None)
         if same:  # the same line twice in one list: counted together
             many = same["qty"].startswith(">") or r["qty"].startswith(">")
@@ -260,6 +262,8 @@ def _op_many(d, f):
                 r.update({k: same[k] for k in SHARED})
             d["items"].append(r)
             added += 1
+    for i in d["items"]:
+        i["notes"] = notes.get(part(i), i["notes"])
     return ", ".join(x for x in (f"add {added} item{'s' if added != 1 else ''}" if added else "", f"update {len(rows) - added}" if len(rows) > added else "") if x)
 
 
