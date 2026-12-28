@@ -119,7 +119,8 @@ def place(s):
     return s.upper() if re.fullmatch(r"[A-Za-z]{1,2}-?\d{1,3}", s) else s
 
 
-UNITS = {"kg": 1000, "g": 1, "L": 1000, "ml": 1}
+UNITS = {"kg": 1000, "g": 1, "L": 1000, "ml": 1, "m": 1}
+KIND = {"kg": "weight", "g": "weight", "L": "volume", "ml": "volume", "m": "length"}
 
 
 def unit(q):
@@ -135,7 +136,7 @@ def _plus(a, b):
     """Two amounts together: 2 and 3, >20 and 5, 500 g and 1 kg."""
     ua, ub = unit(a), unit(b)
     u = ua if UNITS.get(ua, 0) >= UNITS.get(ub, 0) else ub
-    if bool(ua) != bool(ub) or ua and (ua in ("L", "ml")) != (ub in ("L", "ml")):
+    if KIND.get(ua) != KIND.get(ub):
         raise StockError(f"{a} and {b} can't be added up: use the same unit")
     n = sum(_num(q) * UNITS.get(unit(q), 1) for q in (a, b)) / UNITS.get(u, 1)
     return (">" if ">" in a + b else "") + f"{round(n, 3):.15g}" + (f" {u}" if u else "")
@@ -146,13 +147,13 @@ def qty_of(v, was=""):
     s = str(v or "").strip().replace(" ", "")
     if unit(was) and re.fullmatch(r">?\d+(\.\d+)?\+?", s):
         s = s.rstrip("+") + unit(was) if not s.endswith("+") else ">" + s[:-1] + unit(was)
-    m = re.fullmatch(r"(>?)(\d+(?:\.\d+)?)(kg|g|ml|l)", s, re.I)
+    m = re.fullmatch(r"(>?)(\d+(?:\.\d+)?)(kg|g|ml|l|m)", s, re.I)
     if m:
         return f"{m[1]}{float(m[2]):.15g} " + ("L" if m[3].lower() == "l" else m[3].lower())
     if re.fullmatch(r">\d+|\d+\+", s):
         return ">" + str(int(s.strip(">+")))
     if not re.fullmatch(r"\d+", s):
-        raise StockError("Quantity: a number, >10 for more than 10, or a weight such as 2.5 kg")
+        raise StockError("Quantity: a number, >10 for more than 10, or an amount such as 2.5 kg or 3 m")
     return str(int(s))
 
 
@@ -167,7 +168,7 @@ def _clean(f):
     if i["location"].lower() == "with me":
         i["location"] = ""
     if i["low"]:
-        m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:kg|g|ml|l)?", i["low"], re.I)
+        m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:kg|g|ml|l|m)?", i["low"], re.I)
         if not m:
             raise StockError("Low limit: a number")
         i["low"] = f"{float(m[1]):.15g}" if float(m[1]) else ""
