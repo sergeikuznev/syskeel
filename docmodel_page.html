@@ -331,7 +331,7 @@ aside:not(.open){display:none}aside.open{position:fixed;inset:0;width:auto;z-ind
 details.rail>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;flex-wrap:wrap}details.rail>summary::-webkit-details-marker{display:none}details.rail>summary::before{content:'▸';color:var(--faint);font-size:11px}details.rail[open]>summary::before{content:'▾'}details.rail[open]>summary{margin-bottom:10px}details.rail .rn{font-weight:600}details.rail .rs{font-size:13px}details.rail .meter.sm{width:120px;height:5px;margin:0;display:inline-block}details.rail .rc{margin-left:auto}details.rail{padding:10px 18px}
 .sq{white-space:nowrap}.sq .act{padding:0 8px}.sq .pcell{min-width:34px;text-align:center;font-weight:600;margin:0 4px}.slow .sq .pcell{color:var(--crit-ink)}.scat td{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);padding-top:16px}
 .fgrid td{padding:10px 8px}.fgrid tr:last-child td{border-bottom:0}.fgrid tr.more td{border-bottom:0;padding-bottom:0}.fgrid .fk{width:1%;white-space:nowrap;padding-right:28px}.fgrid .ft{width:1%;padding-right:20px;color:var(--muted)}
-.ftiles{display:flex;flex-wrap:wrap;gap:8px}.ftile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:66px;min-height:48px;padding:6px 10px;font:inherit;color:var(--ink);background:var(--sunk);border:1px solid var(--hair);border-radius:6px;cursor:pointer}.ftile:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--hair))}.ftile b{font-size:14px;font-weight:600}.ftile .fl{font-size:11.5px;color:var(--muted)}.ftile.low b{color:var(--crit-ink)}
+.ftiles{display:flex;flex-wrap:wrap;gap:8px}.ftile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:66px;min-height:48px;padding:6px 10px;font:inherit;color:var(--ink);background:var(--sunk);border:1px solid var(--hair);border-radius:6px;cursor:pointer}.ftile:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--hair))}.ftile b{font-size:14px;font-weight:600}.ftile .wcol{display:flex;align-self:stretch;height:5px;margin:1px 0 3px;border-radius:3px;overflow:hidden;outline:1px solid color-mix(in srgb,var(--ink) 38%,transparent)}.ftile .wcol i{flex:1}.ftile .fl{font-size:11.5px;color:var(--muted)}.ftile.low b{color:var(--crit-ink)}
 .tot{font-size:15px;margin:4px 0}.tot b{font-size:22px}
 .pcell.ib{display:inline-block;padding:0 4px}
 </style></head><body>
@@ -3045,6 +3045,19 @@ function stGrid() {  // fasteners by type and thread: one tile for each size you
   return `<div class="panel"><table class="stab fgrid">${kinds.map(k => by(k, x => +x.m[1]).sort((a, b) => a[0].m[1] - b[0].m[1]).map((t, n, all) =>
     `<tr class="${n < all.length - 1 ? "more" : ""}"><td class="fk">${n ? "" : H(t[0].i.name)}</td><td class="mono ft">M${t[0].m[1]}</td><td><div class="ftiles">${t.sort((a, b) => (a.m[2] || 0) - (b.m[2] || 0) || (a.m[3] || 0) - (b.m[3] || 0)).map(tile).join("")}</div></td></tr>`).join("")).join("")}</table></div>`;
 }
+const WIRE_COL = {red: "#e5484d", black: "#16181b", blue: "#3b82f6", green: "#30a46c", yellow: "#f5d90a", orange: "#f76b15", white: "#f5f5f5", brown: "#8b5a2b", purple: "#8e4ec6", violet: "#8e4ec6", grey: "#8b8d98", gray: "#8b8d98", pink: "#ec6fb0"};
+const stWires = () => STOCK.items.filter((i, n, a) => i.category === "Wire" && a.findIndex(x => stPart(x) === stPart(i)) === n);
+function stWireGrid() {  // wires by gauge, the thickest first: a tile for each colour. Cables without a gauge come after them
+  const ws = stWires().map(i => { const cols = i.name.toLowerCase().split(/[^a-z]+/).filter(w => WIRE_COL[w]), g = i.size.match(/^(\d+)(\/0)? AWG(?:, (.+))?$/);
+    return {i, cols, g: g ? (g[2] ? -g[1] : +g[1]) : null, rest: g ? g[3] || "" : i.size, kind: i.name.split(/\s+/).filter(w => !w.toLowerCase().split(/[^a-z]+/).filter(Boolean).every(c => WIRE_COL[c])).join(" ") || "Wire"}; });
+  const by = (xs, f) => { const m = new Map(); xs.forEach(x => { const k = f(x); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); }); return [...m.values()]; }, rank = x => { const n = Object.keys(WIRE_COL).indexOf(x.cols[0]); return n < 0 ? 99 : n; };
+  const tile = ({i, cols, rest}) => { const ps = stPiles(stPart(i)), at = ps.length > 1 ? ps.map(x => `${stPlace(x)} ${x.qty}`) : [i.location].filter(Boolean); if (i.owner) at.push(`from ${i.owner}`);
+    return `<button class="ftile ${stIsLow(i) ? "low" : ""}" data-form="stock_item" data-key="${H(stPart(i))}" title="${H(ps.map(itemSay).join("\n"))}. Click to edit">${cols.length ? `<span class="wcol">${cols.map(c => `<i style="background:${WIRE_COL[c]}"></i>`).join("")}</span><span class="fl">${H(cols.join(" / "))}</span>` : ""}${rest ? `<span class="fl">${H(rest)}</span>` : ""}<b>${H(stTotal(ps))}</b>${at.map(t => `<span class="fl">${H(t)}</span>`).join("")}</button>`; };
+  const kinds = by(ws, x => x.kind.toLowerCase()).sort((a, b) => (a.some(x => x.g !== null) ? 0 : 1) - (b.some(x => x.g !== null) ? 0 : 1) || a[0].kind.localeCompare(b[0].kind));
+  return `<div class="panel"><table class="stab fgrid">${kinds.map(k => by(k, x => x.g).sort((a, b) => (a[0].g ?? 999) - (b[0].g ?? 999)).map((t, n, all) =>
+    `<tr class="${n < all.length - 1 ? "more" : ""}"><td class="fk">${n ? "" : H(k[0].kind)}</td><td class="mono ft" style="white-space:nowrap">${t[0].g === null ? "" : H(t[0].i.size.split(",")[0])}</td><td><div class="ftiles">${t.sort((a, b) => rank(a) - rank(b) || a.rest.localeCompare(b.rest, undefined, {numeric: true})).map(tile).join("")}</div></td></tr>`).join("")).join("")}</table></div>`;
+}
+const stNoFilter = () => ["grid", "wires", "loc"].includes(stTab);  // tabs without the category and place menus
 function stockPage() {
   if (!STOCK) { page(`<h2>Stock</h2><p class="lead">Loading…</p>`); return loadStock(); }
   if (STOCK.error) return page(`<h2>Stock</h2><div class="empty">${H(STOCK.error)}</div>`);
@@ -3057,7 +3070,7 @@ function stockPage() {
   const whose = lends.length > 0;  // the column: only when something is not yours
   const mine = all.filter(i => !i.owner), lent = all.filter(i => i.owner && !away(i) && !stNone(i)), far = all.filter(away);
   const onRover = (M.bom?.rows || []).filter(r => bomNeed(r)).flatMap(r => Object.entries(onProject(r)).filter(([k]) => k).map(([k, n]) => `${n} × ${r.item}${lends.length > 1 ? ` (${k})` : ""}`));
-  const TABS = [["all", "All", stCount(all)], ...(lends.length || roots.length || onRover.length ? [["mine", MINE, stCount(mine)], ["lent", "Borrowed", stCount(lent)]] : []), ...(roots.length ? [["far", roots.length === 1 ? `At ${roots[0]}` : "Elsewhere", stCount(far)]] : []), ["low", "Running low", stCount(low)], ["grid", "Fasteners", stCount(scr)], ["loc", "Locations", STOCK.locations.length]];
+  const TABS = [["all", "All", stCount(all)], ...(lends.length || roots.length || onRover.length ? [["mine", MINE, stCount(mine)], ["lent", "Borrowed", stCount(lent)]] : []), ...(roots.length ? [["far", roots.length === 1 ? `At ${roots[0]}` : "Elsewhere", stCount(far)]] : []), ["low", "Running low", stCount(low)], ["grid", "Fasteners", stCount(scr)], ...(stWires().length ? [["wires", "Wires", stWires().length]] : []), ["loc", "Locations", STOCK.locations.length]];
   if (!TABS.some(t => t[0] === stTab)) stTab = "all";
   const vis = ({low, mine, lent, far}[stTab] || all).filter(i => (!stCat || i.category === stCat) && (!stLoc || stIn(i.location, stLoc)) && (!stOwn || stTab === "mine" || i.owner === stOwn) && hit(i));
   const nat = (a, b) => a.localeCompare(b, undefined, {numeric: true}), ord = c => { const k = ST_CATS.indexOf(c); return k < 0 ? 99 : k; };
@@ -3078,16 +3091,16 @@ function stockPage() {
     <p class="lead">What is in the workshop, shared by all your projects.</p>
     <input id="stq" class="isearch" placeholder="Search: m3x12, ina240, A2…" value="${H(stq)}">
     <div class="ifbar"><div class="itabs">${TABS.map(([x, l, n]) => `<button class="itab ${x === stTab ? "on" : ""}" data-stt="${x}">${l} <span class="cnt">${n}</span></button>`).join("")}</div><span style="flex:1"></span>
-      ${stTab !== "grid" && stTab !== "loc" ? `<label class="dd">Category<select id="stc"><option value="">all</option>${[...new Set(all.map(i => i.category))].sort((a, b) => ord(a) - ord(b)).map(c => `<option ${c === stCat ? "selected" : ""}>${H(c)}</option>`).join("")}</select></label>
+      ${!stNoFilter() ? `<label class="dd">Category<select id="stc"><option value="">all</option>${[...new Set(all.map(i => i.category))].sort((a, b) => ord(a) - ord(b)).map(c => `<option ${c === stCat ? "selected" : ""}>${H(c)}</option>`).join("")}</select></label>
       <label class="dd">Where<select id="stl"><option value="">anywhere</option>${["With me", ...STOCK.locations.map(x => x.code).sort(nat)].map(c => `<option ${c.toLowerCase() === stLoc.toLowerCase() ? "selected" : ""}>${H(c)}</option>`).join("")}</select></label>${lends.length > 1 && stTab !== "mine" ? `<label class="dd">Whose<select id="sto"><option value="">all</option>${lends.map(o => `<option ${o === stOwn ? "selected" : ""}>${H(o)}</option>`).join("")}</select></label>` : ""}` : ""}</div>
-    ${stTab === "grid" ? stGrid() : stTab === "loc" ? places() : table()}
+    ${stTab === "grid" ? stGrid() : stTab === "wires" ? stWireGrid() : stTab === "loc" ? places() : table()}
     ${stTab === "lent" && onRover.length ? `<div class="dsub" style="margin-top:10px">Also borrowed, on ${H(M.name || "the project")} now: ${H(onRover.join(", "))}. <span class="xref" data-gobom>Open the BOM</span></div>` : ""}`);
   const on = (s, f) => document.querySelectorAll("#main " + s).forEach(e => e.onclick = ev => { ev.stopPropagation(); f(e.dataset, e); }), byKey = k => STOCK.items.find(i => stKey(i) === k);
-  $("#stq").oninput = e => { stq = e.target.value.toLowerCase(); if (stTab === "grid" || stTab === "loc") stTab = "all"; const p = e.target.selectionStart; stockPage(); $("#stq").focus(); $("#stq").setSelectionRange(p, p); };
+  $("#stq").oninput = e => { stq = e.target.value.toLowerCase(); if (stNoFilter()) stTab = "all"; const p = e.target.selectionStart; stockPage(); $("#stq").focus(); $("#stq").setSelectionRange(p, p); };
   if ($("#sto")) $("#sto").onchange = e => { stOwn = e.target.value; stockPage(); };
   if ($("#stc")) $("#stc").onchange = e => { stCat = e.target.value; stockPage(); }; if ($("#stl")) $("#stl").onchange = e => { stLoc = e.target.value; stockPage(); };
   on("[data-gobom]", () => go("bom"));
-  on("[data-stt]", d => { stTab = d.stt; if (stTab === "grid" || stTab === "loc") stq = ""; stockPage(); });
+  on("[data-stt]", d => { stTab = d.stt; if (stNoFilter()) stq = ""; stockPage(); });
   on("[data-sloc]", d => { stTab = "all"; stLoc = d.sloc; stCat = stOwn = stq = ""; stockPage(); });
   const type = (k, span) => { const i = byKey(k); if (!i) return; span.innerHTML = `<input class="pin" style="min-width:52px;width:${stUnit(i) ? 74 : 52}px" value="${stMany(i) ? "" : H(i.qty)}" placeholder="${H(i.qty)}">`; const x = span.firstChild; x.focus(); x.select(); let done = false;
     const end = save => { if (done) return; done = true; const v = x.value.trim(); if (save && v && v !== i.qty) stTry("qty", {key: k, qty: v}); else stockPage(); };
