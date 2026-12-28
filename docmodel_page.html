@@ -2203,7 +2203,8 @@ function formSpec(kind, d) {
     case "bom_back": { const r = M.bom.rows[+d.row], on = onProject(r), its = inStock(r).filter(i => on[i.owner || ""]), who = Object.keys(on), one = !its.length && who.length === 1;
       return {title: `Undo: ${r.item}`, sub: `${bomNeed(r).got} on the project now.`, narrow: true, html:
       (one ? "" : fld("src", "Where does it go?", "", `<select name="src"><option value="">pick…</option>${its.map(i => `<option value="${H(stKey(i))}">Back in stock: ${H(itemSay(i))}</option>`).join("")}${who.map(o => `<option value="${H("none:" + o)}">Off the project, not into stock${who.length > 1 || o ? `: ${H(o || "personal")}` : ""}</option>`).join("")}</select>`)) +
-      fld("n", "How many", "", `<input name="n" inputmode="numeric" value="${who.length > 1 ? 1 : bomNeed(r).got}">`), extra: one ? {row: d.row, src: "none:" + who[0]} : {row: d.row}}; }
+      fld("n", "How many", "", `<input name="n" inputmode="numeric" value="${who.length > 1 ? 1 : bomNeed(r).got}">`) +
+      (its.some(i => onlyLinked(r, i)) ? `<div class="fld"><label><input type="checkbox" name="keep">Keep counting it as ${H(r.item)}</label><div class="hint">Leave this off if it was not the right part: the row says Buy again.</div></div>` : ""), extra: one ? {row: d.row, src: "none:" + who[0]} : {row: d.row}}; }
     case "bom_row": { const r = M.bom.rows[+d.row], v = k => bomRaw(r, k), n = r.parts.length;
       return {title: r.item, sub: n > 1 ? `Saved on all ${n} parts of this row: ${H(r.parts.map(short).join(", "))}.` : `In the model as ${H(placeOf(r.parts[0]))}.`, html:
       `<div class="two">${fld("part_number", "Part name or number", "Pick the same thing from stock or write your own.", `<input name="part_number" class="combo" autocomplete="off" value="${H(v("part_number"))}">`)}${fld("qty", "Quantity", "More than in the model: spares.", inp("qty", v("qty")))}</div>` +
@@ -2762,6 +2763,8 @@ let bomEdit = false, bomBuy = false;  // bomBuy: only what is left to buy, with 
 // the workshop's stock behind a BOM row: the same part number, or a name that says the same ("INA226 module" and "INA226")
 const pnKey = s => String(s || "").toLowerCase().replace(/\bmodules?\b/g, "").replace(/[^a-z0-9.]+/g, "");
 const inStock = r => { const ks = new Set([(r.values || {}).part_number, r.item].map(pnKey).filter(Boolean)); return ((STOCK && STOCK.items) || []).filter(i => [i.part_number, i.name, stTitle(i)].some(x => ks.has(pnKey(x)))); };
+// counted for this row only because someone picked it once: its own name says something else
+const onlyLinked = (r, i) => { const ks = new Set([(r.values || {}).part_number, r.item].map(pnKey).filter(Boolean)); return ks.has(pnKey(i.part_number)) && ![i.name, stTitle(i)].some(x => ks.has(pnKey(x))); };
 function bomNeed(r) {  // of what the project needs: on it already, waiting in stock, still to buy
   if (!["part", "extra"].includes(r.kind) || typeof r.qty !== "number") return null;
   const need = r.qty, got = Math.min(need, r.got || 0), items = inStock(r), have = items.reduce((n, i) => n + (stMany(i) ? Infinity : +i.qty || 0), 0), stock = Math.min(need - got, have);
@@ -2796,7 +2799,8 @@ async function bomBack(f) {  // the way back from "Got it": off the project, int
   const gone = f.src.startsWith("none:"), i = gone ? null : STOCK.items.find(x => stKey(x) === f.src), who = gone ? f.src.slice(5) : i && i.owner || "", on = onProject(r)[who] || 0;
   if (!gone && !i) throw new Error("That item is not in stock any more: reload the page");
   if (n > on) throw new Error(`Only ${on} ${who ? `from ${who}` : "of your own"} on the project`);
-  await bomGot(r, who, -n); if (i && !stMany(i)) await stDo("qty", {key: stKey(i), qty: String((+i.qty || 0) + n)}); if (view === "bom") bomPage();
+  await bomGot(r, who, -n); const back = i && (stMany(i) ? i.qty : String((+i.qty || 0) + n));
+  if (i && onlyLinked(r, i) && !f.keep) await stDo("item", {...i, orig: stKey(i), qty: back, part_number: ""}); else if (i && !stMany(i)) await stDo("qty", {key: stKey(i), qty: back}); if (view === "bom") bomPage();
   toast(gone ? `${n} × ${r.item}: to buy again` : `${n} × ${r.item}: back in stock`); }
 // a price in a form: the currency from the BOM's list, then the number
 const moneyInp = (k, raw) => { const base = M.bom?.currency || "MYR", pr = parsePrice(raw, base);
