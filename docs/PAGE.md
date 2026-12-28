@@ -933,7 +933,7 @@ With a [stock list](#stock), each row gets a **Status**:
 
 ![BOM with stock](images/bom-stock.png)
 
-1. **All | To buy.** *To buy* keeps only what is missing, with the number to buy and its cost: your
+1. **All | To buy**, and **Category** on the right; the total and the files follow what is shown. *To buy* keeps only what is missing, with the number to buy and its cost: your
    shopping list. The Excel, PNG and PDF buttons export what is shown.
 2. **Got**: on the project already. **Undo** takes it off again: the row goes back to *Buy*, or the piece goes back in stock. A piece you had picked by hand is no longer counted for that row, unless you tick *Keep counting it*.
 3. **In stock**, and in which box. **Got it** asks which piece you are taking: check the label and pick it
