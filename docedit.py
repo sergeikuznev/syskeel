@@ -1766,10 +1766,22 @@ def _in_repo(root, path):
     return os.path.realpath(path).startswith(os.path.realpath(root) + os.sep)
 
 
+OWN_PARTS = "docs/model/parts"  # every project has this one, without setting it up
+
+
+def _libs(root, s):
+    """(folders, default): the project's own first, then the ones added on this computer."""
+    own = lib_abs(root, OWN_PARTS)
+    libs = [OWN_PARTS] + [p for p in s["libraries"] if lib_abs(root, p) != own]
+    d = s["default"] if s["default"] in libs and os.path.isdir(lib_abs(root, s["default"])) else OWN_PARTS
+    return libs, d
+
+
 def library_info(root):
     s = load_settings()
     folders = []
-    for p in s["libraries"]:
+    libs, default = _libs(root, s)
+    for p in libs:
         full = lib_abs(root, p)
         temps = []
         if os.path.isdir(full):
@@ -1781,9 +1793,9 @@ def library_info(root):
                                       "attrs": t.get("attrs", {}), "ports": t.get("ports", [])})
                     except (OSError, ValueError):
                         pass
-        folders.append({"path": p, "full": full, "exists": os.path.isdir(full), "in_repo": _in_repo(root, full),
-                        "default": p == s["default"], "templates": temps})
-    return {"folders": folders, "default": s["default"], "settings": settings_path(), "recent": s.get("recent", [])}
+        folders.append({"path": p, "full": full, "exists": os.path.isdir(full), "own": p == OWN_PARTS, "in_repo": _in_repo(root, full),
+                        "default": p == default, "templates": temps})
+    return {"folders": folders, "default": default, "settings": settings_path(), "recent": s.get("recent", [])}
 
 
 def _folder_suggestions(root):
@@ -1824,10 +1836,10 @@ def run_library(op, root, f):
         full = lib_abs(root, p)
         if not os.path.isdir(full):
             writes.append((os.path.join(full, ".keep"), ""))
-        if p not in s["libraries"]:
+        if p not in s["libraries"] and full != lib_abs(root, OWN_PARTS):
             s["libraries"].append(p)
         _recent(s, p)
-        if f.get("default") or not s["default"]:
+        if f.get("default"):
             s["default"] = p
         save_settings()
         notes.append("inside the project: templates there are committed and shared with the team" if _in_repo(root, full)
@@ -1839,23 +1851,22 @@ def run_library(op, root, f):
             raise EditError("no such library folder")
         s["libraries"].remove(p)
         if s["default"] == p:
-            s["default"] = s["libraries"][0] if s["libraries"] else None
+            s["default"] = None
         save_settings()
         return writes, f"forget part library {p} (its files are kept)", notes
     if op == "lib_default":
-        if f.get("path") not in s["libraries"]:
+        if f.get("path") not in _libs(root, s)[0]:
             raise EditError("no such library folder")
         s["default"] = f["path"]
         save_settings()
         return writes, f"default part library {f['path']}", notes
     if op == "template_save":
-        folder = str(f.get("folder") or s["default"] or "").strip()
-        if not folder:
-            raise EditError("Folder is required, e.g. docs/model/parts or ~/robotics/parts")
-        if folder not in s["libraries"]:
+        libs, default = _libs(root, s)
+        folder = str(f.get("folder") or default).strip()
+        if lib_abs(root, folder) == lib_abs(root, OWN_PARTS):
+            folder = OWN_PARTS
+        if folder not in libs:
             s["libraries"].append(folder)
-            if not s["default"]:
-                s["default"] = folder
             notes.append(f"new parts folder {folder}")
         if s.get("recent", [None])[:1] != [folder]:
             _recent(s, folder)

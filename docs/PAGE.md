@@ -213,11 +213,12 @@ The list is saved in `model.toml` as `[[kind]]` rows.
 Reusable parts (an IMU, an encoder, a motor driver, a radio) with their
 details and ports, so you describe each module once and use it in every project.
 
-- **+ Folder** adds a parts folder: type a path, pick one of your recent
+- Every project has its own parts folder, `docs/model/parts`, committed with it.
+  There is nothing to set up.
+- **+ Folder** adds another parts folder: type a path, pick one of your recent
   folders from the list, or **Browse…** to choose it in Finder (Explorer on
   Windows). The dialog opens on the computer running `keel serve`. The folder
-  is created if it does not exist. A folder **inside the project** (e.g. `docs/model/parts`)
-  is committed and shared with the team. A folder **outside** (e.g.
+  is created if it does not exist. A folder **outside** (e.g.
   `~/robotics/parts`, or its own git repo) serves all your projects on this
   computer; it is written but never committed. The folder list and the
   **default** folder are remembered per computer, in
