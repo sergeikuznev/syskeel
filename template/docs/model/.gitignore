@@ -1,0 +1,2 @@
+# the parts library is part of the project, also when the main .gitignore leaves out parts/ (the Python one does)
+!parts/
