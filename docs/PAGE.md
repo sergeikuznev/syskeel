@@ -1066,7 +1066,7 @@ so two robots see the same drawer. **Start a stock list** makes it.
 
 ![Stock](images/stock.png)
 
-- **How many.** A number: **−** when you use one, **+** when
+- **Quantity.** A number: **−** when you use one, **+** when
   you get one, or click the number to type it. Too many to count? Write `>10`, `>50`
   or whatever fits. Sand or glue goes by weight or volume: `3 kg`, `2.5 kg`, `500 g`, `1 L`.
   When the pile gets small, press **−** and type what is left.
@@ -1078,8 +1078,8 @@ so two robots see the same drawer. **Start a stock list** makes it.
 - **Not at my place.** A tick on a location, e.g. `Uni` for the club room. It covers `Uni C3` too.
 - **Personal | Borrowed | At Uni.** These tabs appear with the first borrowed part or the first such location.
   *Borrowed* is what is in your boxes and has to go back; under it, what is on the project.
-- **Several places.** Half with you, half at home? It stays one part: press **Edit**, then **+ Place**, and write how many
-  are in each. The list shows the places under each other and the total. Moving some is changing the numbers.
+- **Several places.** Half with you, half at home? It stays one part: press **Edit**, then **+ Place**, and write the quantity
+  in each. The list shows the places under each other and the total. Moving some is changing the numbers.
 - **Which part in the BOM.** Pick what it is in this project, or write its part number. The BOM then counts it, and
   its **Price** goes to that row: always if the row has none, and also when you type a new price here.
 - **Warn below.** Shown next to the count (*min 10*) on the items that have one. An item under its limit in all its places together, or at 0, is listed in **Running low**.
