@@ -782,7 +782,8 @@ def op_part(cfg, A, f, ctx):
         notes.append(f"connections and links now point to {'.'.join(new_path)}")
     p["doc"] = str(f.get("doc") or "").strip()
     if "attrs" in f:
-        p["attrs"] = _attrs(f.get("attrs"))
+        ref = {k: v for k, v in (p.get("attrs") or {}).items() if k == "kicad_ref"}  # the import's marker, not shown in the form
+        p["attrs"] = {**ref, **_attrs(f.get("attrs"))}
     if "ports" in f:  # a part's own ports (a board or typed part keeps the ports of its type as well)
         mp = ((ctx["model"] or {}).get("parts") or {}).get(f"{tn}.{'.'.join(orig)}") or {}
         inherited = {q["name"] for q in mp.get("ports", []) if not q.get("own") and not q.get("missing")}

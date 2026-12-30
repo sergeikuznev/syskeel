@@ -470,7 +470,8 @@ Step by step:
    what you imported ticked and what you left out unticked (saved in
    `model.toml` under `[kicad]`, so it holds on every computer).
 
-Imported ports and wires are marked (`kicad` in their details). **Importing
+Imported parts, ports and wires are marked in the model file (the page doesn't
+show it). **Importing
 again** after the schematic changed replaces exactly those, so the page
 follows the schematic; details you added to imported ports (voltage,
 current…) are kept.
