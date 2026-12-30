@@ -1486,6 +1486,12 @@ function cadPartFor(name) {
   const hit = n && parts.find(([k, p]) => [rawPath(k), (p.attrs || {}).part_number, p.doc].some(x => x && cadNorm(x) === n));
   return hit ? hit[0] : null;
 }
+function cadChoices(name) {  // the parts to tie a component to, the ones with a similar name first
+  const ws = cadLabel(name).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3 || w.length > 2 && /\d/.test(w) && /[a-z]/.test(w));
+  return Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k, p]) => { const at = p.attrs || {}, t = cadNorm(short(k) + " " + (at.part_number || ""));
+    return {k, say: placeOf(k) + (at.cad && at.cad !== name ? " (already tied)" : ""), n: ws.reduce((s, w) => s + (t.includes(w) ? w.length : 0), 0)}; })
+    .sort((a, b) => b.n - a.n).map(x => [x.k, x.say]);
+}
 function showCadComp(name) { panelAt(() => showCadComp(name), "Cad:" + name);
   openDrawer(`<div class="dsub">3D component</div><div class="dh">${H(cadLabel(name))}</div>
     <p class="dsub" style="margin:0 0 12px">Shown as structure: brackets, lids and plates stay like that, nothing to do. If this is one of the parts in the System view (a board, a motor, a sensor), tie it to that part: clicking it then opens the part's panel, and the part's panel can show it in 3D.</p>
@@ -2333,7 +2339,7 @@ function formSpec(kind, d) {
         `<div class="two">${fld("sub", "Subsystem", "", sel("sub", labs, curSub, "none"))}${fld("prio", "Priority", "", sel("prio", [["must", "must"], ["should", "should"], ["could", "could"]], curPrio, "none"))}</div>` + fields,
         extra: {number: i.number, order: JSON.stringify(secs.map(x => x.h)), pre: at < 0 ? "" : pre.trim()}}; }
     case "cad_tie": return {title: "Tie to part", sub: `<span class="mono">${H(cadLabel(d.cad))}</span><br>Clicking it in 3D then opens this part.`, op: "cad_link", extra: {cad: d.cad},
-      html: fld("path", "Part from the System view", "", sel("path", Object.entries(M.parts).filter(([, p]) => p.depth >= 2).map(([k]) => [k, placeOf(k)]), d.cur || ""))};
+      html: fld("path", "Part from the System view", "", sel("path", cadChoices(d.cad), d.cur || "", "Pick a part…"))};
     case "cad_untie": return {title: "Untie from the part?", sub: `<span class="mono">${H(cadLabel(d.cad))}</span> is shown as structure again; you can tie it to a part later.`, html: "", op: "cad_link", extra: {cad: d.cad, path: ""}};
     case "issue_sub": { const i = (M.issues || []).find(x => x.number === +d.n), labs = LABELS(); const cur = (i.labels.find(l => labs.some(([k]) => k === l.toLowerCase())) || "").toLowerCase();
       return {title: `Subsystem of #${i.number}`, sub: "Swaps the subsystem label on GitHub.", html: `<div class="dsub" style="margin-bottom:12px">${H(i.title)}</div>` + fld("sub", "Subsystem", "", sel("sub", labs, cur)), extra: {number: i.number}, narrow: true}; }
@@ -2662,6 +2668,7 @@ function openForm(kind, data = {}) {
   $("#fgo").onclick = async () => {
     try { $("#fgo").disabled = true; $("#fmsg").textContent = "Saving…";
       const body = collect();
+      if (kind === "cad_tie" && !body.path) throw new Error("Pick a part first");
       if (kind.startsWith("stock_")) { let op2 = {stock_create: "create", stock_item: "part", stock_paste: "many", stock_location: "location"}[kind], b2 = body;
         if (kind === "stock_paste") { const p = stPlaced(stParse(body.text), body.location, body.owner); if (p.some(x => x.error)) throw new Error("Fix the lines in red first"); b2 = {items: p.map(x => ({...x, ...(stNK(x) in stNoteOf ? {notes: stNoteOf[stNK(x)].trim()} : {})}))}; }
         if (kind === "stock_item") { body.price = moneyOf(body, "price"); body.places = [...document.querySelectorAll("#stpl .plrow")].map(x => ({location: x.querySelector("[data-pl]").value.trim(), qty: x.querySelector("[data-pc]").value.trim(), owner: x.querySelector("[data-pw]").value.trim()})).filter(x => x.location || x.qty);
