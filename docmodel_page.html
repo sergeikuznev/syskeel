@@ -2120,7 +2120,7 @@ function formSpec(kind, d) {
     case "stock_location": { const x = STOCK.locations.find(y => y.code === d.code);
       return {title: x ? `Location ${x.code}` : "New location", sub: x ? "Changing the label moves everything in it along." : "A shelf, box or compartment. Write the same label on it.", html:
       fld("code", "Label", "", inp("code", x ? x.code : "", "A2")) + fld("about", "What it is", "Optional.", inp("about", x ? x.about : "", "Blue organiser, 2nd slot")) +
-      (x && stIsPlace(x) ? "" : fld("at", "Where it is now", "For a box: with me, or a place. Leave it empty if this is a place itself.", `<input name="at" class="combo" autocomplete="off" value="${H(x ? x.at || "" : "")}">`)) +
+      (x && stIsPlace(x) ? "" : fld("at", "Where it is now", "For a box: with me, a place, or another box it is in. Leave it empty if this is a place itself.", `<input name="at" class="combo" autocomplete="off" value="${H(x ? x.at || "" : "")}">`)) +
       `<div class="fld"><label><input type="checkbox" name="away" ${x && x.away ? "checked" : ""}>Not at my place</label><div class="hint">A club room or a lab. Its parts get their own tab.</div></div>`, extra: x ? {orig: x.code} : {}, narrow: true}; }
     case "assembly": { const a = asmList().find(x => x.code === d.code);
       return {title: a ? `Edit assembly ${a.code}` : "New assembly", sub: "A physical unit that bolts on and comes off as one, e.g. base, arm, drill. Each one is a tab on the System, Electrical and Power views.", html:
@@ -2985,12 +2985,12 @@ const stPlace = i => i.location || "With me";
 // a box can be somewhere itself: T3 is at Home. stUp: the places a label is in, nearest first
 const stUp = code => { const out = []; for (let c = code; c;) { c = (STOCK.locations.find(l => l.code.toLowerCase() === c.toLowerCase()) || {}).at || ""; if (!c || out.includes(c)) break; out.push(c); } return out; };
 const stIn = (code, at) => [code || "With me", ...stUp(code)].some(c => c.toLowerCase() === at.toLowerCase());
-const stLocSub = l => [l.about, l.at && (l.at === "With me" ? "with me" : `at ${l.at}`)].filter(Boolean).join(" · ");
+const stLocSub = l => [l.about, l.at && (l.at === "With me" ? "with me" : `${stUp(l.at).length ? "in" : "at"} ${l.at}`)].filter(Boolean).join(" · ");
 // a place (Home, Uni) is not in anything: marked as not mine, or named like one, or a box is there. A box is V1, or says where it is
 const stBox = c => /^[a-z]{1,2}-?\d{1,3}$/i.test(c);
 const stIsPlace = l => !l.at && !stBox(l.code) && (l.away || /^(home|uni(versity)?|lab|office|garage|workshop|club)\b/i.test(l.code) || STOCK.locations.some(o => (o.at || "").toLowerCase() === l.code.toLowerCase()));
-// where a box can be: with me or at a place, and what it says already
-const stAts = code => { const me = STOCK.locations.find(l => l.code === code); return [...new Set(["With me", ...STOCK.locations.filter(l => l !== me && stIsPlace(l)).map(l => l.code), me && me.at].filter(Boolean))]; };
+// where a box can be: with me, at a place, in another box with a name (Belt bag; not in what is inside it), and what it says already
+const stAts = code => { const me = STOCK.locations.find(l => l.code === code); return [...new Set(["With me", ...STOCK.locations.filter(l => l !== me && stIsPlace(l)).map(l => l.code), ...STOCK.locations.filter(l => l !== me && !stIsPlace(l) && !stBox(l.code) && !(me && stUp(l.code).some(c => c.toLowerCase() === me.code.toLowerCase()))).map(l => l.code), me && me.at].filter(Boolean))]; };
 const stIsLow = i => { const ps = stPiles(stPart(i)); if (ps.some(stMany)) return false; const n = parseFloat(stTotal(ps)); return n === 0 || !!i.low && n < +i.low; };  // all the places together
 const M_SIZE = /^M(\d+(?:\.\d+)?)(?:\s*[x×*]\s*(\d+(?:\.\d+)?)(?:\s*[x×*]\s*(\d+(?:\.\d+)?))?(?:mm)?)?$/i;
 async function loadStock() { try { const r = await fetch("api/stock", {cache: "no-store"}), d = await r.json(); STOCK = r.ok ? d : {error: d.error || "not loaded"}; } catch (e) { return; }

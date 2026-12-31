@@ -355,7 +355,8 @@ def _op_location(d, f):
             y["at"] = code
     moved = x["at"] != at and (x["code"], x["about"], x["away"]) == (code, about, away)
     x.update({"code": code, "about": about, "away": away, "at": at})
-    return (f"{code} is {'with me' if at == 'With me' else 'at ' + at}" if at else f"{code}: place cleared") if moved else f"edit location {code}"
+    box = any(y["at"] and y["code"].lower() == at.lower() for y in d["locations"])  # another box, not a place
+    return (f"{code} is {'with me' if at == 'With me' else ('in ' if box else 'at ') + at}" if at else f"{code}: place cleared") if moved else f"edit location {code}"
 
 
 def _op_location_delete(d, f):
