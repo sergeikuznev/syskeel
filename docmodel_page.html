@@ -179,7 +179,7 @@ aside h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:va
 .icom{width:100%;min-height:90px;font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--hair);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
 .split{display:inline-flex}.split .btn:first-child{border-radius:7px 0 0 7px;display:inline-flex;gap:6px;align-items:center}.split .btn:last-child{border-radius:0 7px 7px 0;border-left:0}.lab.idea{border-color:var(--accent);color:var(--accent)}
 .state{font-size:11.5px;font-weight:700}.state.open{color:var(--good-ink)}.state.closed{color:var(--faint)}
-.docs{display:grid;grid-template-columns:240px 1fr;gap:24px}.dlist{position:sticky;top:0;align-self:start}
+.docs{display:grid;grid-template-columns:240px 1fr;gap:24px}.dlist{position:sticky;top:0;align-self:start;overflow-y:auto;overscroll-behavior:contain}
 .dlist .g{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin:14px 0 6px}
 .dlist button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:5px 8px;border-radius:6px;cursor:pointer}
 .dlist button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}.dlist button:hover{background:var(--sunk)}
@@ -2765,6 +2765,7 @@ function checklistView(d) {
       try { const r = await post("api/apply/check_delete", {section: b.dataset.ckdel, item: b.dataset.item}); toast(r.message); await refreshModel(); } catch (e) { toast(e.message, true); } }, "Remove"); });
   wire($("#prose"));
 }
+let docListY = 0;
 function docsPage() {
   const ds = M.docs || [];
   if (!ds.length) return page(`<h2>Docs</h2><div class="empty">No Markdown docs found.</div>`);
@@ -2773,6 +2774,8 @@ function docsPage() {
   page(`<div class="docs"><div class="dlist">${groups.map(g => `<div class="g">${H(g)}</div>` + ds.map((x, i) => x.group === g ? `<button class="${i === curDoc ? "on" : ""}" data-doc="${i}">${H(x.title)}</button>` : "").join("")).join("")}
     ${d.toc.length ? `<div class="g">On this page</div><div class="toc">${d.toc.map(t => `<a href="#" data-anchor="${H(t[2])}" class="l${t[0]}">${H(t[1])}</a>`).join("")}</div>` : ""}</div>
     <div><div class="dochead"><span class="dsub mono">${H(d.file)}</span><span class="sp"></span>${SERVED && d.src != null && !d.entries ? `<button class="act" data-form="doc_edit" data-file="${H(d.file)}">Edit</button>${/^docs\/procedures\//.test(d.file) && !/pre_power_checklist\.md$/.test(d.file) ? `<button class="act dz" id="docdel">Delete</button>` : ""}` : ""}</div><div class="prose" id="prose">${d.html}</div></div></div>`);
+  { const l = $("#main .dlist"), sc = $("#main");  // the list scrolls by itself, and keeps its place when another doc is opened
+    const size = () => { if (l.isConnected) l.style.maxHeight = innerWidth <= 900 ? "none" : sc.getBoundingClientRect().bottom - l.getBoundingClientRect().top + "px"; }; size(); if (window.dlOff) dlOff(); const ro = new ResizeObserver(size); ro.observe(sc); sc.addEventListener("scroll", size, {passive: true}); window.dlOff = () => { ro.disconnect(); sc.removeEventListener("scroll", size); }; l.scrollTop = docListY; l.onscroll = () => { docListY = l.scrollTop; }; }
   if ($("#docdel")) $("#docdel").onclick = () => confirmBox(`Delete the procedure "${d.title}"?`, async () => {
     try { const r = await post("api/apply/doc_delete", {file: d.file}); toast(r.message); curDoc = 0; await refreshModel(); } catch (e) { toast(e.message, true); } }, "Delete");
   document.querySelectorAll("[data-doc]").forEach(b => b.onclick = () => { keepScroll(); curDoc = +b.dataset.doc; docsPage(); restoreScroll(); });
