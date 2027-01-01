@@ -816,9 +816,10 @@ function stage() {  // one renderer for the whole session; the page is redrawn o
     const bad = comps.filter(k => k.level).sort((a, b) => (a.level === "crit" ? 0 : 1) - (b.level === "crit" ? 0 : 1));
     if (bad.length) { g.setTransform(dpr, 0, 0, dpr, 0, 0); piv.updateMatrixWorld(); drawFrames(g, bad.map(k => ({label: M.parts[k.part]?.doc || short(k.part), level: k.level, pts: k.pts.map(p => p.clone().applyMatrix4(piv.matrixWorld))})), cam, W, Hh); }
   };
-  const loop = t => { if (S.dead || !S.cv.isConnected) { busy = false; return; } requestAnimationFrame(loop); if (!root || document.hidden || t - last < 32 || performance.now() - scrollAt < 150) return;
+  let cost = 0; const loop = t => { if (S.dead || !S.cv.isConnected) { busy = false; return; } requestAnimationFrame(loop); if (!root || document.hidden || t - last < (performance.now() - scrollAt < 150 && cost > 9 ? 90 : 32)) return;  // it keeps turning while you scroll; only a slow computer gets fewer pictures then
+   
     const r = S.cv.getBoundingClientRect(); if (r.bottom < 0) { last = t; return; } const dt = Math.min(100, t - last); last = t; if (still && !S.again) { if (r.width === W && r.height === Hh) return; } S.again = false;
-    if (!still) yaw += dt / 60000 * Math.PI * 2; draw(t); };
+    if (!still) yaw += dt / 60000 * Math.PI * 2; const t0 = performance.now(); draw(t); cost = cost * .9 + (performance.now() - t0) * .1; };
   S.kick = () => { S.again = true; if (!busy) { busy = true; requestAnimationFrame(loop); } };
   const done = gltf => { const J = gltf.parser.json, as = gltf.parser.associations, n = o => { const a = as.get(o); return a && a.nodes !== undefined ? J.nodes[a.nodes] : null; }, r = gltf.scene, meshes = [];
     r.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(r), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), R = Math.hypot(s.x, s.z) || 1; r.position.sub(c); piv.add(r); r.updateMatrixWorld(true);
@@ -833,10 +834,9 @@ const stageBox = cells => !(M.cad && M.cad.file) ? cells : `<div class="stage" i
 // a picture, not data: it takes the empty space under the shorter column, whatever its height
 const fillBox = () => `<div class="panel lmap" aria-hidden="true"><div class="fd"></div><div class="fs"></div><svg class="fl" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="0" y1="100" x2="100" y2="0"/></svg><div class="fx"></div><div class="fq"></div><div class="fn">${H(M.name)}</div><div class="fb mic">${barcode(M.name + "-overview")}<span>Overview</span></div></div>`;
 document.addEventListener("click", e => { const t = e.target.closest?.("[data-go]"); if (t && !t.onclick) go(t.dataset.go); });
-// while you scroll, the moving pictures wait, so the page itself has the whole frame
-let scrollAt = -1e4, scrollEnd = 0, calm = null; const wake = () => { if (calm) calm.style.pointerEvents = ""; calm = null; document.body.classList.remove("scrolling"); };
+let scrollAt = -1e4, scrollEnd = 0, calm = null; const wake = () => { if (calm) calm.style.pointerEvents = ""; calm = null; };
 document.addEventListener("scroll", e => { scrollAt = performance.now(); clearTimeout(scrollEnd); scrollEnd = setTimeout(wake, 110); if (calm) return; const m = $("#main");  // rows that pass under the mouse do not light up one after the other
-  if (e.target === m && m.firstElementChild) { calm = m.firstElementChild; calm.style.pointerEvents = "none"; } if (view === "overview") document.body.classList.add("scrolling"); }, {capture: true, passive: true});
+  if (e.target === m && m.firstElementChild) { calm = m.firstElementChild; calm.style.pointerEvents = "none"; } }, {capture: true, passive: true});
 addEventListener("pointermove", e => { if (calm && (Math.abs(e.movementX) > 1 || Math.abs(e.movementY) > 1)) wake(); }, {passive: true});
 let STOCK = null;  // the workshop's stock list, loaded after the page (it is not part of the model)
 const VIEWS = [
