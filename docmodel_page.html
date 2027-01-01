@@ -413,7 +413,7 @@ svg .leaf rect,svg .cont>rect,.rosnode .b,.sysnode rect,.elab rect,.addph rect,.
 .hero .inf>.lead{grid-column:1/-1;margin:0 -24px!important;padding:6px 24px;border-top:1px solid var(--hair);background:var(--bg);font-size:12px;min-width:0}
 .hero .h2acts.prow2{margin:0!important;flex-wrap:nowrap;white-space:nowrap}.hero .h2acts .act{height:32px;padding:0 14px!important}
 .hero .strip{display:flex;gap:2px;margin-top:5px}.hero .strip i{height:5px;flex:1;background:var(--c);opacity:.32}.hero .strip i.on{opacity:1}
-.hero .kvs::before{content:"";width:34px;height:34px;align-self:center;background:linear-gradient(var(--tab),var(--tab)) 50% 50%/100% 1px no-repeat,linear-gradient(var(--tab),var(--tab)) 50% 50%/1px 100% no-repeat,radial-gradient(circle,transparent 10px,var(--tab) 10.5px 11.3px,transparent 11.8px)}
+.hero .kvs::before{content:"";width:26px;height:26px;align-self:center;background:var(--tab);clip-path:path("M0 0H8V1.4H1.4V8H0ZM18 0H26V8H24.6V1.4H18ZM26 18V26H18V24.6H24.6V18ZM8 26H0V18H1.4V24.6H8Z")}
 .cell{border-top:0;padding:0 0 12px}.cell>*{margin-left:14px;margin-right:14px}.cell>.mic{margin:0 0 4px;padding:5px 14px;background:var(--c);color:#0a0a0a;font-size:10px!important}.cell .mic b,.cell .mic span{color:#0a0a0a;font-weight:700!important}
 .cell .bar{margin-left:14px;margin-right:14px}.cell::after{content:"↗";position:absolute;right:12px;top:32px;font:500 15px var(--mono);color:var(--faint)}.cell{position:relative}.cell:hover::after{color:#0a0a0a}
 .counters .newbtn{border-left-color:var(--tab)!important}.counter.gap{border-color:var(--hair)!important}
@@ -621,15 +621,7 @@ aside.open{border-left:1px solid #434347!important;box-shadow:-28px 0 56px rgba(
 @media(max-width:900px){.ix{grid-template-columns:1fr}.ix .il{flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--hair);padding:9px 12px}.ix .sn{align-items:center}.ix .lv{flex-direction:row}.ix .ir{border-left:0;border-top:1px solid var(--hair)}.isbar+.stats{grid-template-columns:1fr 1fr}.prose{padding:20px 18px!important}}
 /* the box that fills what is left of the shorter column on Overview */
 .lmap{display:none}@media(min-width:1251px){.ngrid{align-items:stretch!important}.ngrid>div{display:flex!important;flex-direction:column}.ngrid>div:not(:has(.lmap))>.panel:last-child{flex:1}
-.panel.lmap{display:block;flex:1;min-height:90px;position:relative;overflow:hidden;padding:0!important;background:#050506!important;container-type:size}}
-.lmap .fd{position:absolute;inset:0;clip-path:polygon(100% 0,100% 100%,0 100%);background:radial-gradient(circle,#3a3a3d 1px,transparent 1.3px) 0 0/9px 9px,#121214}
-.lmap .fs{position:absolute;inset:0;clip-path:polygon(calc(100% - 92px) 0,100% 0,100% 0,0 100%,0 100%,0 calc(100% - 52px));background:repeating-linear-gradient(90deg,#232326 0 1px,transparent 1px 6px)}
-.lmap svg.fl{position:absolute;inset:0;width:100%;height:100%}.fl line{stroke:#77777a;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.lmap .fq{position:absolute;right:0;top:0;width:26px;height:26px;background:var(--tab);clip-path:polygon(0 0,100% 0,100% 100%)}
-.lmap .fx{position:absolute;left:50%;top:50%;width:21px;height:21px;margin:-10.5px;background:linear-gradient(var(--ink),var(--ink)) 50%/1px 100% no-repeat,linear-gradient(var(--ink),var(--ink)) 50%/100% 1px no-repeat}
-.lmap .fn{position:absolute;left:22px;top:20px;font-family:"SK Archivo"!important;font-stretch:125%;font-weight:800;font-size:clamp(20px,min(5.6cqw,17cqh),44px);line-height:.95;letter-spacing:.01em;text-transform:uppercase;color:var(--ink)}
-.lmap .fb{position:absolute;right:22px;bottom:20px;color:#9a9a95;text-align:right}.lmap .fb svg{display:block;height:clamp(14px,11cqh,34px);width:clamp(90px,24cqw,190px);margin-left:auto}.lmap .fb span{display:block;margin-top:7px}
-@container (max-height:150px){.lmap .fb span{display:none}}
+.panel.lmap{display:block;flex:1;min-height:60px;padding:0!important;background:repeating-linear-gradient(135deg,#242427 0 1px,transparent 1px 14px),var(--surface)!important}}
 /* motion */
 @keyframes up{from{opacity:0;transform:translateY(8px)}}@keyframes side{from{opacity:0;transform:translateX(28px)}}@keyframes grow{from{transform:scaleX(0)}}@keyframes wipe{from{clip-path:inset(0 100% 0 0)}}@keyframes fade{from{opacity:0}}
 #main.enter .hero .blk h2,#main.enter .dtool h2{animation:wipe .26s cubic-bezier(.2,.8,.2,1)}#main.enter .page>:not(.hero):not(.stage),#main.enter .stage .cells{animation:up .24s cubic-bezier(.2,.8,.2,1) backwards}
@@ -832,7 +824,7 @@ function stage() {  // one renderer for the whole session; the page is redrawn o
 }
 const stageBox = cells => !(M.cad && M.cad.file) ? cells : `<div class="stage" id="stage"><div class="stgt"><div class="mic"><span>Model</span><b>${H(M.cad.file.split("/").pop())}</b></div><div class="mic"><span>Size</span><b id="stgsize">${H(STAGE && STAGE.say || "…")}</b></div></div>${cells}</div>`;
 // a picture, not data: it takes the empty space under the shorter column, whatever its height
-const fillBox = () => `<div class="panel lmap" aria-hidden="true"><div class="fd"></div><div class="fs"></div><svg class="fl" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="0" y1="100" x2="100" y2="0"/></svg><div class="fx"></div><div class="fq"></div><div class="fn">${H(M.name)}</div><div class="fb mic">${barcode(M.name + "-overview")}<span>Overview</span></div></div>`;
+const fillBox = () => `<div class="panel lmap" aria-hidden="true"></div>`;
 document.addEventListener("click", e => { const t = e.target.closest?.("[data-go]"); if (t && !t.onclick) go(t.dataset.go); });
 let scrollAt = -1e4, scrollEnd = 0, calm = null; const wake = () => { if (calm) calm.style.pointerEvents = ""; calm = null; };
 document.addEventListener("scroll", e => { scrollAt = performance.now(); clearTimeout(scrollEnd); scrollEnd = setTimeout(wake, 110); if (calm) return; const m = $("#main");  // rows that pass under the mouse do not light up one after the other
