@@ -22,7 +22,6 @@ hooks of your clone, starting the server, and checks in scripts and CI.
 5. [Checks without the page](#5-checks-without-the-page)
 6. [Scripts and CI](#6-scripts-and-ci)
 7. [Updating SysKeel in a project](#7-updating-syskeel-in-a-project)
-8. [What moved to the page](#8-what-moved-to-the-page)
 
 ---
 

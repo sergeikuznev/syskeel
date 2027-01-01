@@ -13,15 +13,15 @@ view, with its panel.
 
 ![Search](images/search.png)
 
-1. **A result**, here a pin; ↑ / ↓ moves through the list, Enter opens it.
-2. **What it is**: pin, part, subsystem, node, topic, requirement, fault, decision, issue, doc or view.
-3. **The keys**: ↑ ↓ to move, Enter to open, Esc to close.
+1. **A result**; ↑ / ↓ moves through the list, Enter opens it.
+2. **What it is**: part, pin, subsystem, node, topic, requirement, fault, decision, issue, doc or view.
+3. **The keys**: ↑ ↓ to move, Enter to open. A click beside the window closes it.
 
 The page is always dark: a black canvas, thin lines, wide capitals for titles and
 one typewriter font for everything you read. Colour means something: **cyan** is
 what you are on, what you can press and links; **red**, **orange**, **amber** and
-**green** are a state (a problem or delete, a serious one, a gap, OK); orange is also
-power in the diagrams. A click on the strip under the bar code goes to that page.
+**green** are a state (a problem or delete, a serious one, a gap, OK or approved); orange is
+also power in the diagrams. A click on the strip under the bar code goes to that page.
 Diagonal stripes mean off or empty.
 
 - **Diagrams.** Point at a part: dots run along its wires and the rest steps back. Amber
@@ -32,32 +32,29 @@ Diagonal stripes mean off or empty.
 - **Motion.** Pages, panels and numbers come in within a third of a second. On a
   computer set to reduced motion (macOS: System Settings › Accessibility › Motion) the
   page stands still.
-- **Buttons.** The main one is filled cyan; the others light up as you point at them;
-  Delete is red. In the side panel they are one bar under the title.
+- **Buttons.** The main one is filled cyan, one that adds something has a cyan frame, and
+  Delete is red. In the side panel they are one bar under the title. In tables (BOM, Stock,
+  Setup) the buttons of a row show when you point at it; on a touch screen they are always there.
+- **Numbers and names in a table** change in place: click one, type, Enter.
 - **Blocks.** Buttons that belong together sit side by side in one block,
   each with its own border (add and edit; zoom; export; a filter or currency
   switch), a little apart from the next block. Delete always stands on its own.
 - **Object links.** Names with a dotted underline are objects (parts, ports,
   subsystems, BOM items): click one to open it; the underline turns solid as
   you point at it.
-- **Status badges** (Verified, Failed, Approved, Draft, Deleted) show an icon
-  and the status in the status colour: a tick, a cross, a dot, an empty circle,
-  a dash. The icon and the capitals are centred in the badge in any font (this
-  uses CSS `text-box`, in Safari 18.2+ and Chrome 133+; older browsers centre
-  the text approximately).
+- **Status badges** (Verified, Failed, Approved, Draft, Deleted) show an icon and the
+  status in the status colour: a tick, a cross, a dot, an empty circle, a dash.
 - **The side panel.** Clicking an item opens it in the panel on the right;
   clicking a link inside the panel (a part, a requirement, a fault) opens that
   one in the same panel, and **←** (next to ✕, or Alt ←) goes back, step by
   step. ✕ or a click on empty space closes it.
-- **Dropdowns** are the page's own: ↑ / ↓, Enter and Esc work in them.
+- **Dropdowns** are the page's own: ↑ / ↓ and Enter work in them.
 
 Concepts (what a requirement is, what makes a good fault row) are in the
 [handbook](HANDBOOK.md). The few terminal commands (install, hooks, CI) are in
 [TERMINAL.md](TERMINAL.md).
 
-All screenshots come from a demo rover (1440 × 900): the `.ioc` is real, the
-modules, wiring, ROS2 code and records are invented. They show the look before the
-redesign of January 2027: the same pages and buttons, in other colours. The pink
+All screenshots come from a made-up rover, [VEGA](../examples/vega-rover). The pink
 numbered boxes on a screenshot match the numbered list under it.
 
 **Contents**
@@ -125,7 +122,7 @@ read-only, a snapshot of when you ran it.
    there is a `.glb` in the repo. The grey number is how many items each holds.
 5. **Tiles**: subsystems and parts, connections (the bar splits signal and
    power), ROS nodes and topics, requirements verified (and failed), faults by
-   severity.
+   severity. Click one to open its page.
 6. **Problems**: everything the commit check would stop on. When the wiring is
    consistent it says *Architecture matches the facts*.
 7. **What needs you next**, gathered from the records so there is nothing
@@ -134,9 +131,9 @@ read-only, a snapshot of when you ran it.
    decision covers, and the other gaps. Set an issue to *In progress* to put it
    at the top.
 
-Further down, **Architecture coverage**: parts per subsystem and kind group (section 6).
+With a [3D model](#3d) in the repo, it turns slowly behind the tiles.
 
-Below them, the **gaps**:
+Next to them, the **gaps**:
 
 ![Gaps](images/gaps.png)
 
@@ -145,6 +142,8 @@ Below them, the **gaps**:
 2. **Its area**: faults, software, wiring, power or architecture.
 3. **A gap**, e.g. a fault no requirement covers. Click one that names a part to open it.
 4. **An architecture check** (section 6), here: actuators but no safety element.
+
+Below, **Architecture coverage**: parts per subsystem and kind group (section 6).
 
 The page remembers where you are in its address (`#electrical/sel:...`), so a
 bookmark or a reload brings you back to the same view with the same part open.
@@ -165,7 +164,7 @@ say where your ROS2 code is.
    diagram *and* the prefix of requirement IDs: `COMM-002` belongs to `COMM`.
    *Requirements only* groups (here `SYS`, the whole system) have no box.
 3. **↑ ↓** set the order of the requirement sections and of the lists on the page.
-4. **Edit / Delete.** A prefix that requirements already use cannot change
+4. **Edit / Delete**, when you point at a row. A prefix that requirements already use cannot change
    (IDs never change); change the name instead. Deleting is refused while the
    subsystem holds parts or live requirements. One whose old, deleted
    requirements used its prefix is kept as *deleted*, so those IDs are never reused.
@@ -331,14 +330,13 @@ Click a part to open its panel. Anything with a dotted underline is an
 object (a part, a port, a subsystem): click it to open it.
 
 1. **Where it comes from**: a board, from its `.ioc`, or a part you added.
-2. **Edit part**, **Save to parts library**, **Delete**. Only in Electrical.
+2. **Edit part**, **Hide**, **Save to library**, **Delete**. Only in Electrical.
 3. **The chip**: part number, the `.ioc`, clock tree.
 4. **Middleware**: FreeRTOS tasks with priority, stack and entry function.
-5. **Internal peripherals**: timers, USB class and the like.
 
-Further down: its ports (click a row for its pins and saved settings), what
+Further down: internal peripherals (timers, USB class and the like), its ports (click a row for its pins and saved settings), what
 each connects to (**✕** removes that connection, **wire** opens the wire's
-details), and the requirements, faults, decisions, open issues and photos
+details), and the requirements, faults, decisions, [open issues](#issues) and photos
 that belong to the part.
 
 **Settings come from two places.** The `.ioc` keeps only the values you
@@ -368,13 +366,14 @@ Further down, **Ports**: one row for each pin or bus of the part.
 
 1. **Connects to**: the ports you can wire now. *Free ports* are not used by anything yet, *Shared
    buses* (I²C, SPI, CAN) take several parts, *Power* lists the supplies with their voltage. Picking one
-   fills in the type and a name, and **Save** draws the wire.
-2. **Not yet**: write your own name and type instead, for a pin that is not in CubeMX yet. The port
-   shows as a free one. Wire it later here, or by clicking it in the diagram.
-3. **Name on this part**: as printed on the module.
+   fills in the type and a name, and **Save** draws the wire. Leave it on *Not yet* for a pin that is
+   not in CubeMX yet, and wire it later here, or by clicking it in the diagram.
+2. **Name on this part**: as printed on the module.
+3. **Type**, filled in by what it connects to.
+4. **Details**: voltage, current or address.
+5. **+ Port**: one more row.
 
-**Details** holds each port's voltage, current or address. **+ Port** adds a row; *Missing a type? Add
-one* opens the port type form on top, and brings you back. Renaming a port keeps its wires; removing one
+*Missing a type? Add one* opens the port type form on top, and brings you back. Renaming a port keeps its wires; removing one
 removes its wires. **Start from the parts library** (at the top, when the
 library has parts) fills in everything.
 
@@ -409,12 +408,10 @@ ports and wires, so you do not draw them twice.
 
 1. **The netlist or schematic** to read.
 2. **Tick** a component to import it.
-3. **Matched**: the board's MCU is matched to that board (and a part whose
-   part number matches, to that part).
-4. **Becomes** a new part, or a part already on the page.
-5. **Subsystem and name** for a new part.
-6. **Kind**, suggested from the component.
-7. **Ground nets**: left out unless ticked.
+3. **Already on the page**: a board's MCU, or a part with the same part number, shows where it is.
+4. **Subsystem and name** of a new part.
+5. **Kind**, suggested from the component.
+6. **Ground nets**: left out unless ticked.
 
 Step by step:
 
@@ -422,11 +419,10 @@ Step by step:
    Export › Netlist…, *KiCad* format, saved in the repo), or the `.kicad_sch`
    itself when `kicad-cli` (KiCad 7+) is installed on the computer running
    `keel serve`.
-2. **Check the components.** Each row is one symbol: tick it to import it,
-   pick what it **becomes** (a new part in a subsystem, with a name and kind,
-   or a part already on the page; a part whose part number matches is
-   preselected, and the MCU of a board is matched to that board), and untick
-   what you do not want. Resistors, capacitors, jumpers, test points and holes
+2. **Check the components.** Each row is one symbol: tick it to import it and give
+   it a subsystem, a name and a kind; untick what you do not want. A component
+   that is already on the page shows its place: another subsystem or name there
+   moves or renames that part, and its wires follow. Resistors, capacitors, jumpers, test points and holes
    start unticked: they do not belong in the architecture. The name and kind
    are suggestions; a short name (`tof_left`, `pwr_in_3v3`) reads better in
    the diagrams than one built from the value.
@@ -592,7 +588,7 @@ signal buses and pins in Electrical, power in Power.
 2. **+ Port type**, **+ Part**, **Import from KiCad**.
 3. **Buses | Pins**: what flows, or what to connect.
 4. **The hint**: what clicks do.
-5. **A board**, from its `.ioc`, inside its subsystem's dashed box.
+5. **A board**, from its `.ioc`, inside its subsystem's corner marks.
 6. **What the line carries.**
 7. **A part** you added. The small sign is its [kind](#part-kinds).
 
@@ -677,7 +673,7 @@ A typical chain: `battery.out → buck.vin`, `buck.vout → mcu.vin`,
 
 1. **+ Topic** and **+ Node** (planned, below).
 2. **A computer**: an MCU or a computer part, with the nodes that run on it.
-3. **A node**: its name and the file it was found in; violet band for
+3. **A node**: its name and the file it was found in; a violet edge for
    micro-ROS. Click it for its topics with line numbers and its launch file.
 4. **A topic** with its message type. Arrows go publisher → topic → subscriber.
 5. **A planned node** (dashed): not in the code yet.
@@ -760,16 +756,24 @@ price, ports, wires and requirements. Others show as **structure**; their
 panel has **Tie to this part** for the ones that are a part with another name.
 The tie is saved on the part (`attribute cad = "…";`).
 
-With a model in the repo, **Overview** shows it too, slowly turning. On both pages a corner frame marks each tied part that has something open:
-red for a problem, amber for a gap. The line under the model on the 3D page counts
-its components and how many are tied to a part.
+![3D](images/3d.png)
 
-**Backgrounds** on the 3D page: Dark, Grey and Light for work; **Moon**, **Mars** and
-**Cave** (a cave on Mars) put the model on real ground with rocks and shadows, at its
-real size. Moon and Mars have **Day** and **Night**. The cave has **Entrance** (day or
-night) and **Deep inside**, where there is no daylight at all. Wherever it is dark,
-**Lights** puts three light towers around the model, in fixed places. **Save picture**
-saves the view as a PNG.
+1. **Fit** and **Save picture** (a PNG of the view).
+2. **The background.** Dark, Grey and Light are for work; Moon, Mars and Cave are below.
+3. **The file**: its size, its components, and how many are tied to a part.
+4. **The colours** of the component you point at and the one you selected.
+
+With a model in the repo, **Overview** shows it too, slowly turning. On both pages a corner frame
+marks each tied part that has something open: red for a problem, amber for a gap.
+
+**Moon**, **Mars** and **Cave** (a cave on Mars) put the model on real ground with rocks and
+shadows, at its real size:
+
+![In a cave, with lights](images/3d-cave.png)
+
+1. **The light.** Moon and Mars have **Day** and **Night**. The cave has **Entrance** (day or
+   night) and **Deep inside**, where there is no daylight at all. Wherever it is dark, **Lights**
+   puts three light towers around the model, in fixed places.
 
 Re-export after CAD changes, the way you re-import KiCad; ties hold as long
 as the component keeps its name. With several `.glb` files, pick one in the
@@ -782,10 +786,8 @@ components so they match parts, and a SolidWorks macro that rewrites the
 
 ## 6. The records
 
-Each record page has its own green **+** buttons under its title (**+ Requirement**
-and **+ Test result**, **+ Fault**, **+ Decision**, **+ Connection**), the same
-forms as **+ New**. Buttons that add something are green, buttons that remove
-something are red.
+Each record page has its own **+** button next to its title (**+ Requirement**,
+**+ Fault**, **+ Decision**, **+ Connection**), the same forms as **+ New**.
 
 ### Interfaces (ICD)
 
@@ -813,15 +815,22 @@ board in Setup with the same name and subsystem: the part becomes the board and 
 
 ![Requirements](images/requirements.png)
 
-1. **+ Requirement** and **+ Test result**.
+1. **+ Requirement.**
 2. **Search** across IDs, text and rationale.
 3. **Filter by status**, e.g. everything that failed.
-4. **A subsystem group** with its progress.
-5. **Status**: Draft, Approved, Verified, Failed or Deleted.
-6. **How it is verified**: Test, Inspection, Analysis or Demonstration.
+4. **A subsystem group** with its progress. Inside it, failed ones come first, then
+   approved, verified and draft.
+5. **Status**: Draft (grey), Approved or Verified (green), Failed (red) or Deleted.
+6. **How it is checked**: Test, Inspection, Analysis or Demonstration. Under it, the parts,
+   faults, decisions and issues it is linked to.
 7. **Evidence**: one dated line per test, with any file in `docs/media/` whose name it mentions.
-8. **Links**: the part it is pinned to, faults it covers, decisions, open issues.
-   Then **Record test** and **Edit**.
+
+Click its ID for the panel:
+
+![Requirement panel](images/requirement-panel.png)
+
+1. **Edit**, **Pin to a part**, **Record test** and **Mark deleted**.
+2. **Everything about it**: where it belongs, evidence, faults it covers, decisions and its history.
 
 ### Faults (FDIR)
 
@@ -829,7 +838,7 @@ board in Setup with the same name and subsystem: the part becomes the board and 
 
 Worst severity first.
 
-1. **Severity.**
+1. **Severity**, S1 to S4: more bars and a hotter colour are worse.
 2. **The requirement that covers it**, with that requirement's status.
 3. **What fails** and its effect.
 4. **Detect → respond → recover.**
@@ -874,6 +883,10 @@ sensing, actuation, power, comms, interconnect, safety, structure.
 ### Power and checks
 
 ![Power and checks](images/checks.png)
+
+1. **Total.**
+2. **Consumption per part.**
+3. **Converters.** Under them: I²C buses, rails, wires and fuses.
 
 **Total** at the top: what the battery delivers (A, W, % of its max_current),
 with everything converted back to it. **Consumption per part** lists each
@@ -938,10 +951,11 @@ any power branch shall not damage the battery or its wiring".
    Hover a converted price to see it as typed.
 6. **Category**, from the part's kind; rows are ordered by group.
 7. **Where** each part is in the model; each name opens that part.
-8. **The rates**: live market rates (open.er-api.com), fetched by `keel serve`
-   when the page opens and every hour after, and kept for offline use (then
-   marked *last known*). **Currency of unmarked prices…** sets the currency
-   of prices typed without a sign (ringgit unless you change it).
+
+Under the table, **the rates**: live market rates (open.er-api.com), fetched by `keel serve`
+when the page opens and every hour after, and kept for offline use (then
+marked *last known*). **Currency of unmarked prices…** sets the currency
+of prices typed without a sign (ringgit unless you change it).
 
 The bill of materials is built from the model: parts grouped by part number
 (or description), with quantity, item, part number, manufacturer, supplier,
@@ -953,6 +967,8 @@ connectors counted from the wires.
 With a [stock list](#stock), each row gets a **Status**:
 
 ![BOM with stock](images/bom-stock.png)
+
+**Got it**, **Undo** and **Edit** show when you point at a row.
 
 1. **All | To buy**, and **Category** on the right; the total and the files follow what is shown. *To buy* keeps only what is missing, with the number to buy and its cost: your
    shopping list. The Excel, PNG and PDF buttons export what is shown.
@@ -973,7 +989,7 @@ stock form, pick the part number from the project's list or write your own; in a
 
 ![Editing the BOM](images/bom-edit.png)
 
-1. **Cancel** or **Save changes** (Enter saves, Esc cancels).
+1. **Cancel** or **Save changes** (Enter saves).
 2. **A detail** of a part: part number, manufacturer, supplier, link or any
    column you added. It is saved on every part of the row (both encoders, for
    example), in the part's Details.
@@ -1011,9 +1027,11 @@ print window opens instead: choose **Save as PDF** there.
 3. **Status tabs**: Open, Active, Closed, All, each with its count.
 4. **Type** and **Subsystem** narrow the list.
 5. **Status pill**: click to change it; GitHub follows.
-6. **Title and labels**, coloured as on GitHub. Click the title for its panel.
+6. **Title.** Click it for the panel; **Details** opens the text in place.
 7. **Placement**: its subsystem and the requirements it names.
 8. **GitHub ↗** and **Delete** (asks first; needs admin rights).
+
+The colour on the left is the priority label: *must* red, *should* orange, *could* yellow.
 
 The issue's subsystem label (the prefix in lowercase, e.g. `comm`) places it
 in a subsystem; requirement IDs in its text link it to those requirements.
@@ -1067,10 +1085,10 @@ GitHub draws them) are drawn as diagrams here too.
    folder inside it.
 2. **The path**: where you are inside docs/media. Click a name to go back up.
 3. **Filter by kind** (image, video, data, PDF) within this folder.
-4. **A folder**, with how many files it holds. Click to open it.
-5. **A file.** Click for full size: photos and videos play, logs and CSVs show their text.
-6. **The requirement** whose evidence names this file.
-7. **Move** sends the file to another folder. You can also drag a file onto a
+4. **A file.** Click for full size: videos play, logs and CSVs show their text. Folders
+   are tiles too, with how many files they hold.
+5. **The requirement** whose evidence names this file.
+6. **Move** sends the file to another folder. You can also drag a file onto a
    folder, or onto a name in the path.
 
 Folders are only for keeping things tidy (one per test campaign, per
@@ -1109,7 +1127,7 @@ so two robots see the same drawer. **Start a stock list** makes it.
 - **Which part in the BOM.** Pick what it is in this project, or write its part number. The BOM then counts it, and
   its **Price** goes to that row: always if the row has none, and also when you type a new price here.
 - **Warn below.** Shown next to the count (*min 10*) on the items that have one. An item under its limit in all its places together, or at 0, is listed in **Running low**.
-- **Nothing typed gets lost.** Esc asks once before it closes a form with something in it, and the text of
+- **Nothing typed gets lost.** The page asks once before it closes a form with something in it, and the text of
   *Paste a list* is still there when you open it again, until you save it.
 - **Fasteners.** Every type and thread on a line, with a tile for each size you have: the length, the count and
   the box. Red means it is running low. Click a tile to edit it.
@@ -1135,9 +1153,8 @@ folder and not pushed.
 2. **What just happened?** Pick the record that fits.
 3. **Part** opens the part form.
 
-Cards also have their own buttons: *Record test* and *Edit* on requirements,
-*Edit* on faults and decisions, *Mark deleted* in a
-requirement's panel.
+Records also have their own buttons: *Record test*, *Edit* and *Mark deleted* in a
+requirement's panel, *Edit* on faults and in a decision's panel.
 
 ![A form](images/form.png)
 
@@ -1266,7 +1283,7 @@ with two message types.
 ### B. Record a test at the bench, from your phone
 
 1. Open the page on your phone (section 12).
-2. **Requirements**, find the one you tested (filter *Approved* or search), tap **Record test**.
+2. **Requirements**, find the one you tested (filter *Approved* or search), tap its ID, then **Record test**.
 3. Passed or Failed, what you measured (*stopped after 0.4 s, 5 runs*).
 4. **Upload photo / video / log**: take the photo or pick the video.
 5. **Save**.

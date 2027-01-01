@@ -5,7 +5,7 @@ model of your system: how it is built, what it must do, how it can fail and what
 is proven. It is built from the files you already keep, and you work on it in an
 interactive page in the browser.
 
-![System view](docs/images/system.png)
+![Overview](docs/images/hero.png)
 
 SysKeel reads your CubeMX `.ioc` files, your ROS2 and micro-ROS code, and a
 plain-text record of requirements, faults and decisions in your repo, and turns
@@ -31,6 +31,8 @@ on it. Every change becomes a git commit.
   and I²C address checks, a bill of materials (Excel, PNG, PDF) with wire
   lengths per gauge, and a design review pack as a PDF. A stock list says what
   is in the workshop, and in which box.
+- **Your CAD in 3D.** Put a `.glb` in the repo: click a component to open its part,
+  and see it on the Moon, on Mars or in a cave, by day or by night.
 - **Reuse.** A parts library shared between projects, and launch files read
   for which computer runs what. Undo and redo any number of steps; ⌘K searches everything.
 - **Record what happens, where it happens.** At the bench, on your phone:
@@ -47,12 +49,14 @@ only shows what your files say, and only writes what you typed.
 
 | | |
 |---|---|
-| ![Overview](docs/images/overview.png) | ![Wiring in Electrical](docs/images/wiring.png) |
-| Overview: size, coverage, problems and gaps | Wiring: click a pin, then the module |
+| ![System view](docs/images/system.png) | ![Wiring in Electrical](docs/images/wiring.png) |
+| System: what flows between the subsystems | Wiring: click a pin, then the module |
 | ![Electrical view with a part open](docs/images/part-panel.png) | ![Software view](docs/images/software.png) |
 | Click a part: every pin, setting and link | ROS2 nodes and topics, read from the code and planned |
 | ![Recording a test](docs/images/form.png) | ![Requirements](docs/images/requirements.png) |
 | Record a test, with the photo | Requirements with evidence and photos |
+| ![3D model](docs/images/3d.png) | ![Cave](docs/images/3d-cave.png) |
+| The CAD model; each component opens its part | The same model deep in a cave on Mars |
 
 ## Why
 
@@ -189,5 +193,7 @@ Then run `keel install-hook` once more and restart `keel serve`
 
 ## License
 
-MIT, see [LICENSE](LICENSE). `vendor/elk.bundled.js` is
-[ELK](https://github.com/kieler/elkjs) (Eclipse Public License 2.0), see `vendor/LICENSE-elkjs.md`.
+MIT, see [LICENSE](LICENSE). In `vendor/`: `elk.bundled.js` is
+[ELK](https://github.com/kieler/elkjs) (Eclipse Public License 2.0, `LICENSE-elkjs.md`),
+`three.bundle.js` is [three.js](https://threejs.org) (MIT, `LICENSE-three.md`). The page's
+fonts have their own licences (`LICENSE-fonts.md`).

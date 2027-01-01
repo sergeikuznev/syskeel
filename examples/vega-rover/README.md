@@ -1,7 +1,8 @@
 # VEGA-1: a finished SysKeel project
 
 A made-up inspection rover with every part of SysKeel filled in: subsystems, wiring, power,
-ROS 2 nodes, requirements with test evidence, faults, decisions, BOM, procedures, devlog and media.
+ROS 2 nodes, requirements with test evidence, faults, decisions, BOM, procedures, devlog, media and
+a small 3D model.
 Use it as a reference for what a project looks like once the documentation is complete.
 
 Everything here is fictional: the robot, the team and the GitHub repo.
