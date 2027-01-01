@@ -769,7 +769,10 @@ its components and how many are tied to a part.
 
 **Backgrounds** on the 3D page: Dark, Grey and Light for work; **Moon**, **Mars** and
 **Cave** (a cave on Mars) put the model on real ground with rocks and shadows, at its
-real size. **Save picture** saves the view as a PNG.
+real size. Moon and Mars have **Day** and **Night**. The cave has **Entrance** (day or
+night) and **Deep inside**, where there is no daylight at all. Wherever it is dark,
+**Lights** puts three light towers around the model, in fixed places. **Save picture**
+saves the view as a PNG.
 
 Re-export after CAD changes, the way you re-import KiCad; ties hold as long
 as the component keeps its name. With several `.glb` files, pick one in the
