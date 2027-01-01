@@ -1711,7 +1711,7 @@ async function drawSoftware() {
       el("path", {class: "b", d: cutBox(n.width, n.height)}, g);
       el("rect", {x: 0, y: 6, width: 4, height: n.height - 12, rx: 2, fill: LANGCOL[nd.lang] || "var(--faint)"}, g);
       el("text", {x: 12, y: 20, style: "font-size:12.5px;font-weight:650"}, g).textContent = nd.name;
-      el("text", {x: 12, y: 36, style: "font-size:10.5px;fill:var(--muted)"}, g).textContent = nd.lang === "plan" ? "planned · not in the code yet" : nd.file.split("/").pop() + (nd.lang === "c" ? " · micro-ROS" : "");
+      el("text", {x: 12, y: 36, style: "font-size:10.5px;fill:var(--muted)"}, g).textContent = nd.lang === "plan" ? "planned" : nd.file.split("/").pop() + (nd.lang === "c" ? " · micro-ROS" : "");
       if (SERVED) el("circle", {class: "hdl", cx: n.width, cy: n.height / 2, r: 5}, g);
       g.addEventListener("click", ev => { ev.stopPropagation(); if (!dragged) { rsel = {type: "node", name: nd.name}; markR(); showNode(nd.name); } }); }
     if (n.id.startsWith("t:")) { const t = graph.children.find(z => z.id === n.id).t; const lonely = !t.pub.length || !t.sub.length;
@@ -1958,7 +1958,7 @@ function cadPartFor(name) {
   const tied = parts.find(([, p]) => (p.attrs || {}).cad === name);
   if (tied) return tied[0];
   const n = cadNorm(name);
-  const hit = n && parts.find(([k, p]) => [rawPath(k), (p.attrs || {}).part_number, p.doc].some(x => x && cadNorm(x) === n));
+  const hit = n && parts.find(([k, p]) => [rawPath(k).split(".").pop(), (p.attrs || {}).part_number, p.doc].some(x => x && cadNorm(x) === n));
   return hit ? hit[0] : null;
 }
 function cadChoices(name) {  // the parts to tie a component to, the ones with a similar name first
@@ -3096,7 +3096,7 @@ function searchIndex() {
 function openSearch() {
   if ($("#srch")) return $("#srch input").focus();
   const idx = searchIndex(), m = document.createElement("div"); m.className = "modal srch"; m.id = "srch";
-  m.innerHTML = `<div class="box"><input placeholder="Search parts, pins, nodes, topics, requirements, issues, docs, stock…" autocomplete="off" spellcheck="false"><div class="sres"></div><div class="dsub shint">↑ ↓ to move · Enter to open · Esc to close</div></div>`;
+  m.innerHTML = `<div class="box"><input placeholder="Search parts, pins, nodes, topics, requirements, issues, docs, stock…" autocomplete="off" spellcheck="false"><div class="sres"></div><div class="dsub shint">↑ ↓ to move · Enter to open</div></div>`;
   document.body.appendChild(m); closeOnBackdrop(m);
   const inp = m.querySelector("input"), res = m.querySelector(".sres"); let hits = [], k = 0;
   const score = (x, q) => { const t = x.title.toLowerCase(); if (t === q) return 0; if (t.startsWith(q)) return 1; if (t.includes(q)) return 2; return q.split(/\s+/).every(w => x.hay.includes(w)) ? 3 : 9; };
