@@ -32,7 +32,8 @@ on it. Every change becomes a git commit.
   lengths per gauge, and a design review pack as a PDF. A stock list says what
   is in the workshop, and in which box.
 - **Your CAD in 3D.** Put a `.glb` in the repo: click a component to open its part,
-  and see it on the Moon or on Mars, outside or in a lava tube, by day or by night.
+  and see it on the Moon, on Mars or on a planet of another star, outside or in a cave,
+  by day or by night.
 - **Reuse.** A parts library shared between projects, and launch files read
   for which computer runs what. Undo and redo any number of steps; ⌘K searches everything.
 - **Record what happens, where it happens.** At the bench, on your phone:
@@ -57,6 +58,8 @@ only shows what your files say, and only writes what you typed.
 | Record a test, with the photo | Requirements with evidence and photos |
 | ![3D model](docs/images/3d.png) | ![Cave](docs/images/3d-cave.png) |
 | The CAD model; each component opens its part | The same model in a lava tube on Mars |
+| ![Lake](docs/images/3d-exo.png) | ![Glowing cave](docs/images/3d-exo-cave.png) |
+| By a lake on TRAPPIST-1e | In a cave there, lit by insects |
 
 ## Why
 

@@ -34,7 +34,7 @@ Any `.glb` (binary glTF) export works: Fusion, Onshape, FreeCAD, Blender.
 Reload the page: the **3D** tab appears in VIEWS. With several `.glb` files
 in the repo, the view has a picker.
 The background buttons are remembered in the browser: Dark, Grey and Light for work (grey or
-light when the model is dark), and Moon and Mars, outside or in a cave, by day and by night, for a picture
+light when the model is dark), and the Moon, Mars and TRAPPIST-1e for a picture
 ([more](PAGE.md#3d)). **Save picture** writes a PNG.
 
 ---

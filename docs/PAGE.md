@@ -759,9 +759,8 @@ The tie is saved on the part (`attribute cad = "…";`).
 ![3D](images/3d.png)
 
 1. **Fit** and **Save picture** (a PNG of the view).
-2. **The background.** Dark, Grey and Light are for work; Moon and Mars are below.
+2. **The background.** Dark, Grey and Light are for work; Moon, Mars and TRAPPIST-1e are below.
 3. **The file**: its size, its components, and how many are tied to a part.
-4. **The colours** of the component you point at and the one you selected.
 
 With a model in the repo, **Overview** shows it too, slowly turning. On both pages a corner frame
 marks each tied part that has something open: red for a problem, amber for a gap.
@@ -772,9 +771,20 @@ marks each tied part that has something open: red for a problem, amber for a gap
 
 1. **The place and the light.** **Surface** is the open ground. **Cave entrance** is a lava tube
    where the roof fell in: a hole with steep walls, fallen rock under it, and the cave going on
-   to one side. Both have **Day** and **Night**. **Deep inside** is further into the tube, with
+   and around a corner. Both have **Day** and **Night**. **Deep inside** is further into the tube, with
    no daylight at all. In the caves, and outside at night, **Lights** puts three light towers
    around the model, in fixed places.
+
+**TRAPPIST-1e** is a rocky planet of a small red star, 40 light-years away, and one of the best
+candidates for life known so far. Nobody has seen its surface: the plants are made up. They are
+dark, to catch the dim red light, and their sails all face the star, because it never moves in
+the sky there.
+
+![On the shore of a lake on TRAPPIST-1e](images/3d-exo.png)
+
+1. **Plain**, **Forest**, **Lake** or **Cave**. **Day side** always sees the star; on the **Night
+   side** the plants shine by themselves. In the cave small insects on the walls light the model,
+   also without **Lights**. The air, the water and the insects move.
 
 Re-export after CAD changes, the way you re-import KiCad; ties hold as long
 as the component keeps its name. With several `.glb` files, pick one in the
