@@ -532,17 +532,23 @@ layout (and drops `//` comments) on its next change.
 
 ## 5. The views
 
-**Moving blocks.** In every view you can drag the outer boxes where you
-want them (subsystem boxes in System, Electrical and Power; computers and
-topics in Software) and the wires re-route. Parts inside a subsystem box move
-with it, not on their own. The layout is saved per view in
-`docs/model/layout.json` and committed (`doc: layout: …`), so the whole team
-sees the same arrangement, and **↶** can undo a move. **Auto layout**
-(toolbar, once something was moved) lets the page arrange the view again.
+**Moving things.** Drag a part where you want it, or drag a subsystem box by
+its name or an empty spot to move everything in it. The box fits itself around its parts
+and the wires find a new way around the others. While you drag, a part catches on to its
+neighbours' edges (a dashed line shows which) and to the height where its wire runs
+straight; hold **Alt** (Option on a Mac) to place it freely. Dropped on another part, it
+goes to the nearest free spot. From the first move on, everything in that view stays where
+it is: a new part goes into a free spot, and a deleted one leaves the rest alone.
+In Software you drag computers and topics; a node dragged into another computer is
+allocated there.
 
-**Deleting a part or a wire** leaves the rest where it is: its place stays empty. Put another
-part on the same wires and it goes into that place. A new part waits in a free spot until you
-wire it. **Auto layout** arranges the view again without the gaps.
+The places are saved per view in `docs/model/layout.json` and committed
+(`doc: layout: …`), so the whole team sees the same arrangement, and **↶** undoes a move.
+**Auto layout** (toolbar, once something was moved) lets the page arrange the view again.
+
+**Deleting a part or a wire** leaves the rest where it is, also in a view you have not
+arranged yourself: its place stays empty. Put another part on the same wires and it goes into
+that place. **Auto layout** arranges the view again without the gaps.
 
 **Each thing is edited in its own view.** Parts are edited, connected,
 deleted and saved to the parts library in **Electrical**; wires in

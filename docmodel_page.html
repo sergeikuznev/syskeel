@@ -241,7 +241,7 @@ aside .in{position:relative}aside .dsub:first-of-type{padding-right:40px}.lightb
 .newbtn.dzbtn{background:var(--crit);border-color:var(--crit)}.newbtn{font:inherit;font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
 .menu{position:absolute;right:20px;top:52px;background:var(--surface);border:1px solid var(--ring);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.15);padding:6px;z-index:45;min-width:220px}
 .navi{flex:none;margin:0}nav button{white-space:nowrap}nav button .n{flex:none}
-.moving path.edge,.moving .elab,.moving .rosedge,.moving .roslink{opacity:.15}[data-mv]{cursor:pointer}
+.moving path.edge,.moving .elab,.moving .rosedge,.moving .roslink{opacity:.15}[data-mv]{cursor:pointer}.dragging,.dragging *{cursor:grabbing!important}.dragging .ehit{pointer-events:none}.dragging .far,.dragging .dim{opacity:1!important}.guide{fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:4 4;pointer-events:none}
 .hdl{fill:var(--surface);stroke:var(--accent);stroke-width:1.5;cursor:crosshair;opacity:0}.rosnode:hover .hdl,.topic:hover .hdl,.roshost:hover>.hdl{opacity:1}
 .rhit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}.rhit:hover{stroke:var(--accent);stroke-opacity:.18}.rsel>rect,.rsel>.b{stroke:var(--ink)!important;stroke-width:2}path.rosedge.rsel{stroke:var(--ink);stroke-width:2.4;opacity:1}
 .dtool .btn,.dtool .act,.dtool h2{white-space:nowrap}.dtool{flex-wrap:wrap;row-gap:8px}.dtool>div:first-child{flex:1 1 220px;min-width:180px;overflow:hidden}.dtool h2{overflow:hidden;text-overflow:ellipsis}
@@ -1359,7 +1359,7 @@ const saveLayout = () => {
     for (const k of keys) { try { await post("api/apply/layout", {view: k, pos: LAYOUT[k] || {}}); } catch (e) { if (!/No change/.test(e.message)) toast(e.message, true); } }
     if (window.syncNow) syncNow(); }, 1500); };
 function absMap(n, ox = 0, oy = 0, out = {}, par = null, cx = 0, cy = 0) {
-  const o0 = curOff()[n.id] || {x: 0, y: 0}, o = PUSHED[n.id] ? {x: o0.x, y: o0.y + PUSHED[n.id]} : o0, X = cx + o.x, Y = cy + o.y;
+  const o0 = (OFF || (byHand() ? {} : curOff()))[n.id] || {x: 0, y: 0}, o = PUSHED[n.id] ? {x: o0.x, y: o0.y + PUSHED[n.id]} : o0, X = cx + o.x, Y = cy + o.y;
   out[n.id] = {x: ox + (n.x || 0) + o.x, y: oy + (n.y || 0) + o.y, n, p: par, cx: X, cy: Y};
   (n.children || []).forEach(c => absMap(c, out[n.id].x, out[n.id].y, out, n.id, X, Y)); return out; }
 // ---- a diagram keeps its arrangement when something is taken out of it. The layout is made again on every change, so what was deleted stays in it
@@ -1394,7 +1394,7 @@ function keepPlace(g1) {
   Object.keys(NN).forEach(id => { const n = NN[id], o = N0[id]; if (!o || !o.ports || !leaf(n) || n.ghost) return; n.ports = (n.ports || []).map(p => { const q = o.ports.find(x => x.id === p.id); return q ? {...p, layoutOptions: q.layoutOptions} : p; });
     if (!need[id]) return; const add = o.ports.filter(q => need[id].has(q.id) && !n.ports.some(p => p.id === q.id)).map(q => ({...q, ghost: true})); const order = x => { const j = o.ports.findIndex(q => q.id === x.id); return j < 0 ? 99 : j; }; n.ports = [...n.ports, ...add].sort((a, b) => order(a) - order(b)); n.width = Math.max(n.width, o.width); n.height = Math.max(n.height, o.height); });
   KEEP[k] = copy(root); try { ghosts(root) || loose.length ? localStorage.setItem(keepId(), JSON.stringify(root)) : localStorage.removeItem(keepId()); } catch (e) {}
-  root.loose = loose; return root;
+  root.loose = loose; root.swap = swap; return root;
 }
 let PUSHED = {};
 function placeLoose(out, loose) {
@@ -1406,6 +1406,112 @@ function placeLoose(out, loose) {
     if (!hit) { const end = c.y + c.n.height, grow = h + G; hit = [Math.min(...others.map(o => o.x), c.n.width - w - 14), c.n.height - 12 + 4]; if (hit[0] < 12) hit[0] = 12; c.n.width = Math.max(c.n.width, hit[0] + w + 14); c.n.height += grow;  // full: the box grows down, and only what is under it gives way
       out.children.forEach(o => { if (o !== c.n && !o.ghost && at[o.id].y >= end - 1 && o.x < c.x + c.n.width && o.x + o.width > c.x) { PUSHED[o.id] = (PUSHED[o.id] || 0) + grow; } }); out.height += grow; }
     const k = {EAST: 0, WEST: 0}; n.ports = (n.ports || []).map(p => { const s = p.layoutOptions["elk.port.side"]; return {...p, x: s === "EAST" ? w : -9, y: (n.head ?? 36) - 4 + k[s]++ * PORT_H}; }); c.n.children.push(Object.assign(n, {x: hit[0], y: hit[1]})); return true; });
+}
+// ---- arranged by hand. After the first move in a view every block there has its own place, kept in LAYOUT as {abs: ..., id: {x, y}}:
+// nothing moves on its own any more, boxes fit around their parts, and wires find their own way. Auto layout gives the view back to the page
+let OFF = null;
+const byHand = () => view !== "software" && !!curOff().abs;
+const shown = out => allLeaves(out).filter(n => !n.ghost);
+function arrange(out, graph) {
+  OFF = null; if (!byHand()) return fitBoxes(out, absMap(out));
+  PUSHED = {}; OFF = {}; const E = absMap(out), P = curOff(), at = {}, late = [], G = 16, sw = {}; Object.entries(graph.swap || {}).forEach(([a, b]) => { sw[b] = a; });
+  shown(out).forEach(n => { const p = P[n.id] || P[sw[n.id]]; if (p) at[n.id] = {x: p.x, y: p.y, w: n.width, h: n.height, par: E[n.id].p}; else late.push(n); });
+  // a part that got bigger pushes down what it would cover
+  const order = Object.values(at).sort((a, b) => a.y - b.y || a.x - b.x); order.forEach((a, i) => { for (let again = true, k = 0; again && k < 40; k++) { again = false; order.slice(0, i).forEach(b => { if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) { a.y = b.y + b.h + 12; again = true; } }); } });
+  late.forEach(n => { const par = E[n.id].p, all = Object.values(at), sib = all.filter(a => a.par === par), add = P[par + "::add"], w = n.width, h = n.height;  // new here: a free spot in its box, or right under it
+    const free = (x, y) => !all.some(o => x < o.x + o.w + G && o.x < x + w + G && y < o.y + o.h + G && o.y < y + h + G);
+    const x0 = sib.length ? Math.min(...sib.map(a => a.x)) : add ? add.x : Math.min(0, ...all.map(a => a.x)), y0 = sib.length ? Math.min(...sib.map(a => a.y)) : add ? add.y : Math.max(0, ...all.map(a => a.y + a.h)) + 70, x1 = Math.max(x0 + w, ...sib.map(a => a.x + a.w));
+    const boxes = {}; all.filter(a => a.par !== par).forEach(a => { const b = (boxes[a.par] ||= {x: 1e9, y: 1e9, r: -1e9, b: -1e9}); b.x = Math.min(b.x, a.x - 16); b.y = Math.min(b.y, a.y - 40); b.r = Math.max(b.r, a.x + a.w + 16); b.b = Math.max(b.b, a.y + a.h + 16); });
+    const y1 = Math.max(y0 + h, ...sib.map(a => a.y + a.h)), alone = (x, y) => view === "system" || !Object.values(boxes).some(o => Math.min(x, x0) - 16 < o.r && o.x < Math.max(x + w, x1) + 16 && Math.min(y, y0) - 40 < o.b && o.y < Math.max(y + h, y1) + 16);
+    const spots = []; for (let y = y0 - 900; y < y1 + 900; y += 8) for (let x = x0 - 900; x < x1 + 900; x += 8) { const ox = Math.max(x0 - x, x + w - x1, 0), oy = Math.max(y0 - y, y + h - y1, 0); spots.push([ox + oy * .8 + (x < x0 ? 30 : 0) + (y < y0 ? 30 : 0) + (ox && oy ? 60 : 0) + Math.abs(x - x0) * .01, x, y]); }
+    spots.sort((a, b) => a[0] - b[0]); const q = spots.find(c => free(c[1], c[2]) && alone(c[1], c[2])) || spots.find(c => free(c[1], c[2])), hit = q && {x: q[1], y: q[2]};
+    at[n.id] = {...(hit || {x: x0, y: y0}), w, h, par}; });
+  Object.entries(at).forEach(([id, a]) => { OFF[id] = {x: a.x - E[id].x, y: a.y - E[id].y}; });
+  return fitBoxes(out, absMap(out));
+}
+function fitBoxes(out, abs) {  // what a box is drawn as: as laid out, or around its parts where they were moved by hand
+  const go = (n, d) => { const a = abs[n.id], kids = (n.children || []).filter(c => !c.ghost); (n.children || []).forEach(c => go(c, d + 1)); Object.assign(a, {bx: a.x, by: a.y, bw: n.width, bh: n.height});
+    if (!OFF || !d || !kids.length) return; const k = kids.map(c => abs[c.id]), t = d > 1 ? 36 : 40, p = d > 1 ? 12 : 16, name = n.ext || (M.parts[n.id] || {name: ""}).name;
+    a.bx = Math.min(...k.map(q => q.bx)) - p; a.by = Math.min(...k.map(q => q.by)) - t; a.bw = Math.max(Math.max(...k.map(q => q.bx + q.bw)) + p - a.bx, name.length * (d > 1 ? 8 : 12.5) + 36); a.bh = Math.max(...k.map(q => q.by + q.bh)) + p - a.by; };
+  go(out, 0); return abs;
+}
+function extent(out, abs) { const r = Object.values(abs).filter(a => a.p && !a.n.ghost); if (!OFF || !r.length) return null; const x = Math.min(...r.map(a => a.bx)) - 12, y = Math.min(...r.map(a => a.by)) - 12; return {x, y, w: Math.max(...r.map(a => a.bx + a.bw)) + 12 - x, h: Math.max(...r.map(a => a.by + a.bh)) + 12 - y}; }
+const PORDER = {}, portsId = () => `syskeel-ports:${M.name}:${lkey()}`;
+function portOrder(id, list) {  // in a view arranged by hand the ports of a part keep their order too; a new one goes last
+  const k = portsId(); if (!PORDER[k]) { try { PORDER[k] = JSON.parse(localStorage.getItem(k) || "{}"); } catch (e) { PORDER[k] = {}; } }
+  const old = PORDER[k][id] || [], rank = p => { const i = old.indexOf(p.id); return i < 0 ? 1e6 : i; }; if (byHand()) list.sort((a, b) => rank(a) - rank(b)); return list;
+}
+function keepOrder(id, ids) { const k = portsId(); (PORDER[k] ||= {})[id] = ids; if (byHand()) try { localStorage.setItem(k, JSON.stringify(PORDER[k])); } catch (e) {} }
+const routeMemo = new Map();
+function routeAll(out, abs, live) {  // every wire as points. The page's own route where it still fits, else a new one around the parts
+  const leaves = shown(out).map(n => ({x: abs[n.id].x, y: abs[n.id].y, w: n.width, h: n.height})), list = [];
+  allEdges(out).forEach(([e, cont]) => { if (!e.ghost) (e.sections || []).forEach((s, i) => list.push({e, cont, i, ...routePts(e, cont, abs, s)})); });
+  if (live) { list.forEach(r => { if (live.ids.has(r.a) !== live.ids.has(r.b)) r.label = null; else { const o = live.was.find(x => x.e === r.e && x.i === r.i), d = live.ids.has(r.a) ? live : {dx: 0, dy: 0}; if (o) { r.pts = o.pts.map(p => ({x: p.x + d.dx, y: p.y + d.dy})); r.at = o.at && {x: o.at.x + d.dx, y: o.at.y + d.dy}; r.moved = o.moved; } } }); return list; }
+  if (!OFF && !list.some(r => r.moved)) return list;
+  const clear = pts => pts.slice(1).every((b, i) => { const a = pts[i], x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y); return !leaves.some(l => x0 < l.x + l.w - 1 && x1 > l.x + 1 && y0 < l.y + l.h - 1 && y1 > l.y + 1); });
+  const todo = list.filter(r => r.moved || !clear(r.pts)), key = JSON.stringify([leaves, list.map(r => [r.e.sources[0], r.e.targets[0], r.pts])]);
+  let got = routeMemo.get(key); if (!got) { findRoutes(leaves, list, todo); got = todo.map(r => r.pts); if (routeMemo.size > 20) routeMemo.clear(); routeMemo.set(key, JSON.parse(JSON.stringify(got))); } else todo.forEach((r, i) => { r.pts = got[i].map(p => ({...p})); });
+  todo.forEach(r => { r.moved = true; });
+  const busy = leaves.map(l => ({...l})), hits = (x, y, w, h, o) => x < o.x + o.w + 2 && o.x < x + w + 2 && y < o.y + o.h + 2 && o.y < y + h + 2;  // the names on the wires: beside the longest straight piece that has room
+  const L = r => (r.i ? [] : r.e.labels || []).filter(l => !l.ghost); list.filter(r => !r.moved).forEach(r => L(r).forEach(l => busy.push({x: l.x + r.ox, y: l.y + r.oy, w: l.width, h: l.height})));
+  todo.forEach(r => L(r).forEach(l => { const w = l.width, h = l.height, segs = r.pts.slice(1).map((b, i) => [r.pts[i], b]).sort((p, q) => Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y) * (q[0].y === q[1].y ? 1.5 : 1) - Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) * (p[0].y === p[1].y ? 1.5 : 1)); const wires = list.filter(q => q !== r && !q.e.sources.concat(q.e.targets).some(z => r.e.sources.concat(r.e.targets).includes(z))).flatMap(q => q.pts.slice(1).map((b, i) => [q.pts[i], b])), onWire = (x, y) => wires.some(([a, b]) => Math.min(a.x, b.x) < x + w && Math.max(a.x, b.x) > x && Math.min(a.y, b.y) < y + h && Math.max(a.y, b.y) > y); let first = null, hit = null, second = null;
+    for (const [a, b] of segs) for (const t of [.5, .35, .65, .2, .8]) { const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t; for (const c of a.y === b.y ? [{x: x - w / 2, y: y + 3}, {x: x - w / 2, y: y - h - 3}] : [{x: x - w / 2, y: y - h / 2}]) { first ||= c; if (!hit && !busy.some(o => hits(c.x, c.y, w, h, o))) { if (onWire(c.x, c.y)) second ||= c; else hit = c; } } }
+    r.at = hit || second || first; busy.push({...r.at, w, h}); }));
+  return list;
+}
+function findRoutes(leaves, list, todo) {  // the cheapest way on a grid of lanes around the parts: short, few corners, few crossings, never along another wire
+  const G = 18, S = 9, ends = r => { const p = r.pts, n = p.length; return {st: p[0], en: p[n - 1], p1: {x: p[0].x + r.ds * G, y: p[0].y}, p4: {x: p[n - 1].x - r.de * G, y: p[n - 1].y}}; };
+  const uniq = (must, more) => { const o = [...new Set(must)]; more.forEach(v => { if (!o.some(u => Math.abs(u - v) < 5)) o.push(v); }); return o.sort((a, b) => a - b); };
+  const E = new Map(todo.map(r => [r, ends(r)])), ev = [...E.values()], K = [0, 1, 2, 3];
+  const xs = uniq(ev.flatMap(q => [q.p1.x, q.p4.x]), leaves.flatMap(l => K.flatMap(k => [l.x - G - k * S, l.x + l.w + G + k * S]))), ys = uniq(ev.flatMap(q => [q.st.y, q.en.y]), leaves.flatMap(l => K.flatMap(k => [l.y - 12 - k * S, l.y + l.h + 12 + k * S])));
+  const nx = xs.length, ny = ys.length, at = (i, j) => j * nx + i, H0 = new Float64Array(nx * ny), V0 = new Float64Array(nx * ny);  // H: the step to the right, V: the step down
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { H0[at(i, j)] = i < nx - 1 ? xs[i + 1] - xs[i] : 1e9; V0[at(i, j)] = j < ny - 1 ? ys[j + 1] - ys[j] : 1e9; }
+  const span = (a, lo, hi) => { let p = 0, q = a.length - 2; while (p < a.length - 1 && a[p + 1] <= lo) p++; while (q >= 0 && a[q] >= hi) q--; return [p, q]; }, over = (a, lo, hi, f) => a.forEach((v, i) => { if (v > lo && v < hi) f(i); });
+  leaves.forEach(l => { const x0 = l.x - 10, x1 = l.x + l.w + 10, y0 = l.y - 5, y1 = l.y + l.h + 5; const [a, b] = span(xs, x0, x1), [c, d] = span(ys, y0, y1); over(ys, y0, y1, j => { for (let i = a; i <= b; i++) H0[at(i, j)] += 3000; }); over(xs, x0, x1, i => { for (let j = c; j <= d; j++) V0[at(i, j)] += 3000; }); });
+  const used = [], use = r => r.pts.slice(1).forEach((b, i) => { const a = r.pts[i]; used.push({h: Math.abs(a.y - b.y) < .5, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y), n: [r.e.sources[0], r.e.targets[0]]}); });
+  list.filter(r => !E.has(r)).forEach(use);
+  const far = r => { const q = E.get(r); return Math.abs(q.st.x - q.en.x) + Math.abs(q.st.y - q.en.y); };
+  todo.slice().sort((a, b) => far(a) - far(b)).forEach(r => { const {st, en, p1, p4} = E.get(r), net = [r.e.sources[0], r.e.targets[0]], H = H0.slice(), V = V0.slice();
+    used.forEach(u => { if (u.n.some(k => net.includes(k))) return;
+      if (u.h) { const [a, b] = span(xs, u.x0, u.x1); over(ys, u.y0 - 7, u.y0 + 7, j => { for (let i = a; i <= b; i++) H[at(i, j)] += 60 + 8 * (Math.min(xs[i + 1], u.x1) - Math.max(xs[i], u.x0)); }); let j = -1; for (let k = 0; k < ny - 1; k++) if (ys[k] <= u.y0 && u.y0 < ys[k + 1]) j = k; if (j >= 0) over(xs, u.x0, u.x1, i => { V[at(i, j)] += 22; }); }
+      else { const [c, d] = span(ys, u.y0, u.y1); over(xs, u.x0 - 7, u.x0 + 7, i => { for (let j = c; j <= d; j++) V[at(i, j)] += 60 + 8 * (Math.min(ys[j + 1], u.y1) - Math.max(ys[j], u.y0)); }); let i = -1; for (let k = 0; k < nx - 1; k++) if (xs[k] <= u.x0 && u.x0 < xs[k + 1]) i = k; if (i >= 0) over(ys, u.y0, u.y1, j => { H[at(i, j)] += 22; }); } });
+    const si = xs.indexOf(p1.x), sj = ys.indexOf(st.y), ti = xs.indexOf(p4.x), tj = ys.indexOf(en.y), N = nx * ny, best = new Float64Array(2 * N).fill(1e18), from = new Int32Array(2 * N).fill(-1), heap = [];
+    const push = (f, s) => { let i = heap.length; heap.push([f, s]); while (i && heap[(i - 1) >> 1][0] > f) { heap[i] = heap[(i - 1) >> 1]; i = (i - 1) >> 1; } heap[i] = [f, s]; }, pop = () => { const top = heap[0], z = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= z[0]) break; heap[i] = heap[c]; i = c; } heap[i] = z; } return top; };
+    const est = k => Math.abs(xs[k % nx] - p4.x) + Math.abs(ys[(k / nx) | 0] - en.y), goal = at(ti, tj); best[at(si, sj)] = 0; push(est(at(si, sj)), at(si, sj));
+    while (heap.length) { const [f, s] = pop(), d = s >= N ? 1 : 0, k = s - d * N; if (s === goal) break; if (f > best[s] + est(k) + .01) continue; const i = k % nx, j = (k / nx) | 0;
+      const go = (k2, d2, c) => { const s2 = k2 + d2 * N, v = best[s] + c + (d2 !== d ? 45 : 0); if (v < best[s2] - 1e-6) { best[s2] = v; from[s2] = s; push(v + est(k2), s2); } };
+      if (i < nx - 1) go(k + 1, 0, H[k]); if (i) go(k - 1, 0, H[k - 1]); if (j < ny - 1) go(k + nx, 1, V[k]); if (j) go(k - nx, 1, V[k - nx]); if (d) go(k, 0, 0); }
+    if (from[goal] >= 0 || goal === at(si, sj)) { const way = []; for (let s = goal; s >= 0; s = from[s]) { const k = s % N; way.unshift({x: xs[k % nx], y: ys[(k / nx) | 0]}); } const all = [st, ...way, en], p = []; all.forEach((q, i) => { const a = p[p.length - 1], b = all[i + 1]; if (a && Math.abs(a.x - q.x) + Math.abs(a.y - q.y) < .01) return; if (a && b && ((Math.abs(a.x - q.x) < .01 && Math.abs(q.x - b.x) < .01) || (Math.abs(a.y - q.y) < .01 && Math.abs(q.y - b.y) < .01))) return; p.push(q); }); if (p.length > 1) r.pts = p; }
+    use(r); });
+}
+function movableHand(svg, root, out, abs0, wires, redraw) {  // drag a part, or a box with everything in it; what is connected follows, and it catches on to straight wires and to the edges of its neighbours
+  const els = [...root.querySelectorAll("[data-chain]")].map(g => [g, g.dataset.chain.split(" ")[0]]);
+  svg.addEventListener("click", ev => { if (justMoved) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+  svg.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; const g = ev.target.closest("[data-mv]"); if (!g || ev.target.closest(".phit,.ehit,.addph,.issl")) return;
+    const id = g.dataset.mv, x0 = ev.clientX, y0 = ev.clientY, k = 1 / root.getScreenCTM().a; let on = false, abs = abs0, raf = 0, last = null, ids, links, was, guide, keep;
+    const inside = (n, yes, o) => { yes = yes || n.id === id; if (yes) o.add(n.id); (n.children || []).forEach(c => inside(c, yes, o)); return o; };
+    const begin = () => { on = true; ids = inside(out, false, new Set()); was = wires.list; svg.classList.add("dragging"); guide = el("path", {class: "guide"}, root);
+      links = was.filter(r => ids.has(r.a) !== ids.has(r.b)).map(r => { const p = r.pts[0].y, q = r.pts[r.pts.length - 1].y; return ids.has(r.a) ? q - p : p - q; });
+      keep = OFF; const pure = {}; OFF = {}; PUSHED = {}; const E = absMap(out); allLeaves(out).forEach(n => { pure[n.id] = {x: abs0[n.id].x - E[n.id].x, y: abs0[n.id].y - E[n.id].y}; }); begin.pure = pure; };
+    const step = () => { raf = 0; let dx = (last.clientX - x0) * k, dy = (last.clientY - y0) * k; const T = 7 * k, me = abs0[id], near = (v, l) => l.map(t => t - v).filter(d => Math.abs(d) < T).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+      const mates = Object.entries(abs0).filter(([i, a]) => a.p && !a.n.ghost && !ids.has(i) && !!(a.n.children || []).length === !!(me.n.children || []).length).map(x => x[1]); let gx = null, gy = null;
+      if (!last.altKey) { const w = near(dy, links); if (w !== undefined) dy += w; else { const t = near(me.by + dy, mates.map(a => a.by)); if (t !== undefined) { dy += t; gy = me.by + dy; } }
+        const l = near(me.bx + dx, mates.map(a => a.bx)); if (l !== undefined) { dx += l; gx = me.bx + dx; } else { const r = near(me.bx + me.bw + dx, mates.map(a => a.bx + a.bw)); if (r !== undefined) { dx += r; gx = me.bx + me.bw + dx; } } }
+      OFF = {}; Object.entries(begin.pure).forEach(([i, o]) => { OFF[i] = ids.has(i) ? {x: o.x + dx, y: o.y + dy} : o; }); abs = fitBoxes(out, absMap(out));
+      els.forEach(([e, i]) => { const a = abs[i], box = e.classList.contains("cont"); e.setAttribute("transform", `translate(${box ? a.bx : a.x},${box ? a.by : a.y})`); if (box) { const r = e.querySelector(":scope>rect"); r.setAttribute("width", a.bw); r.setAttribute("height", a.bh); const m = e.querySelector(":scope>.mk"); if (m) m.setAttribute("d", marks(a.bw, a.bh)); } });
+      const reach = (f, t, s) => { const a = mates.filter(f); return [Math.min(...a.map(s), abs[id][t]) - 20, Math.max(...a.map(s), abs[id][t] + 60) + 60]; };
+      let d = ""; if (gx !== null) { const [a, b] = reach(q => Math.abs(q.bx - gx) < 1 || Math.abs(q.bx + q.bw - gx) < 1, "by", q => q.by); d += `M${gx} ${a}V${b}`; } if (gy !== null) { const [a, b] = reach(q => Math.abs(q.by - gy) < 1, "bx", q => q.bx); d += `M${a} ${gy}H${b}`; } guide.setAttribute("d", d);
+      redraw(abs, {ids, was, dx, dy}); };
+    const mv = e => { if (!on) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return; begin(); } last = e; raf ||= requestAnimationFrame(step); };
+    const up = e => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); if (!on) return; if (raf) { cancelAnimationFrame(raf); step(); }
+      // dropped on something else: the nearest place where it does not cover anything. Only what was dragged gives way
+      const box = (abs0[id].n.children || []).length > 0, rest = Object.values(abs).filter(a => a.p && !a.n.ghost && !ids.has(a.n.id) && (box ? a.p === abs[id].p : !(a.n.children || []).length)), me = abs[id];
+      const hits = (x, y, g) => rest.some(o => me.bx + x < o.bx + o.bw + g && o.bx < me.bx + x + me.bw + g && me.by + y < o.by + o.bh + g && o.by < me.by + y + me.bh + g);
+      if (hits(0, 0, 2)) { let to = null; for (let R = 6; !to && R < 900; R += 6) { const n = Math.max(8, Math.round(R / 3)); let d = 1e9; for (let i = 0; i < n; i++) { const x = R * Math.cos(2 * Math.PI * i / n), y = R * Math.sin(2 * Math.PI * i / n); if (!hits(x, y, 15) && Math.min(Math.abs(x), Math.abs(y)) < d) { d = Math.min(Math.abs(x), Math.abs(y)); to = {x, y}; } } }
+        if (to) ids.forEach(i => { if (abs[i]) { abs[i].x += to.x; abs[i].y += to.y; } }); }
+      justMoved = true; setTimeout(() => justMoved = false, 0); const P = {abs: {x: 1, y: 0}}; if (byHand()) Object.entries(curOff()).forEach(([i, p]) => { if (M.parts[i.replace(/::add$/, "")]) P[i] = p; });
+      shown(out).forEach(n => { P[n.id] = {x: Math.round(abs[n.id].x * 10) / 10, y: Math.round(abs[n.id].y * 10) / 10}; }); LAYOUT[lkey()] = P; saveLayout(); render(); };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up); }, true);
 }
 const layCache = new Map();
 async function lay(g) { const k = JSON.stringify(g); if (!layCache.has(k)) { if (layCache.size > 30) layCache.clear(); layCache.set(k, JSON.stringify(await elk.layout(g))); } return JSON.parse(layCache.get(k)); }
@@ -1431,14 +1537,14 @@ function routePts(e, cont, abs, s) {  // ELK's route, or a fresh elbow when one 
   const base = abs[e.container || cont.id] || {x: 0, y: 0, cx: 0, cy: 0};
   const ow = id => { let k = id; while (k && !abs[k]) k = k.includes(".") ? k.slice(0, k.lastIndexOf(".")) : ""; return abs[k] || base; };
   const a = ow(e.sources[0]), b = ow(e.targets[0]), P = p => ({x: p.x + base.x, y: p.y + base.y});
-  if (a.cx === base.cx && a.cy === base.cy && b.cx === base.cx && b.cy === base.cy) return {pts: [s.startPoint, ...(s.bendPoints || []), s.endPoint].map(P), moved: false};
   const raw = [s.startPoint, ...(s.bendPoints || []), s.endPoint];
-  const ds = Math.sign(raw[1].x - raw[0].x) || 1, de = Math.sign(raw[raw.length - 1].x - raw[raw.length - 2].x) || 1;
+  const ds = Math.sign(raw[1].x - raw[0].x) || 1, de = Math.sign(raw[raw.length - 1].x - raw[raw.length - 2].x) || 1, who = {ds, de, a: a.n && a.n.id, b: b.n && b.n.id};
+  if (Math.abs(a.cx - b.cx) < .3 && Math.abs(a.cy - b.cy) < .3) { const dx = a.cx - base.cx, dy = a.cy - base.cy; return {...who, ox: base.x + dx, oy: base.y + dy, pts: raw.map(P).map(p => ({x: p.x + dx, y: p.y + dy})), moved: false}; }
   const st = P(s.startPoint), en = P(s.endPoint); st.x += a.cx - base.cx; st.y += a.cy - base.cy; en.x += b.cx - base.cx; en.y += b.cy - base.cy;
   const G = 18, p1 = {x: st.x + ds * G, y: st.y}, p4 = {x: en.x - de * G, y: en.y};
-  if (ds === de && (p4.x - p1.x) * ds >= 0) { const mx = (p1.x + p4.x) / 2; return {pts: [st, {x: mx, y: st.y}, {x: mx, y: en.y}, en], moved: true}; }
+  if (ds === de && (p4.x - p1.x) * ds >= 0) { const mx = (p1.x + p4.x) / 2; return {...who, pts: [st, {x: mx, y: st.y}, {x: mx, y: en.y}, en], moved: true}; }
   const my = Math.abs(st.y - en.y) > 60 ? (st.y + en.y) / 2 : Math.max(st.y, en.y) + 60;
-  return {pts: [st, p1, {x: p1.x, y: my}, {x: p4.x, y: my}, p4, en], moved: true};
+  return {...who, pts: [st, p1, {x: p1.x, y: my}, {x: p4.x, y: my}, p4, en], moved: true};
 }
 function tagMv(g, id, abs, move = true) { const ch = []; let k = id; while (k && k !== "root" && ch.length < 12) { ch.push(k); k = abs[k] && abs[k].p; } if (move) g.dataset.mv = id; g.dataset.chain = ch.join(" "); }
 let justMoved = false;
@@ -1473,7 +1579,7 @@ function canvasShell(title, lead, extra = "", edit = null) {
   document.querySelectorAll("#main [data-pins]").forEach(b => b.onclick = () => { PINS = b.dataset.pins === "1"; try { localStorage.setItem("syskeel-pins", PINS ? "1" : "0"); } catch (e) {} render(); });
   return $("#cv");
 }
-const EDIT_HINT = "Click a port, then the port at the other end (or a part, to give it a new port). Click a wire for its details or to remove it. Click a part to edit it.";
+const EDIT_HINT = "Click a port, then the port at the other end (or a part, to give it a new port). Click a wire for its details or to remove it. Click a part to edit it, drag it to move it.";
 function portClick(part, q) {
   const full = `${part}.${q.name}`;
   if (!pend) { pend = {full, part, q}; document.querySelectorAll(`.port[data-full="${CSS.escape(full)}"]`).forEach(r => r.classList.add("pend"));
@@ -1486,14 +1592,15 @@ function pendHint() { if (!$("#hint")) return;
   $("#hint").innerHTML = `From <b>${H(short(pend.full))}</b> (${H(pend.q.meaning || pend.q.type)}). Now click the other end: a port of the same type, or a part to add a new port there.${curAsm() ? " If it is in another assembly, open that tab first." : ""} Click anywhere else to cancel.`; $("#hint").style.display = ""; }
 const asmEmpty = () => `<div class="empty">Nothing in ${H(curAsm())} yet.${SERVED ? `<br><br><button class="ebtn" data-form="part">+ Part</button> to add its first part. Parts you already have are moved with Edit part › Assembly.` : ""}</div>`;
 function cancelPend() { pend = null; document.querySelectorAll(".port.pend").forEach(r => r.classList.remove("pend")); if ($("#hint")) $("#hint").style.display = "none"; }
-function panZoom(svg, W, H) {
+function panZoom(svg, W, H, B0 = null) {
   let vb = {x: -20, y: -20, w: W + 40, h: H + 40};
   let mini = null, raf = 0, ready = false;
   const set = () => { if (!ready) return put(); raf ||= requestAnimationFrame(() => { raf = 0; put(); }); };  // at most one redraw a frame, however many wheel steps come in
   const put = () => { svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); const r = svg.getBoundingClientRect(); if (mini) mini();
     vbMem[lkey()] = {x: vb.x, y: vb.y, k: r.width ? vb.w / r.width : null, w: vb.w, h: vb.h}; };  // k: drawing units per screen pixel
+  if (B0) { W = B0.w; H = B0.h; } const X0 = B0 ? B0.x : 0, Y0 = B0 ? B0.y : 0;
   const fit = () => { const r = svg.getBoundingClientRect(), k = Math.max((W + 40) / r.width, (H + 40) / r.height, 1 / 1.15);
-    const w = r.width * k, h = r.height * k; vb = {x: W / 2 - w / 2, y: H / 2 - h / 2, w, h}; set(); };
+    const w = r.width * k, h = r.height * k; vb = {x: X0 + W / 2 - w / 2, y: Y0 + H / 2 - h / 2, w, h}; set(); };
   const mem = vbMem[lkey()];
   if (mem) { const r = svg.getBoundingClientRect();  // same scale as before, whatever the canvas width is now
     vb = mem.k && r.width ? {x: mem.x, y: mem.y, w: r.width * mem.k, h: r.height * mem.k} : {x: mem.x, y: mem.y, w: mem.w, h: mem.h}; set(); } else fit();
@@ -1562,11 +1669,12 @@ const signOf = k => SIGN[(PKINDS.find(x => x[0] === k) || [])[4]] || SIGN.struct
 function drawBox(g, w, h, head) {  // a box with its title bar
   el("path", {class: "b", d: cutBox(w, h)}, g); el("path", {class: "hd", d: `M.5 .5H${w - .5}V${head}H.5Z`}, g); el("path", {class: "hl", d: `M0 ${head}H${w}`}, g);
 }
-function drawEdges(root, out, abs, cls) {
-  allEdges(out).forEach(([e, cont]) => { if (e.ghost) return;
-    const off = abs[e.container || cont.id] || {x: 0, y: 0}; let mid = null;
-    (e.sections || []).forEach(s => {
-      const r = routePts(e, cont, abs, s); if (r.moved) mid = {x: (r.pts[1].x + r.pts[2].x) / 2, y: (r.pts[1].y + r.pts[2].y) / 2};
+function wireLayer(root, out, cls) { const g = el("g", {}, root), w = {list: [], draw(abs, live) { g.replaceChildren(); const l = drawEdges(g, out, abs, cls, live); if (!live) w.list = l; }}; return w; }
+function drawEdges(root, out, abs, cls, live) {
+  const list = routeAll(out, abs, live), by = new Map(); list.forEach(r => by.set(r.e, [...(by.get(r.e) || []), r]));
+  by.forEach((rs, e) => { const r0 = rs[0]; let mid = null;
+    if (r0.moved && !r0.at) { const q = r0.pts.slice(1).map((b, i) => [r0.pts[i], b]).sort((a, b) => Math.abs(b[1].x - b[0].x) - Math.abs(a[1].x - a[0].x))[0]; mid = {x: (q[0].x + q[1].x) / 2, y: (q[0].y + q[1].y) / 2}; }
+    rs.forEach(r => {
       const pts = bevel(r.pts).map(p => `${p.x},${p.y}`);
       let hit = null;
       if (editing && e.c && e.c.ok !== undefined) { hit = el("path", {d: "M" + pts.join(" L"), class: "ehit"}, root);
@@ -1581,9 +1689,10 @@ function drawEdges(root, out, abs, cls) {
       path.dataset.ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : (e.a ? `${M.top}.${e.a.s}|${M.top}.${e.a.t}` : `${e.sources[0]}|${e.targets[0]}`);
       if (e.c) el("title", {}, path).textContent = `${short(e.c.a.join("."))} → ${short(e.c.b.join("."))} (${e.c.type})`;
     });
-    (e.labels || []).forEach(l => { if (l.ghost) return; const g = el("g", {class: "elab", "data-ends": e.c ? `${e.c.a[0]}|${e.c.b[0]}` : e.a ? `${M.top}.${e.a.s}|${M.top}.${e.a.t}` : "", transform: mid ? `translate(${mid.x - l.width / 2},${mid.y + 4})` : `translate(${l.x + off.x},${l.y + off.y})`}, root);
+    (e.labels || []).forEach(l => { if (l.ghost) return; const g = el("g", {class: "elab", "data-ends": e.c ? `${e.c.a[0]}|${e.c.b[0]}` : e.a ? `${M.top}.${e.a.s}|${M.top}.${e.a.t}` : "", transform: r0.at ? `translate(${r0.at.x},${r0.at.y})` : mid ? `translate(${mid.x - l.width / 2},${mid.y + 4})` : `translate(${l.x + r0.ox},${l.y + r0.oy})`}, root);
       el("rect", {width: l.width, height: l.height, rx: 5}, g); l.text.split("\n").forEach((t, j) => { el("text", {x: 7, y: 13.5 + j * 15}, g).textContent = t; }); });
   });
+  return list;
 }
 function hot(path, over) {  // the wires of one part; while you point at it, dots run along them and the rest steps back
   document.querySelectorAll("path.erun").forEach(x => x.remove()); const near = new Set([path]);
@@ -1597,7 +1706,7 @@ function hot(path, over) {  // the wires of one part; while you point at it, dot
 async function drawParts(kinds, title, lead) {
   const extra = (focus ? `<span class="chip focus" id="unfocus">Focus: ${H(focus)} ✕</span>` : "");
   const nh = [...hiddenIn(view)].filter(inAsm).length;
-  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details); new parts are added in Electrical.");
+  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details), drag it to move it; new parts are added in Electrical.");
   if ($("#unfocus")) $("#unfocus").onclick = () => { focus = null; render(); };
   $("#hidb").onclick = ev => { ev.stopPropagation(); hideMenu($("#hidb")); };
   const {graph: g1} = buildElectrical(kinds), graph = keepPlace(g1); PUSHED = {}; tidyButton(graph);
@@ -1605,46 +1714,46 @@ async function drawParts(kinds, title, lead) {
   if (!g1.children.length) { cv.innerHTML = M.subsystems.length ? `<div class="empty">Nothing of this kind is wired yet.${SERVED ? `<br><br>${view === "electrical" ? `<button class="ebtn" data-form="part">+ Part</button> to add parts, then connect their ports here.` : `Add parts in the <span class="xref" onclick="go('electrical')">Electrical</span> view first.`}` : ""}</div>`
     : `<div class="empty">No subsystems yet.${SERVED ? ` <span class="xref" onclick="go('setup')">Open Setup</span> to add them.` : ""}</div>`; return; }
   // pass 1: let ELK choose the port order that avoids crossings; pass 2: pin ports under the title
-  const first = await lay(JSON.parse(JSON.stringify({...graph, loose: undefined})));
-  const firstAbs = absMap(first);
+  const first = await lay(JSON.parse(JSON.stringify({...graph, loose: undefined, swap: undefined})));
+  OFF = null; const firstAbs = absMap(first);
   allLeaves(graph).forEach(n => {
     if (n.add) return;
     const laid = firstAbs[n.id].n, bySide = {EAST: [], WEST: []};
     laid.ports.forEach(pt => bySide[pt.x > laid.width / 2 ? "EAST" : "WEST"].push(pt));
     const base = id => id.split("#")[0], top = {}; laid.ports.forEach(pt => { top[base(pt.id)] = Math.min(top[base(pt.id)] ?? 1e9, pt.y); });
     const order = id => n.ports.findIndex(q => q.id === id);
-    Object.values(bySide).forEach(list => list.sort((a, b) => top[base(a.id)] - top[base(b.id)] || (base(a.id) === base(b.id) ? order(a.id) - order(b.id) : a.y - b.y)).forEach((pt, i) => {
-      const src = n.ports.find(q => q.id === pt.id); src.x = pt.x; src.y = (n.head ?? 36) - 4 + i * PORT_H; }));
+    Object.values(bySide).forEach(list => list.sort((a, b) => top[base(a.id)] - top[base(b.id)] || (base(a.id) === base(b.id) ? order(a.id) - order(b.id) : a.y - b.y)) && portOrder(n.id, list).forEach((pt, i) => {
+      const src = n.ports.find(q => q.id === pt.id); src.x = pt.x; src.y = (n.head ?? 36) - 4 + i * PORT_H; })); keepOrder(n.id, [...bySide.EAST, ...bySide.WEST].map(pt => pt.id));
     n.layoutOptions["elk.portConstraints"] = "FIXED_POS";
   });
-  const out = await lay({...graph, loose: undefined}); if (graph.loose && graph.loose.length && !placeLoose(out, graph.loose)) { forgetPlace(); return render(); }
-  const abs = absMap(out);
+  const out = await lay({...graph, loose: undefined, swap: undefined}); if (graph.loose && graph.loose.length && !placeLoose(out, graph.loose)) { forgetPlace(); return render(); }
+  const abs = arrange(out, graph);
   const svg = el("svg", {}, cv), root = el("g", {}, svg);
   out.children.forEach(c => { if (c.ghost) return;
-    const a = abs[c.id], g = el("g", {class: "cont", transform: `translate(${a.x},${a.y})`}, root); tagMv(g, c.id, abs);
-    el("rect", {width: c.width, height: c.height, rx: 12}, g); el("path", {class: "mk", d: marks(c.width, c.height)}, g);
+    const a = abs[c.id], g = el("g", {class: "cont", transform: `translate(${a.bx},${a.by})`}, root); tagMv(g, c.id, abs);
+    el("rect", {width: a.bw, height: a.bh, rx: 12}, g); el("path", {class: "mk", d: marks(a.bw, a.bh)}, g);
     if (c.ext) { g.classList.add("ext"); el("text", {x: 14, y: 24, class: "t"}, g).textContent = `${c.ext} ↗`; el("title", {}, g).textContent = `In ${c.ext}: click to open its tab`;
       g.style.cursor = "pointer"; g.addEventListener("click", ev => { if (ev.target.closest(".leaf")) return; setAsm(c.ext); }); return; }
     el("text", {x: 14, y: 24, class: "t"}, g).textContent = M.parts[c.id].name;
-    const nr = partReqs(c.id).length; el("text", {x: 14 + M.parts[c.id].name.length * 12.5 + 10, y: 24, class: "s"}, g).textContent = [(M.prefix_names || {})[M.parts[c.id].name], nr ? `${nr} requirement${nr === 1 ? "" : "s"}` : ""].filter(Boolean).reduce((t, x) => { const u = t ? `${t} · ${x}` : x; return u.length * 5.8 < c.width - M.parts[c.id].name.length * 13 - 38 ? u : t; }, "");
+    const nr = partReqs(c.id).length; el("text", {x: 14 + M.parts[c.id].name.length * 12.5 + 10, y: 24, class: "s"}, g).textContent = [(M.prefix_names || {})[M.parts[c.id].name], nr ? `${nr} requirement${nr === 1 ? "" : "s"}` : ""].filter(Boolean).reduce((t, x) => { const u = t ? `${t} · ${x}` : x; return u.length * 5.8 < a.bw - M.parts[c.id].name.length * 13 - 38 ? u : t; }, "");
     { const t = g.querySelector("text.t"), u = g.querySelector("text.s"); if (t && u) u.setAttribute("x", 14 + Math.max(t.getComputedTextLength(), 10) + 9); }
     g.style.cursor = "pointer"; g.addEventListener("click", ev => { if (ev.target.closest(".leaf")) return; showPart(c.id); });
   });
   const missing = new Set(M.connections.filter(c => !c.ok).flatMap(c => [c.a_txt, c.b_txt]));
   const wired = new Set(M.connections.filter(c => c.ok).flatMap(c => [`${M.top}.${c.a_txt}`, `${M.top}.${c.b_txt}`]));  // connected pins are drawn filled
-  Object.values(abs).forEach(({x, y, n}) => { if (!n.children || !n.children.length || !M.parts[n.id] || M.parts[n.id].depth < 2) return;
-    const g = el("g", {class: "cont asm", transform: `translate(${x},${y})`}, root); tagMv(g, n.id, abs, false); el("rect", {width: n.width, height: n.height, rx: 10}, g);
+  Object.values(abs).forEach(({bx, by, bw, bh, n}) => { if (!n.children || !n.children.length || !M.parts[n.id] || M.parts[n.id].depth < 2) return;
+    const g = el("g", {class: "cont asm", transform: `translate(${bx},${by})`}, root); tagMv(g, n.id, abs); el("rect", {width: bw, height: bh, rx: 10}, g);
     el("text", {x: 12, y: 22, class: "t", style: "font-size:12px"}, g).textContent = M.parts[n.id].name;
     if (M.parts[n.id].doc) el("text", {x: 12 + M.parts[n.id].name.length * 8 + 8, y: 22, class: "s"}, g).textContent = M.parts[n.id].doc.slice(0, 40);
     g.style.cursor = "pointer"; g.addEventListener("click", ev => { if (ev.target.closest(".leaf,.addph")) return; ev.stopPropagation();
       if (pend) { const a = pend.full; cancelPend(); return openForm("connect", {a, bpart: n.id}); } showPart(n.id); }); });
-  drawEdges(root, out, abs, e => `edge ${e.c.kind}${e.c.ok ? "" : " bad"}${e.sense ? " sense" : ""}`);
+  const wires = wireLayer(root, out, e => `edge ${e.c.kind}${e.c.ok ? "" : " bad"}${e.sense ? " sense" : ""}`); wires.draw(abs);
   allLeaves(out).forEach(n => { if (n.ghost) return;
     if (n.id.endsWith("::add")) { const a = abs[n.id], g = el("g", {class: "addph", transform: `translate(${a.x},${a.y})`}, root); tagMv(g, n.id, abs, false);
       el("rect", {width: n.width, height: n.height, rx: 8}, g); el("text", {x: n.width / 2, y: 27, "text-anchor": "middle"}, g).textContent = "+ Part";
       g.addEventListener("click", ev => { ev.stopPropagation(); openForm("part", {parent: n.id.slice(0, -5)}); }); return; }
     const a = abs[n.id], p = M.parts[n.id];
-    const g = el("g", {class: `leaf ${p.source}${n.ext ? " ext" : ""}`, transform: `translate(${a.x},${a.y})`}, root); g.dataset.part = n.id; tagMv(g, n.id, abs, false);
+    const g = el("g", {class: `leaf ${p.source}${n.ext ? " ext" : ""}`, transform: `translate(${a.x},${a.y})`}, root); g.dataset.part = n.id; tagMv(g, n.id, abs);
     drawBox(g, n.width, n.height, 26); g.style.setProperty("--kc", kindCol(partKind(p)));  // the sign shows this colour while you point at the part
     el("path", {class: "sign", d: signOf(partKind(p)), transform: `translate(${n.width - 18},7.5)`}, g);
     el("text", {x: 10, y: 17.5, class: "t"}, g).textContent = partTitle(n.id); el("title", {}, g).textContent = [(PKINDS.find(x => x[0] === partKind(p)) || [])[1] || partKind(p), ...M.gaps.filter(z => (z.refs || []).includes(n.id)).map(z => "⚠ " + z.text)].join("\n");
@@ -1662,7 +1771,7 @@ async function drawParts(kinds, title, lead) {
     g.addEventListener("click", ev => { ev.stopPropagation(); if (pend) { const a = pend.full; cancelPend(); return openForm("connect", {a, bpart: n.id}); } showPart(n.id); });
     g.addEventListener("mouseenter", () => !selected && hot(n.id, true)); g.addEventListener("mouseleave", () => !selected && hot(null));
   });
-  panZoom(svg, out.width, out.height); movable(svg, root); markSel();
+  panZoom(svg, out.width, out.height, extent(out, abs)); movableHand(svg, root, out, abs, wires, wires.draw); markSel();
 }
 async function drawSystem() {
   const cv = canvasShell("System", "Subsystems and everything that crosses between them. Click a subsystem for its interfaces, requirements and faults.",
@@ -1670,9 +1779,9 @@ async function drawSystem() {
     "Parts are added in the Electrical view (+ Part) and wired there or in Power. Subsystems are added in Setup.");
   if (curAsm() && !leafParts().some(p => inAsm(p.path))) { cv.innerHTML = asmEmpty(); wire(cv); return; }
   if (!M.subsystems.length) { cv.innerHTML = `<div class="empty">No subsystems yet.${SERVED ? `<br><br><button class="ebtn" onclick="go('setup')">Open Setup</button> to add them: they become the boxes here and the prefixes of requirement IDs.` : ""}</div>`; return; }
-  const graph = keepPlace(buildSystem().graph); PUSHED = {}; tidyButton(graph); const out = await lay(graph); const abs = absMap(out);
+  const graph = keepPlace(buildSystem().graph); PUSHED = {}; tidyButton(graph); const out = await lay({...graph, loose: undefined, swap: undefined}); placeLoose(out, graph.loose || []); const abs = arrange(out, graph);
   const svg = el("svg", {}, cv), root = el("g", {}, svg);
-  drawEdges(root, out, abs, e => `edge ${e.a.kind}`);
+  const wires = wireLayer(root, out, e => `edge ${e.a.kind}`); wires.draw(abs);
   out.children.forEach(n => { if (n.ghost) return;
     const src = graph.children.find(x => x.id === n.id), s = M.parts[n.id];
     if (src.ext) { const g = el("g", {class: "leaf sysnode ext", transform: `translate(${abs[n.id].x},${abs[n.id].y})`}, root); tagMv(g, n.id, abs);
@@ -1700,7 +1809,7 @@ async function drawSystem() {
     g.addEventListener("click", ev => { ev.stopPropagation(); showPart(n.id); });
     g.addEventListener("mouseenter", () => !selected && hot(n.id, true)); g.addEventListener("mouseleave", () => !selected && hot(null));
   });
-  panZoom(svg, out.width, out.height); movable(svg, root); markSel();
+  panZoom(svg, out.width, out.height, extent(out, abs)); movableHand(svg, root, out, abs, wires, wires.draw); markSel();
 }
 const COMPUTER_RE = /\b(pi|rpi\d*|raspberry|jetson|nuc|computer|laptop|pc|odroid|esp32|teensy|arduino|stm32|mcu|board|nano|orin)\b|pi\d/i;
 function rosHosts() {  // computers a node can run on: boards, parts that already run nodes, and parts that look like computers
@@ -1729,7 +1838,7 @@ async function drawSoftware() {
     (SERVED ? G(`<button class="act addbtn" data-form="ros_topic">+ Topic</button><button class="act addbtn" data-form="ros_node">+ Node</button>`) : ""),
     SERVED ? "Drag boards, computers and topics to move them; drag a node into another board or computer to allocate it there. Connect from the ● on a block's right edge: node → topic publishes, topic → node subscribes, node → node makes a new topic. Click a node, topic or arrow and press Delete to remove it. The wire that carries ROS is marked in Electrical (wire details: ros)." : null);
   if (!M.nodes.length && !SERVED) { cv.innerHTML = `<div class="empty">No ROS2 code found. Add ROS2 code folders in Setup (keel serve).</div>`; return; }
-  const {graph} = buildSoftware(); const out = await lay(graph); const abs = absMap(out);
+  OFF = null; PUSHED = {}; const {graph} = buildSoftware(); const out = await lay(graph); const abs = absMap(out);
   const svg = el("svg", {}, cv), root = el("g", {}, svg);
   out.children.filter(c => c.id.startsWith("h:")).forEach(c => { const src = graph.children.find(x => x.id === c.id);
     const g = el("g", {class: "cont roshost" + (src.none ? " none" : ""), transform: `translate(${abs[c.id].x},${abs[c.id].y})`}, root); g.dataset.host = src.none ? "" : src.host; tagMv(g, c.id, abs);
