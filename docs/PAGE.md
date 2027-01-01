@@ -24,9 +24,6 @@ what you are on, what you can press and links; **red**, **orange**, **amber** an
 power in the diagrams. A click on the strip under the bar code goes to that page.
 Diagonal stripes mean off or empty.
 
-- **Links between subsystems** (Overview): a ring where each subsystem's piece is as long
-  as its links to the others, and a band joins two of them, grey for signal, orange for
-  power. Point at a name or a band to see only its links; click a name to open it.
 - **Diagrams.** Point at a part: dots run along its wires and the rest steps back. Amber
   corners mark a part with a gap, red ones a problem; hold the pointer on it to read which.
   When you zoom in, a small map in the corner shows where you are: press or drag on it.

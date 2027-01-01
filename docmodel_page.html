@@ -578,7 +578,7 @@ aside.open{border-left:1px solid #434347!important;box-shadow:-28px 0 56px rgba(
 .cad3d.lit::before{--l:#2b2b2d}.cad3d.lit :is(.cadinf,.cadkey){color:#2b2b2d}.cad3d.lit .cadinf b{color:#050505}
 /* command bar hover; smoother scrolling */
 .cmd .act,.cmd .act:hover:not(:disabled){border:0!important;border-right:1px solid var(--hair)!important}.cmd .act:last-child,.cmd .act:last-child:hover:not(:disabled){border-right:0!important}.cmd .act.main:hover:not(:disabled){background:color-mix(in srgb,var(--tab) 22%,transparent)!important;color:var(--tab)!important}.cmd .act.main:hover svg{color:var(--tab)!important}
-.stage>canvas{will-change:transform}body.scrolling .lmap :is(.lr,.lt){animation-play-state:paused}
+.stage>canvas{will-change:transform}
 :root{--appr:#3cc47e}.panel h3>.chip{padding:2px 7px!important}
 @media(hover:hover){.bom :is(.bst,.bed) .act{opacity:0!important;transition:opacity .1s}.bom tr:hover :is(.bst,.bed) .act,.bom :is(.bst,.bed) .act:focus-visible{opacity:1!important}}
 .modal .box>h3{padding-right:62px!important}#dx{padding:0 6px!important}header{position:relative;z-index:25}.shell{isolation:isolate}.Draft i{border-color:#8f8f89!important}
@@ -619,15 +619,17 @@ aside.open{border-left:1px solid #434347!important;box-shadow:-28px 0 56px rgba(
 .ngrid{margin-bottom:12px}
 .ngrid.mz{align-items:start!important}
 @media(max-width:900px){.ix{grid-template-columns:1fr}.ix .il{flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--hair);padding:9px 12px}.ix .sn{align-items:center}.ix .lv{flex-direction:row}.ix .ir{border-left:0;border-top:1px solid var(--hair)}.isbar+.stats{grid-template-columns:1fr 1fr}.prose{padding:20px 18px!important}}
-/* links between subsystems */
-@media(min-width:1251px){.ngrid{align-items:stretch!important}.ngrid>div{display:flex!important;flex-direction:column}.ngrid>div:not(:has(.lmap))>.panel:last-child{flex:1}.lmap{flex:1;display:flex;flex-direction:column;min-height:380px}}
-.lmb{flex:1;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(130px,.75fr);gap:24px;min-height:320px;position:relative}.lmb svg{position:absolute;left:0;top:0;width:calc((100% - 24px)*.694);height:100%;overflow:visible}.lml{grid-column:2;align-self:center;display:grid;gap:3px}.lml .stat{background:none;border:0;text-align:left;font:500 12px var(--mono)!important;padding:5px 0;cursor:pointer}
-.lmk{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap}.lmk i{display:inline-block;width:8px;height:8px;margin-right:6px}
-.lb{fill:var(--c);fill-opacity:.15;stroke:var(--c);stroke-opacity:.5;stroke-width:.7;transition:fill-opacity .15s,stroke-opacity .15s}.lr{fill:none;stroke:var(--c);stroke-width:2;stroke-dasharray:3 97;pointer-events:none;animation:run 7s linear infinite}.ln{cursor:pointer}.ln path{fill:#8f8f8a;transition:fill .15s}.ln text{font:600 10.5px var(--mono)!important;fill:var(--ink)}
-.lt{stroke:#4b4b4e;stroke-width:1;fill:none;transform-origin:0 0;animation:spin 240s linear infinite}.lx{stroke:#5a5a5d;stroke-width:1}
-.lmap.pick .lb:not(.hot){fill-opacity:.04;stroke-opacity:.14}.lmap.pick .lr:not(.hot){opacity:.1}.lb.hot{fill-opacity:.38;stroke-opacity:1}.ln.hot path{fill:var(--tab)}.ln.hot text{fill:var(--tab)}.lmap.pick .ln:not(.hot){opacity:.45}.lml .stat.hot,.lml .stat.hot b{color:var(--tab)}.lml .stat.hot i::after{background:var(--tab)}
-@keyframes run{from{stroke-dashoffset:3}to{stroke-dashoffset:-97}}@keyframes spin{to{transform:rotate(360deg)}}body.still .lr{display:none}
-@media(max-width:900px){.lmb{display:block}.lmb svg{position:static;width:100%;height:auto}}
+/* the box that fills what is left of the shorter column on Overview */
+.lmap{display:none}@media(min-width:1251px){.ngrid{align-items:stretch!important}.ngrid>div{display:flex!important;flex-direction:column}.ngrid>div:not(:has(.lmap))>.panel:last-child{flex:1}
+.panel.lmap{display:block;flex:1;min-height:90px;position:relative;overflow:hidden;padding:0!important;background:#050506!important;container-type:size}}
+.lmap .fd{position:absolute;inset:0;clip-path:polygon(100% 0,100% 100%,0 100%);background:radial-gradient(circle,#3a3a3d 1px,transparent 1.3px) 0 0/9px 9px,#121214}
+.lmap .fs{position:absolute;inset:0;clip-path:polygon(calc(100% - 92px) 0,100% 0,100% 0,0 100%,0 100%,0 calc(100% - 52px));background:repeating-linear-gradient(90deg,#232326 0 1px,transparent 1px 6px)}
+.lmap svg.fl{position:absolute;inset:0;width:100%;height:100%}.fl line{stroke:#77777a;stroke-width:1.2;vector-effect:non-scaling-stroke}
+.lmap .fq{position:absolute;right:0;top:0;width:26px;height:26px;background:var(--tab);clip-path:polygon(0 0,100% 0,100% 100%)}
+.lmap .fx{position:absolute;left:50%;top:50%;width:21px;height:21px;margin:-10.5px;background:linear-gradient(var(--ink),var(--ink)) 50%/1px 100% no-repeat,linear-gradient(var(--ink),var(--ink)) 50%/100% 1px no-repeat}
+.lmap .fn{position:absolute;left:22px;top:20px;font-family:"SK Archivo"!important;font-stretch:125%;font-weight:800;font-size:clamp(20px,min(5.6cqw,17cqh),44px);line-height:.95;letter-spacing:.01em;text-transform:uppercase;color:var(--ink)}
+.lmap .fb{position:absolute;right:22px;bottom:20px;color:#9a9a95;text-align:right}.lmap .fb svg{display:block;height:clamp(14px,11cqh,34px);width:clamp(90px,24cqw,190px);margin-left:auto}.lmap .fb span{display:block;margin-top:7px}
+@container (max-height:150px){.lmap .fb span{display:none}}
 /* motion */
 @keyframes up{from{opacity:0;transform:translateY(8px)}}@keyframes side{from{opacity:0;transform:translateX(28px)}}@keyframes grow{from{transform:scaleX(0)}}@keyframes wipe{from{clip-path:inset(0 100% 0 0)}}@keyframes fade{from{opacity:0}}
 #main.enter .hero .blk h2,#main.enter .dtool h2{animation:wipe .26s cubic-bezier(.2,.8,.2,1)}#main.enter .page>:not(.hero):not(.stage),#main.enter .stage .cells{animation:up .24s cubic-bezier(.2,.8,.2,1) backwards}
@@ -738,7 +740,7 @@ function dress() {  // the page head: a block in the tab's colour, and the facts
   const inf = hero.lastElementChild, acts = p.querySelector(":scope > .h2acts"); if (acts) inf.querySelector(".side").prepend(acts);
   const l = p.querySelector(":scope > .lead"); if (l) { inf.append(l); l.classList.add("cut"); l.title = "Click to read all of it"; l.addEventListener("click", e => { if (!e.target.closest("a,.xref,.lnk")) l.classList.toggle("cut"); }); }
 }
-// the ring fills the shorter column, whichever that is now
+// the box goes under the shorter column, whichever that is now
 function placeMap() {
   const g = $("#main .ngrid"), m = g && g.querySelector(".lmap"); if (!m || innerWidth <= 1250) return; const hole = document.createComment(""); m.replaceWith(hole); g.classList.add("mz");  // their own heights, not stretched
   const [a, b] = [...g.children].map(c => [...c.children].reduce((n, x) => n + x.scrollHeight + 12, 0)); hole.remove(); g.classList.remove("mz"); g.children[b < a ? 1 : 0].append(m);
@@ -828,27 +830,8 @@ function stage() {  // one renderer for the whole session; the page is redrawn o
   setTimeout(() => { if (window.CADDATA) { const s = atob(CADDATA), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ld.parse(u.buffer, "", done, fail); } else ld.load("api/cad?file=" + encodeURIComponent(file), done, undefined, fail); }, 250);
 }
 const stageBox = cells => !(M.cad && M.cad.file) ? cells : `<div class="stage" id="stage"><div class="stgt"><div class="mic"><span>Model</span><b>${H(M.cad.file.split("/").pop())}</b></div><div class="mic"><span>Size</span><b id="stgsize">${H(STAGE && STAGE.say || "…")}</b></div></div>${cells}</div>`;
-// how the subsystems hang together: a ring, the longer a subsystem's piece the more links it has; a band is the links between two of them
-function linkMap() {
-  const sub = x => String(x[0] || "").split(".")[1], top = M.top, pairs = {}, tot = {}; M.subsystems.forEach(x => tot[x] = 0);
-  conns.forEach(c => { const a = sub(c.a), b = sub(c.b); if (!(a in tot) || !(b in tot) || a === b) return; const [p, q] = [a, b].sort(), o = pairs[p + "|" + q] ||= {p, q, Signal: 0, Power: 0, Mechanical: 0}; o[c.kind] = (o[c.kind] || 0) + 1; tot[a]++; tot[b]++; });
-  const on = M.subsystems.filter(x => tot[x]), sum = on.reduce((n, x) => n + tot[x], 0), rows = [...M.subsystems].sort((a, b) => tot[b] - tot[a]), max = Math.max(1, ...Object.values(tot));
-  if (on.length < 2) return "";
-  const R = 124, gap = .05, U = (Math.PI * 2 - gap * on.length) / sum, P = (a, r) => `${(Math.sin(a) * r).toFixed(1)} ${(-Math.cos(a) * r).toFixed(1)}`, st = {}; let a0 = gap / 2;
-  on.forEach(x => { st[x] = {a: a0, b: a0 + tot[x] * U, at: a0}; a0 = st[x].b + gap; });
-  const arc = (a, b, r, f) => `A${r} ${r} 0 ${b - a > Math.PI ? 1 : 0} ${f} ${P(f ? b : a, r)}`, bands = [], runs = [], ord = x => on.indexOf(x);
-  const list = Object.values(pairs).flatMap(o => ["Power", "Signal", "Mechanical"].filter(k => o[k]).map(k => ({...o, k, n: o[k]})));
-  const end = {}; on.forEach(x => list.filter(l => l.p === x || l.q === x).sort((l, m) => { const d = l => (ord(x) - ord(l.p === x ? l.q : l.p) + on.length) % on.length; return d(l) - d(m) || l.k.localeCompare(m.k); }).forEach(l => { end[x + l.p + l.q + l.k] = [st[x].at, st[x].at += l.n * U]; }));
-  list.forEach((l, i) => { const [a, b] = end[l.p + l.p + l.q + l.k], [c, d] = end[l.q + l.p + l.q + l.k], r = R - 5, col = {Signal: "var(--sig)", Power: "var(--pwr)", Mechanical: "var(--mech)"}[l.k];
-    bands.push(`<path class="lb" data-s="${l.p} ${l.q}" style="--c:${col}" d="M${P(a, r)}${arc(a, b, r, 1)}Q0 0 ${P(c, r)}${arc(c, d, r, 1)}Q0 0 ${P(a, r)}Z"><title>${H(l.p)} and ${H(l.q)}: ${l.n} ${l.k.toLowerCase()} link${l.n > 1 ? "s" : ""}</title></path>`);
-    runs.push(`<path class="lr" data-s="${l.p} ${l.q}" style="--c:${col};animation-delay:${-(i * 1.7 % 7).toFixed(1)}s" pathLength="100" d="M${P((a + b) / 2, r)}Q0 0 ${P((c + d) / 2, r)}"/>`); });
-  const nodes = on.map(x => { const {a, b} = st[x], m = (a + b) / 2, sn = Math.sin(m); return `<g class="ln" data-s="${x}" data-part="${H(top + "." + x)}"><path d="M${P(a, R)}${arc(a, b, R, 1)}L${P(b, R + 7)}${arc(a, b, R + 7, 0)}Z"/><text x="${(sn * (R + 18)).toFixed(1)}" y="${(-Math.cos(m) * (R + 18) + 3.5).toFixed(1)}" text-anchor="${sn > .25 ? "start" : sn < -.25 ? "end" : "middle"}">${H(x)}</text></g>`; }).join("");
-  const ticks = Array.from({length: 120}, (_, i) => { const a = i * Math.PI / 60; return `M${P(a, 157)}L${P(a, i % 10 ? 159.5 : 164)}`; }).join("");
-  return `<div class="panel lmap"><h3>Links between subsystems</h3><div class="lmb"><svg viewBox="-190 -172 380 344" role="img" aria-label="Links between subsystems"><path class="lt" d="${ticks}"/><path class="lx" d="M-5 0H5M0 -5V5"/>${bands.join("")}${runs.join("")}${nodes}</svg>
-    <div class="lml">${rows.map(x => `<button class="stat" data-s="${x}" data-part="${H(top + "." + x)}" title="${H((M.prefix_names || {})[x] || x)}" style="--c:var(--ink);--w:${Math.round(tot[x] / max * 100)}%"><span>${H(x)}</span><b>${tot[x]}</b><i></i></button>`).join("")}<div class="lmk mic"><span><i style="background:var(--sig)"></i>Signal</span><span><i style="background:var(--pwr)"></i>Power</span>${kindCount("Mechanical") ? `<span><i style="background:var(--mech)"></i>Mechanical</span>` : ""}</div></div></div></div>`;
-}
-document.addEventListener("pointerover", e => { const box = document.querySelector(".lmap"); if (!box) return; const k = e.target.closest?.(".lmap [data-s]"), on = k ? k.dataset.s.split(" ") : null; box.classList.toggle("pick", !!on);
-  box.querySelectorAll("[data-s]").forEach(x => { const s = x.dataset.s.split(" "); x.classList.toggle("hot", !!on && (on.length > 1 ? on.every(y => s.includes(y)) || (s.length === 1 && on.includes(s[0])) : s.includes(on[0]))); }); });
+// a picture, not data: it takes the empty space under the shorter column, whatever its height
+const fillBox = () => `<div class="panel lmap" aria-hidden="true"><div class="fd"></div><div class="fs"></div><svg class="fl" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="0" y1="100" x2="100" y2="0"/></svg><div class="fx"></div><div class="fq"></div><div class="fn">${H(M.name)}</div><div class="fb mic">${barcode(M.name + "-overview")}<span>Overview</span></div></div>`;
 document.addEventListener("click", e => { const t = e.target.closest?.("[data-go]"); if (t && !t.onclick) go(t.dataset.go); });
 // while you scroll, the moving pictures wait, so the page itself has the whole frame
 let scrollAt = -1e4, scrollEnd = 0, calm = null; const wake = () => { if (calm) calm.style.pointerEvents = ""; calm = null; document.body.classList.remove("scrolling"); };
@@ -1840,7 +1823,7 @@ function nowSections() {
     "None: every approved requirement has been tested.")}
   ${sec("Faults with no answer", "no requirement and no decision covers them yet · worst first", n.faults.map(f => `<div class="issue nowr" data-fault="${H(f.id)}" style="--hv:var(--sev${H(f.sev)})"><span class="chip" data-fault="${H(f.id)}" style="--sc:var(--sev${f.sev});border-color:var(--sc)">${H(f.id)}</span><span class="nt">${H(f.failure)}</span><span class="sev" style="--sevc:var(--sev${f.sev})">S${H(f.sev)}</span></div>`),
     "None: every fault has a requirement or a decision.")}
-  ${linkMap()}</div><div>${sec("Gaps", "questions a design review would ask", n.gaps.map(g => `<div class="issue nowr" ${g.refs.length ? `data-part="${g.refs[0]}"` : ""}><span class="k">${H(g.kind)}</span><span class="nt">${H(say(g.text))}</span></div>`), "None.")}</div></div>`;
+  ${fillBox()}</div><div>${sec("Gaps", "questions a design review would ask", n.gaps.map(g => `<div class="issue nowr" ${g.refs.length ? `data-part="${g.refs[0]}"` : ""}><span class="k">${H(g.kind)}</span><span class="nt">${H(say(g.text))}</span></div>`), "None.")}</div></div>`;
 }
 function overview() {
   const rs = M.requirements, st = s => rs.filter(r => r.status === s).length;
