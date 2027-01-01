@@ -1168,7 +1168,7 @@ function leafNode(path, kinds, used) {
   const lw = s => Math.max(0, ...s.map(({q, x, id}) => subText(q, x, id).length + (subTag(q, x, id) ? subTag(q, x, id).length + 1 : 0))) * 6.6;
   const width = Math.max(130, partTitle(path).length * 7.4 + 34, partSub(p).length * 6.4 + 40, lw(E) + lw(W) + 60);
   const height = headOf(p) + Math.max(E.length, W.length, 1) * PORT_H + (!plain() && p.ports.length > ports.length ? 16 : 4);
-  return {id: path, width, height, ports: [...E, ...W].map(({q, id}) => ({id, width: 9, height: 9, layoutOptions: {"elk.port.side": sideAt(path, q)}})),
+  return {id: path, width, height, head: headOf(p), ports: [...E, ...W].map(({q, id}) => ({id, width: 9, height: 9, layoutOptions: {"elk.port.side": sideAt(path, q)}})),
           layoutOptions: {"elk.portConstraints": "FIXED_SIDE", "elk.portAlignment.default": "BEGIN", "elk.spacing.portPort": "11",
 }};
 }
@@ -1359,9 +1359,54 @@ const saveLayout = () => {
     for (const k of keys) { try { await post("api/apply/layout", {view: k, pos: LAYOUT[k] || {}}); } catch (e) { if (!/No change/.test(e.message)) toast(e.message, true); } }
     if (window.syncNow) syncNow(); }, 1500); };
 function absMap(n, ox = 0, oy = 0, out = {}, par = null, cx = 0, cy = 0) {
-  const o = curOff()[n.id] || {x: 0, y: 0}, X = cx + o.x, Y = cy + o.y;
+  const o0 = curOff()[n.id] || {x: 0, y: 0}, o = PUSHED[n.id] ? {x: o0.x, y: o0.y + PUSHED[n.id]} : o0, X = cx + o.x, Y = cy + o.y;
   out[n.id] = {x: ox + (n.x || 0) + o.x, y: oy + (n.y || 0) + o.y, n, p: par, cx: X, cy: Y};
   (n.children || []).forEach(c => absMap(c, out[n.id].x, out[n.id].y, out, n.id, X, Y)); return out; }
+// ---- a diagram keeps its arrangement when something is taken out of it. The layout is made again on every change, so what was deleted stays in it
+// as a ghost: it holds its place and is not drawn. Something new that takes over its wires gets its place. Auto layout forgets the ghosts
+const KEEP = {}, keepId = () => `syskeel-keep:${M.name}:${lkey()}`;
+const ghosts = g => JSON.stringify(g || {}).includes('"ghost":true');
+function forgetPlace() { delete KEEP[lkey()]; try { localStorage.removeItem(keepId()); } catch (e) {} }
+function keepPlace(g1) {
+  const k = lkey(); if (!(k in KEEP)) { try { KEEP[k] = JSON.parse(localStorage.getItem(keepId()) || "null"); } catch (e) { KEEP[k] = null; } }
+  const g0 = KEEP[k], copy = x => JSON.parse(JSON.stringify(x)); if (!g0) { KEEP[k] = copy(g1); return g1; }
+  const own = p => p.split("#")[0], partOf = p => p in N1 || p in N0 ? p : own(p).slice(0, own(p).lastIndexOf(".")), N0 = {}, N1 = {}, P0 = {}, P1 = {}, E0 = [], E1 = {};
+  const walk = (n, N, P, f) => { (n.edges || []).forEach(e => f(e, n.id)); (n.children || []).forEach(c => { N[c.id] = c; P[c.id] = n.id; walk(c, N, P, f); }); }, leaf = n => !(n.children && n.children.length);
+  const ek = e => [e.sources[0], e.targets[0]].sort().join("|") + (e.a && e.a.kind ? "|" + e.a.kind : "");
+  walk(g0, N0, P0, e => E0.push(e)); walk(g1, N1, P1, (e, at) => { E1[ek(e)] = {e, at}; });
+  const ends = e => [partOf(e.sources[0]), partOf(e.targets[0])], lost = id => N0[id] && !N1[id] && leaf(N0[id]) && !N0[id].add;  // deleted, or hidden
+  // a new part wired to what a deleted one was wired to takes its place
+  const swap = {}; Object.keys(N1).filter(id => !N0[id] && leaf(N1[id]) && !N1[id].add).forEach(id => { const near = new Set(Object.values(E1).map(x => ends(x.e)).filter(x => x.includes(id)).flat());
+    const g = Object.keys(N0).filter(x => lost(x) && !swap[x] && P0[x] === P1[id]).map(x => [x, E0.map(ends).filter(y => y.includes(x)).flat().filter(y => y !== x && near.has(y)).length]).sort((a, b) => b[1] - a[1])[0]; if (g && g[1]) swap[g[0]] = id; });
+  const wired = new Set(Object.values(E1).flatMap(x => ends(x.e))), loose = [];  // new and not wired yet: it goes into a free spot, and nothing moves for it
+  const used = new Set(), build = n0 => { const id = swap[n0.id] || n0.id, n1 = N1[id];
+    if (leaf(n0)) { if (n1 && leaf(n1)) { used.add(id); return {...n1}; } if (!n1 && lost(n0.id)) { return {...n0, ghost: true}; } return null; }
+    const kids = n0.children.map(build).filter(Boolean); if (n1 && !leaf(n1)) { used.add(id); n1.children.forEach(c => { if (!N0[c.id] && !used.has(c.id)) { used.add(c.id); if (!leaf(c) || c.add || wired.has(c.id) || !kids.length) kids.push(copy(c)); else loose.push({at: id, n: copy(c)}); } }); return {...n1, children: kids, edges: []}; }
+    return kids.some(c => c.ghost) && kids.every(c => c.ghost) ? {...n0, children: kids, edges: [], ghost: true} : null; };
+  const root = {...g1, children: [], edges: []}; root.children = g0.children.map(build).filter(Boolean); g1.children.forEach(c => { if (!N0[c.id] && !used.has(c.id)) root.children.push(copy(c)); });
+  const NN = {root}, PP = {}; walk(root, NN, PP, () => {}); Object.values(NN).forEach(n => { if (!leaf(n)) n.edges = []; }); let i = 0; const done = new Set();
+  const into = (at, e) => { (NN[at] || root).edges.push({...e, id: "k" + i++}); };
+  E0.forEach(e0 => { const [a, b] = ends(e0), key = ek(e0), hit = E1[key]; if (hit) { if (done.has(key)) return; done.add(key); const l = e0.labels && !hit.e.labels ? {labels: e0.labels.map(x => ({...x, ghost: true}))} : {}; return into(hit.at, {...hit.e, ...l, sources: e0.sources, targets: e0.targets}); }
+    if (!NN[a] || !NN[b] || swap[a] || swap[b]) return; const at = P0[a] === P0[b] ? P0[a] : "root"; into(at, {...e0, c: undefined, ghost: true}); });
+  Object.entries(E1).forEach(([key, x]) => { if (!done.has(key)) into(x.at, x.e); });
+  // a part that lost a wire keeps its size and the side its ports were on, so nothing around it moves
+  const need = {}; Object.values(NN).forEach(n => (n.edges || []).filter(e => e.ghost).forEach(e => [e.sources[0], e.targets[0]].forEach(p => (need[partOf(p)] ||= new Set()).add(p))));
+  Object.keys(NN).forEach(id => { const n = NN[id], o = N0[id]; if (!o || !o.ports || !leaf(n) || n.ghost) return; n.ports = (n.ports || []).map(p => { const q = o.ports.find(x => x.id === p.id); return q ? {...p, layoutOptions: q.layoutOptions} : p; });
+    if (!need[id]) return; const add = o.ports.filter(q => need[id].has(q.id) && !n.ports.some(p => p.id === q.id)).map(q => ({...q, ghost: true})); const order = x => { const j = o.ports.findIndex(q => q.id === x.id); return j < 0 ? 99 : j; }; n.ports = [...n.ports, ...add].sort((a, b) => order(a) - order(b)); n.width = Math.max(n.width, o.width); n.height = Math.max(n.height, o.height); });
+  KEEP[k] = copy(root); try { ghosts(root) || loose.length ? localStorage.setItem(keepId(), JSON.stringify(root)) : localStorage.removeItem(keepId()); } catch (e) {}
+  root.loose = loose; return root;
+}
+let PUSHED = {};
+function placeLoose(out, loose) {
+  const at = {}, pts = []; (function go(n, x, y) { at[n.id] = {n, x, y}; (n.children || []).forEach(c => go(c, x + (c.x || 0), y + (c.y || 0))); })(out, 0, 0);
+  allEdges(out).forEach(([e, cont]) => { if (e.ghost) return; const o = at[e.container || cont.id] || {x: 0, y: 0}; (e.sections || []).forEach(s => { const l = [s.startPoint, ...(s.bendPoints || []), s.endPoint].map(q => [q.x + o.x, q.y + o.y]); l.slice(1).forEach((q, i) => pts.push([l[i], q])); }); });
+  return loose.every(({at: id, n}) => { const c = at[id]; if (!c) return false; const w = n.width, h = n.height, others = c.n.children.filter(x => !x.ghost), G = 16;
+    const free = (x, y) => x >= 16 && y >= 38 && x + w <= c.n.width - 14 && y + h <= c.n.height - 10 && !others.some(o => x < o.x + o.width + G && o.x < x + w + G && y < o.y + o.height + G && o.y < y + h + G) && !pts.some(([a, b]) => Math.min(a[0], b[0]) < c.x + x + w + 12 && Math.max(a[0], b[0]) > c.x + x - 12 && Math.min(a[1], b[1]) < c.y + y + h + 6 && Math.max(a[1], b[1]) > c.y + y - 6);
+    let hit = c.n.children.filter(x => x.ghost).map(x => [x.x, x.y]).find(q => free(...q)); for (let y = 40; !hit && y + h < c.n.height; y += 8) for (let x = 16; !hit && x + w < c.n.width; x += 8) if (free(x, y)) hit = [x, y];
+    if (!hit) { const end = c.y + c.n.height, grow = h + G; hit = [Math.min(...others.map(o => o.x), c.n.width - w - 14), c.n.height - 12 + 4]; if (hit[0] < 12) hit[0] = 12; c.n.width = Math.max(c.n.width, hit[0] + w + 14); c.n.height += grow;  // full: the box grows down, and only what is under it gives way
+      out.children.forEach(o => { if (o !== c.n && !o.ghost && at[o.id].y >= end - 1 && o.x < c.x + c.n.width && o.x + o.width > c.x) { PUSHED[o.id] = (PUSHED[o.id] || 0) + grow; } }); out.height += grow; }
+    const k = {EAST: 0, WEST: 0}; n.ports = (n.ports || []).map(p => { const s = p.layoutOptions["elk.port.side"]; return {...p, x: s === "EAST" ? w : -9, y: (n.head ?? 36) - 4 + k[s]++ * PORT_H}; }); c.n.children.push(Object.assign(n, {x: hit[0], y: hit[1]})); return true; });
+}
 const layCache = new Map();
 async function lay(g) { const k = JSON.stringify(g); if (!layCache.has(k)) { if (layCache.size > 30) layCache.clear(); layCache.set(k, JSON.stringify(await elk.layout(g))); } return JSON.parse(layCache.get(k)); }
 function crossGaps(lines, G = 5) {  // where two arrows cross, the horizontal one gets a gap, so the vertical one passes over it
@@ -1411,13 +1456,14 @@ function movable(svg, root, onDrop) {  // drag any block to move it (and what is
       const o = curOff(), c = o[st.id] || {x: 0, y: 0}; o[st.id] = {x: c.x + st.dx, y: c.y + st.dy}; saveLayout(); render(); };
     window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); }, true);
 }
-function resetLayout() { delete LAYOUT[lkey()]; saveLayout(); render(); }
+function tidyButton(g) { const f = $("#fit"); if ((ghosts(g) || (g.loose || []).length) && f && !f.parentElement.querySelector("[data-tidy]")) { const b = document.createElement("button"); b.className = "btn"; b.dataset.tidy = "1"; b.textContent = "Auto layout"; b.title = "Arrange this view again, without the gaps"; b.onclick = resetLayout; f.after(b); } }
+function resetLayout() { forgetPlace(); delete LAYOUT[lkey()]; saveLayout(); render(); }
 function allEdges(n, out = []) { (n.edges || []).forEach(e => out.push([e, n])); (n.children || []).forEach(c => allEdges(c, out)); return out; }
 
 let zoom = null; const vbMem = {};  // each view (and focus) keeps its own zoom and pan
 function canvasShell(title, lead, extra = "", edit = null) {
   const eb = SERVED && edit && view === "electrical" ? G(`<button class="act addbtn" data-form="port_type">+ Port type</button><button class="act addbtn" data-form="part">+ Part</button><button class="act" data-form="kicad" title="Parts and wires from a KiCad netlist">Import from KiCad</button>`) : "";
-  $("#main").innerHTML = `<div class="diagram">${asmTabs()}<div class="dtool"><div><h2>${title}</h2><p class="lead">${lead}</p></div><span class="sp"></span>${extra}${eb}${view === "electrical" ? `<span class="seg" title="Buses: one wire per bus. Pins: one wire per signal, to the pin it lands on."><button class="${PINS ? "" : "on"}" data-pins="0">Buses</button><button class="${PINS ? "on" : ""}" data-pins="1">Pins</button></span>` : ""}${G(`<button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zin" title="Zoom in">+</button><button class="btn" id="fit">Fit</button>${Object.keys(curOff()).length ? `<button class="btn" onclick="resetLayout()" title="Forget where you moved blocks in this view">Auto layout</button>` : ""}`)}</div>${SERVED && edit ? `<div class="dhint">${edit}</div><div class="hintbar" id="hint" style="display:none"></div>` : ""}<div class="canvas ${editing && edit ? "editing" : ""}" id="cv"></div></div>`;
+  $("#main").innerHTML = `<div class="diagram">${asmTabs()}<div class="dtool"><div><h2>${title}</h2><p class="lead">${lead}</p></div><span class="sp"></span>${extra}${eb}${view === "electrical" ? `<span class="seg" title="Buses: one wire per bus. Pins: one wire per signal, to the pin it lands on."><button class="${PINS ? "" : "on"}" data-pins="0">Buses</button><button class="${PINS ? "on" : ""}" data-pins="1">Pins</button></span>` : ""}${G(`<button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zin" title="Zoom in">+</button><button class="btn" id="fit">Fit</button>${Object.keys(curOff()).length ? `<button class="btn" data-tidy="1" onclick="resetLayout()" title="Forget where you moved blocks in this view">Auto layout</button>` : ""}`)}</div>${SERVED && edit ? `<div class="dhint">${edit}</div><div class="hintbar" id="hint" style="display:none"></div>` : ""}<div class="canvas ${editing && edit ? "editing" : ""}" id="cv"></div></div>`;
   const tb = $("#main .dtool");
   if (tb) { const leg = tb.querySelector(".legend"), row = document.createElement("div"); row.className = "dbtns";
     [...tb.children].slice(1).forEach(x => { if (x !== leg && !x.classList.contains("sp")) row.appendChild(x); else if (x.classList.contains("sp")) x.remove(); });
@@ -1517,7 +1563,7 @@ function drawBox(g, w, h, head) {  // a box with its title bar
   el("path", {class: "b", d: cutBox(w, h)}, g); el("path", {class: "hd", d: `M.5 .5H${w - .5}V${head}H.5Z`}, g); el("path", {class: "hl", d: `M0 ${head}H${w}`}, g);
 }
 function drawEdges(root, out, abs, cls) {
-  allEdges(out).forEach(([e, cont]) => {
+  allEdges(out).forEach(([e, cont]) => { if (e.ghost) return;
     const off = abs[e.container || cont.id] || {x: 0, y: 0}; let mid = null;
     (e.sections || []).forEach(s => {
       const r = routePts(e, cont, abs, s); if (r.moved) mid = {x: (r.pts[1].x + r.pts[2].x) / 2, y: (r.pts[1].y + r.pts[2].y) / 2};
@@ -1535,7 +1581,7 @@ function drawEdges(root, out, abs, cls) {
       path.dataset.ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : (e.a ? `${M.top}.${e.a.s}|${M.top}.${e.a.t}` : `${e.sources[0]}|${e.targets[0]}`);
       if (e.c) el("title", {}, path).textContent = `${short(e.c.a.join("."))} → ${short(e.c.b.join("."))} (${e.c.type})`;
     });
-    (e.labels || []).forEach(l => { const g = el("g", {class: "elab", "data-ends": e.c ? `${e.c.a[0]}|${e.c.b[0]}` : e.a ? `${M.top}.${e.a.s}|${M.top}.${e.a.t}` : "", transform: mid ? `translate(${mid.x - l.width / 2},${mid.y + 4})` : `translate(${l.x + off.x},${l.y + off.y})`}, root);
+    (e.labels || []).forEach(l => { if (l.ghost) return; const g = el("g", {class: "elab", "data-ends": e.c ? `${e.c.a[0]}|${e.c.b[0]}` : e.a ? `${M.top}.${e.a.s}|${M.top}.${e.a.t}` : "", transform: mid ? `translate(${mid.x - l.width / 2},${mid.y + 4})` : `translate(${l.x + off.x},${l.y + off.y})`}, root);
       el("rect", {width: l.width, height: l.height, rx: 5}, g); l.text.split("\n").forEach((t, j) => { el("text", {x: 7, y: 13.5 + j * 15}, g).textContent = t; }); });
   });
 }
@@ -1554,12 +1600,12 @@ async function drawParts(kinds, title, lead) {
   const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details); new parts are added in Electrical.");
   if ($("#unfocus")) $("#unfocus").onclick = () => { focus = null; render(); };
   $("#hidb").onclick = ev => { ev.stopPropagation(); hideMenu($("#hidb")); };
-  const {graph} = buildElectrical(kinds);
-  if (!graph.children.length && curAsm() && !leafParts().some(p => inAsm(p.path))) { cv.innerHTML = asmEmpty(); wire(cv); return; }
-  if (!graph.children.length) { cv.innerHTML = M.subsystems.length ? `<div class="empty">Nothing of this kind is wired yet.${SERVED ? `<br><br>${view === "electrical" ? `<button class="ebtn" data-form="part">+ Part</button> to add parts, then connect their ports here.` : `Add parts in the <span class="xref" onclick="go('electrical')">Electrical</span> view first.`}` : ""}</div>`
+  const {graph: g1} = buildElectrical(kinds), graph = keepPlace(g1); PUSHED = {}; tidyButton(graph);
+  if (!g1.children.length && curAsm() && !leafParts().some(p => inAsm(p.path))) { cv.innerHTML = asmEmpty(); wire(cv); return; }
+  if (!g1.children.length) { cv.innerHTML = M.subsystems.length ? `<div class="empty">Nothing of this kind is wired yet.${SERVED ? `<br><br>${view === "electrical" ? `<button class="ebtn" data-form="part">+ Part</button> to add parts, then connect their ports here.` : `Add parts in the <span class="xref" onclick="go('electrical')">Electrical</span> view first.`}` : ""}</div>`
     : `<div class="empty">No subsystems yet.${SERVED ? ` <span class="xref" onclick="go('setup')">Open Setup</span> to add them.` : ""}</div>`; return; }
   // pass 1: let ELK choose the port order that avoids crossings; pass 2: pin ports under the title
-  const first = await lay(JSON.parse(JSON.stringify(graph)));
+  const first = await lay(JSON.parse(JSON.stringify({...graph, loose: undefined})));
   const firstAbs = absMap(first);
   allLeaves(graph).forEach(n => {
     if (n.add) return;
@@ -1568,13 +1614,13 @@ async function drawParts(kinds, title, lead) {
     const base = id => id.split("#")[0], top = {}; laid.ports.forEach(pt => { top[base(pt.id)] = Math.min(top[base(pt.id)] ?? 1e9, pt.y); });
     const order = id => n.ports.findIndex(q => q.id === id);
     Object.values(bySide).forEach(list => list.sort((a, b) => top[base(a.id)] - top[base(b.id)] || (base(a.id) === base(b.id) ? order(a.id) - order(b.id) : a.y - b.y)).forEach((pt, i) => {
-      const src = n.ports.find(q => q.id === pt.id); src.x = pt.x; src.y = headOf(M.parts[n.id]) - 4 + i * PORT_H; }));
+      const src = n.ports.find(q => q.id === pt.id); src.x = pt.x; src.y = (n.head ?? 36) - 4 + i * PORT_H; }));
     n.layoutOptions["elk.portConstraints"] = "FIXED_POS";
   });
-  const out = await lay(graph);
+  const out = await lay({...graph, loose: undefined}); if (graph.loose && graph.loose.length && !placeLoose(out, graph.loose)) { forgetPlace(); return render(); }
   const abs = absMap(out);
   const svg = el("svg", {}, cv), root = el("g", {}, svg);
-  out.children.forEach(c => {
+  out.children.forEach(c => { if (c.ghost) return;
     const a = abs[c.id], g = el("g", {class: "cont", transform: `translate(${a.x},${a.y})`}, root); tagMv(g, c.id, abs);
     el("rect", {width: c.width, height: c.height, rx: 12}, g); el("path", {class: "mk", d: marks(c.width, c.height)}, g);
     if (c.ext) { g.classList.add("ext"); el("text", {x: 14, y: 24, class: "t"}, g).textContent = `${c.ext} ↗`; el("title", {}, g).textContent = `In ${c.ext}: click to open its tab`;
@@ -1593,7 +1639,7 @@ async function drawParts(kinds, title, lead) {
     g.style.cursor = "pointer"; g.addEventListener("click", ev => { if (ev.target.closest(".leaf,.addph")) return; ev.stopPropagation();
       if (pend) { const a = pend.full; cancelPend(); return openForm("connect", {a, bpart: n.id}); } showPart(n.id); }); });
   drawEdges(root, out, abs, e => `edge ${e.c.kind}${e.c.ok ? "" : " bad"}${e.sense ? " sense" : ""}`);
-  allLeaves(out).forEach(n => {
+  allLeaves(out).forEach(n => { if (n.ghost) return;
     if (n.id.endsWith("::add")) { const a = abs[n.id], g = el("g", {class: "addph", transform: `translate(${a.x},${a.y})`}, root); tagMv(g, n.id, abs, false);
       el("rect", {width: n.width, height: n.height, rx: 8}, g); el("text", {x: n.width / 2, y: 27, "text-anchor": "middle"}, g).textContent = "+ Part";
       g.addEventListener("click", ev => { ev.stopPropagation(); openForm("part", {parent: n.id.slice(0, -5)}); }); return; }
@@ -1605,7 +1651,7 @@ async function drawParts(kinds, title, lead) {
     { const lv = n.ext ? null : partIssue(n.id); if (lv) el("path", {class: "iss " + lv, d: marks(n.width, n.height, 9, 5)}, g); }
     el("text", {x: 10, y: 39, class: "ty"}, g).textContent = partSub(p);
     const shownBase = new Set(n.ports.map(pt => pt.id.split("#")[0])), hidden = p.ports.filter(q => !q.missing && !shownBase.has(`${n.id}.${q.name}`)).length; if (hidden > 0 && !n.ext && !plain()) el("text", {x: 14, y: n.height - 7, class: "more"}, g).append(Object.assign(document.createElementNS("http://www.w3.org/2000/svg", "title"), {textContent: `${hidden} port${hidden > 1 ? "s" : ""} of this part ${hidden > 1 ? "are" : "is"} not in this view (power is in Power)`}), `+${hidden} more`);
-    n.ports.forEach(pt => { const bid = pt.id.split("#")[0], sx = pt.id.includes("#") ? SUBP[pt.id] : null; const q = p.ports.find(x => `${n.id}.${x.name}` === bid); const east = pt.x > n.width / 2;
+    n.ports.forEach(pt => { if (pt.ghost) return; const bid = pt.id.split("#")[0], sx = pt.id.includes("#") ? SUBP[pt.id] : null; const q = p.ports.find(x => `${n.id}.${x.name}` === bid); const east = pt.x > n.width / 2;
       const pr = el("rect", {class: wired.has(bid) ? "port wired" : "port", x: pt.x, y: pt.y, width: pt.width, height: pt.height, rx: 2, stroke: q.missing ? "var(--crit)" : KCOL[q.kind], "stroke-dasharray": q.missing ? "2 2" : ""}, g); pr.dataset.full = `${n.id}.${q.name}`;
       if (pend && pend.full === pr.dataset.full) pr.classList.add("pend");
       const t = el("text", {class: "plab", x: east ? pt.x - 5 : pt.x + pt.width + 5, y: pt.y + 8, "text-anchor": east ? "end" : "start", style: q.missing ? "fill:var(--crit-ink)" : ""}, g); t.textContent = q.missing ? `${q.name} (gone)` : subText(q, sx, pt.id);
@@ -1624,10 +1670,10 @@ async function drawSystem() {
     "Parts are added in the Electrical view (+ Part) and wired there or in Power. Subsystems are added in Setup.");
   if (curAsm() && !leafParts().some(p => inAsm(p.path))) { cv.innerHTML = asmEmpty(); wire(cv); return; }
   if (!M.subsystems.length) { cv.innerHTML = `<div class="empty">No subsystems yet.${SERVED ? `<br><br><button class="ebtn" onclick="go('setup')">Open Setup</button> to add them: they become the boxes here and the prefixes of requirement IDs.` : ""}</div>`; return; }
-  const {graph} = buildSystem(); const out = await lay(graph); const abs = absMap(out);
+  const graph = keepPlace(buildSystem().graph); PUSHED = {}; tidyButton(graph); const out = await lay(graph); const abs = absMap(out);
   const svg = el("svg", {}, cv), root = el("g", {}, svg);
   drawEdges(root, out, abs, e => `edge ${e.a.kind}`);
-  out.children.forEach(n => {
+  out.children.forEach(n => { if (n.ghost) return;
     const src = graph.children.find(x => x.id === n.id), s = M.parts[n.id];
     if (src.ext) { const g = el("g", {class: "leaf sysnode ext", transform: `translate(${abs[n.id].x},${abs[n.id].y})`}, root); tagMv(g, n.id, abs);
       el("rect", {class: "b", width: n.width, height: n.height, rx: 10}, g); el("text", {x: 14, y: 24, class: "t", style: "font-size:14px;letter-spacing:.04em"}, g).textContent = `${src.ext} ↗`;

@@ -540,6 +540,10 @@ with it, not on their own. The layout is saved per view in
 sees the same arrangement, and **↶** can undo a move. **Auto layout**
 (toolbar, once something was moved) lets the page arrange the view again.
 
+**Deleting a part or a wire** leaves the rest where it is: its place stays empty. Put another
+part on the same wires and it goes into that place. A new part waits in a free spot until you
+wire it. **Auto layout** arranges the view again without the gaps.
+
 **Each thing is edited in its own view.** Parts are edited, connected,
 deleted and saved to the parts library in **Electrical**; wires in
 Electrical and Power; ROS nodes and topics in **Software**. Clicking a part
