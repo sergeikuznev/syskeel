@@ -759,21 +759,22 @@ The tie is saved on the part (`attribute cad = "…";`).
 ![3D](images/3d.png)
 
 1. **Fit** and **Save picture** (a PNG of the view).
-2. **The background.** Dark, Grey and Light are for work; Moon, Mars and Cave are below.
+2. **The background.** Dark, Grey and Light are for work; Moon and Mars are below.
 3. **The file**: its size, its components, and how many are tied to a part.
 4. **The colours** of the component you point at and the one you selected.
 
 With a model in the repo, **Overview** shows it too, slowly turning. On both pages a corner frame
 marks each tied part that has something open: red for a problem, amber for a gap.
 
-**Moon**, **Mars** and **Cave** (a cave on Mars) put the model on real ground with rocks and
-shadows, at its real size:
+**Moon** and **Mars** put the model on real ground with rocks and shadows, at its real size:
 
-![In a cave, with lights](images/3d-cave.png)
+![In a lava tube, with lights](images/3d-cave.png)
 
-1. **The light.** Moon and Mars have **Day** and **Night**. The cave has **Entrance** (day or
-   night) and **Deep inside**, where there is no daylight at all. Wherever it is dark, **Lights**
-   puts three light towers around the model, in fixed places.
+1. **The place and the light.** **Surface** is the open ground. **Cave entrance** is a lava tube
+   where the roof fell in: a hole with steep walls, fallen rock under it, and the cave going on
+   to one side. Both have **Day** and **Night**. **Deep inside** is further into the tube, with
+   no daylight at all. In the caves, and outside at night, **Lights** puts three light towers
+   around the model, in fixed places.
 
 Re-export after CAD changes, the way you re-import KiCad; ties hold as long
 as the component keeps its name. With several `.glb` files, pick one in the
