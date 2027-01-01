@@ -461,7 +461,7 @@ aside .ptab:has(tr[data-i]),aside .ptab:has(tr[data-i]) tbody{display:block}asid
 .hero .bc{width:190px}.hero .bc svg{height:36px}.hero .strip i{height:7px;opacity:.42}.hero .strip i.on{flex:2.4;opacity:1}
 @media(max-width:900px){.fx,.rq{grid-template-columns:1fr}.fx .fs{flex-direction:row;align-items:center}.fx ol{grid-template-columns:1fr}.fx .fr,.rq .rr{border-left:0;border-top:1px solid var(--hair)}.hero{grid-template-columns:1fr}.hero .bc,.hero .kvs{display:none}.hero h2{font-size:28px!important}header>div:first-child{grid-template-columns:auto}.cells{grid-template-columns:1fr 1fr}.nfoot,nav button .cd{display:none}}
 /* fourth pass */
-.pill>i,.pill i,.chip i{border-radius:0!important}.cont>text.t{fill:var(--tab)}.cont.ext>text.t{fill:var(--accent)}
+.pill>i,.pill i,.chip i{border-radius:0!important}.cont>text.t{fill:var(--ink)}.cont.ext>text.t{fill:var(--accent)}
 .strip{display:flex;gap:2px;margin-top:5px;height:9px;align-items:flex-end}.strip i{display:block;height:7px!important;flex:1;background:var(--c);opacity:.5!important;cursor:pointer;transition:flex .12s,height .12s}.strip i.on{flex:2.6!important;opacity:1!important}.strip i:hover{opacity:1!important;height:9px!important;flex:2!important}
 .dtool .dbar{margin-left:auto;align-self:center;width:190px;color:var(--faint);padding:6px 0}.dtool .dbar svg{display:block;width:100%;height:20px}body:has(aside.open) .dtool .dbar{display:none}@media(max-width:1250px){.dtool .dbar{display:none}}
 .hero .kvs{flex-wrap:nowrap;white-space:nowrap}.newbtn.addb{background:var(--tab)!important;border-color:var(--tab)!important;color:#0a0a0a!important}.hero label.act{display:inline-flex;align-items:center}
@@ -574,8 +574,28 @@ aside.open{border-left:1px solid #434347!important;box-shadow:-28px 0 56px rgba(
 @media(max-width:900px){aside.open{position:fixed;border-left:0!important;z-index:30}}
 /* a wide table scrolls sideways only, never up and down by a pixel */
 .panel[style*="overflow"]{overflow-y:hidden!important}.bom tr:hover td:first-child{box-shadow:-16px 0 0 #202023,-18px 0 0 var(--tab)!important}.bom tr:hover td:last-child{box-shadow:16px 0 0 #202023!important}
+.lab.idea{border-color:var(--hair)!important;color:var(--muted)!important}
+/* issues */
+.isbar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.isbar .isearch{flex:1 1 320px;max-width:520px;margin:0!important}.isbar .dd:first-of-type{margin-left:auto}.isbar+.stats{grid-template-columns:repeat(4,1fr)}
+.ix{display:grid;grid-template-columns:104px minmax(0,1fr) 214px;background:var(--surface);border:1px solid var(--hair);margin-bottom:8px;--c:#5b5b5f}.ix.bug{--c:var(--crit)}.ix.isdone{opacity:.62}.ix.isdone:hover{opacity:1}
+.ix .il{background:var(--panel);border-left:4px solid var(--c);border-right:1px solid var(--hair);padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}.ix .num{font:600 12px var(--mono);color:var(--muted)}
+.ix .sn{display:flex;align-items:flex-end;gap:9px;font:600 10px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}.ix .lv{display:flex;flex-direction:column-reverse;gap:3px}.ix .lv i{width:20px;height:5px;background:#303033}.ix .lv i.on{background:#c9c9c4}
+.ix .im{padding:12px 18px 13px;min-width:0}.ix .im .t{font:720 15.5px/1.25 "SK Archivo",sans-serif;font-stretch:112%;letter-spacing:-.01em;color:var(--ink);width:fit-content}.ix .im .t:hover{color:var(--tab);text-decoration:none;filter:none}.ix.bug .im .t:hover{color:var(--crit)}
+.ix .links{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:9px 0 0!important}.ix .ik{font:600 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:4px}.ix.bug .ik{color:var(--crit-ink)}
+.ix details{margin-top:9px}.ix summary{font:500 11.5px var(--mono);color:var(--muted);cursor:pointer;width:fit-content}.ix summary:hover{color:var(--ink)}
+.ix .ir{border-left:1px solid var(--hair);padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-content:start;align-items:end}.ix .stpill{grid-column:1/-1;justify-content:flex-start;width:100%;background:#1a1a1b!important;border:1px solid #37373a!important;color:var(--ink)!important;padding:5px 9px!important;height:auto!important}.ix .stpill i{margin-left:auto}.ix .stpill:hover:not(:disabled){border-color:var(--tab)!important}
+.ix .meta{font:500 10.5px/1.5 var(--mono);color:var(--faint)}.ix .ia{display:flex;gap:12px;align-items:baseline;font:500 11px var(--mono)}.ix .ia a{font-size:11px}.ix .ia .act.dz{border:0!important;background:none!important;padding:0!important;color:var(--faint)!important;font:500 11px var(--mono)!important}.ix .ia .act.dz:hover{color:var(--crit-ink)!important}
+.lab{border-radius:0!important;padding:1px 7px!important}
+/* long text is for reading: a text face, softer than white, more air. Numbers, names and code stay in the typewriter face */
+.prose,.dtext,.ix .body,.tc .bd,#drawer .body,.icard .body,.logcard .body{font-family:"SK Archivo",-apple-system,sans-serif!important;font-stretch:100%;font-weight:400;font-size:15px!important;line-height:1.68!important;color:#c6c6c1!important;letter-spacing:.003em}.ix .body,.tc .bd,#drawer .body,.dtext{font-size:14px!important;line-height:1.6!important}
+:is(.prose,.dtext,.body,.bd) :is(p,li,td,blockquote){color:inherit;font-family:inherit}:is(.prose,.dtext,.body,.bd) :is(b,strong){color:#ecece7;font-weight:640}:is(.prose,.dtext,.body,.bd) :is(code,pre){font-family:var(--mono)!important;font-size:.88em!important;color:#d6d6d1}
+.prose{padding:30px 40px 44px!important;max-width:820px!important}.prose :is(p,ul,ol){margin:0 0 14px}.prose li{margin:0 0 7px}.prose li::marker{color:var(--faint)}.prose h1,.prose h2,.prose h3{color:#ecece7!important}.prose h2{margin-top:34px!important;padding-top:20px!important;font-size:16px!important}.prose td,.prose th{font-size:13.5px;line-height:1.5}
+.fx ol li,.rq .rt,.nowr .nt{color:#dadad5}.nowr[data-fault]:hover .nt{color:var(--hv)}
+.ngrid{margin-bottom:12px}
+.ngrid.mz{align-items:start!important}
+@media(max-width:900px){.ix{grid-template-columns:1fr}.ix .il{flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--hair);padding:9px 12px}.ix .sn{align-items:center}.ix .lv{flex-direction:row}.ix .ir{border-left:0;border-top:1px solid var(--hair)}.isbar+.stats{grid-template-columns:1fr 1fr}.prose{padding:20px 18px!important}}
 /* links between subsystems */
-@media(min-width:1251px){.ngrid{align-items:stretch!important}.ngrid>div:first-child{display:flex!important;flex-direction:column}.lmap{flex:1;display:flex;flex-direction:column;min-height:380px}}
+@media(min-width:1251px){.ngrid{align-items:stretch!important}.ngrid>div{display:flex!important;flex-direction:column}.ngrid>div:not(:has(.lmap))>.panel:last-child{flex:1}.lmap{flex:1;display:flex;flex-direction:column;min-height:380px}}
 .lmb{flex:1;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(130px,.75fr);gap:24px;min-height:320px;position:relative}.lmb svg{position:absolute;left:0;top:0;width:calc((100% - 24px)*.694);height:100%;overflow:visible}.lml{grid-column:2;align-self:center;display:grid;gap:3px}.lml .stat{background:none;border:0;text-align:left;font:500 12px var(--mono)!important;padding:5px 0;cursor:pointer}
 .lmk{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap}.lmk i{display:inline-block;width:8px;height:8px;margin-right:6px}
 .lb{fill:var(--c);fill-opacity:.15;stroke:var(--c);stroke-opacity:.5;stroke-width:.7;transition:fill-opacity .15s,stroke-opacity .15s}.lr{fill:none;stroke:var(--c);stroke-width:2;stroke-dasharray:3 97;pointer-events:none;animation:run 7s linear infinite}.ln{cursor:pointer}.ln path{fill:#8f8f8a;transition:fill .15s}.ln text{font:600 10.5px var(--mono)!important;fill:var(--ink)}
@@ -694,6 +714,12 @@ function dress() {  // the page head: a block in the tab's colour, and the facts
   const inf = hero.lastElementChild, acts = p.querySelector(":scope > .h2acts"); if (acts) inf.querySelector(".side").prepend(acts);
   const l = p.querySelector(":scope > .lead"); if (l) { inf.append(l); l.classList.add("cut"); l.title = "Click to read all of it"; l.addEventListener("click", e => { if (!e.target.closest("a,.xref,.lnk")) l.classList.toggle("cut"); }); }
 }
+// the ring fills the shorter column, whichever that is now
+function placeMap() {
+  const g = $("#main .ngrid"), m = g && g.querySelector(".lmap"); if (!m || innerWidth <= 1250) return; const hole = document.createComment(""); m.replaceWith(hole); g.classList.add("mz");  // their own heights, not stretched
+  const [a, b] = [...g.children].map(c => [...c.children].reduce((n, x) => n + x.scrollHeight + 12, 0)); hole.remove(); g.classList.remove("mz"); g.children[b < a ? 1 : 0].append(m);
+}
+new MutationObserver(placeMap).observe($("#main"), {childList: true});
 new MutationObserver(stage).observe($("#main"), {childList: true});
 new MutationObserver(dress).observe($("#main"), {childList: true});
 // ------------------------------------------------------------------ motion, the living picture on Overview, and the frames around parts that need you
@@ -1530,7 +1556,7 @@ async function drawParts(kinds, title, lead) {
     el("rect", {class: "band", x: 0, y: 0, width: n.width, height: 4, style: `fill:${kindCol(partKind(p))}`}, g); g.style.setProperty("--kc", kindCol(partKind(p)));  // a selected part is outlined in this colour
     el("text", {x: 14, y: 20, class: "t"}, g).textContent = partTitle(n.id); el("title", {}, g).textContent = partKind(p);
     el("text", {x: 14, y: 35, class: "ty"}, g).textContent = partSub(p);
-    const shownBase = new Set(n.ports.map(pt => pt.id.split("#")[0])), hidden = p.ports.filter(q => !q.missing && !shownBase.has(`${n.id}.${q.name}`)).length; if (hidden > 0 && !n.ext && !plain()) el("text", {x: 14, y: n.height - 7, class: "more"}, g).textContent = `+${hidden} port${hidden > 1 ? "s" : ""} not in this view`;
+    const shownBase = new Set(n.ports.map(pt => pt.id.split("#")[0])), hidden = p.ports.filter(q => !q.missing && !shownBase.has(`${n.id}.${q.name}`)).length; if (hidden > 0 && !n.ext && !plain()) el("text", {x: 14, y: n.height - 7, class: "more"}, g).append(Object.assign(document.createElementNS("http://www.w3.org/2000/svg", "title"), {textContent: `${hidden} port${hidden > 1 ? "s" : ""} of this part ${hidden > 1 ? "are" : "is"} not in this view (power is in Power)`}), `+${hidden} more`);
     n.ports.forEach(pt => { const bid = pt.id.split("#")[0], sx = pt.id.includes("#") ? SUBP[pt.id] : null; const q = p.ports.find(x => `${n.id}.${x.name}` === bid); const east = pt.x > n.width / 2;
       const pr = el("rect", {class: wired.has(bid) ? "port wired" : "port", x: pt.x, y: pt.y, width: pt.width, height: pt.height, rx: 2, stroke: q.missing ? "var(--crit)" : KCOL[q.kind], "stroke-dasharray": q.missing ? "2 2" : ""}, g); pr.dataset.full = `${n.id}.${q.name}`;
       if (pend && pend.full === pr.dataset.full) pr.classList.add("pend");
@@ -2056,6 +2082,15 @@ const avatar = (who, url) => `<img class="av" alt="" src="${H(url || (who && who
 let ist = "open", ikind = "all", isub = "", iq = "";
 const istOf = (i, x) => x === "all" || (x === "open" ? i.state === "open"
   : x === "active" ? i.state === "open" && ["todo", "in progress", "in review"].includes(i.status) : i.state === "closed");
+// one issue, built like a fault: number and priority, what it is, where it stands
+function issueCard(i) {
+  const lv = {must: 3, should: 2, could: 1}, pr = i.labels.map(l => l.toLowerCase()).find(l => l in lv), own = new Set([...Object.keys(lv), i.kind, "idea", "bug", ...i.subsystems.map(x => x.toLowerCase())]);
+  const rest = i.labels.filter(l => !l.startsWith("status: ") && !own.has(l.toLowerCase()));
+  return `<div class="ix ${i.state === "closed" ? "isdone" : ""} ${i.kind === "bug" ? "bug" : ""}" id="i${i.number}"><div class="il"><span class="num">${i.number ? "#" + i.number : "#…"}</span>${pr ? `<span class="sn" title="Priority: ${pr}"><span class="lv">${[1, 2, 3].map(n => `<i class="${n <= lv[pr] ? "on" : ""}"></i>`).join("")}</span>${pr}</span>` : ""}</div>
+      <div class="im"><div class="t ilink" data-iss="${i.number}">${H(i.title)}</div><div class="links"><span class="ik">${H(i.kind === "bug" ? "Bug" : i.kind === "idea" ? "Idea" : "Issue")}</span>${i.subsystems.map(subChip).join("")}${i.reqs.map(r => reqChip(reqById[r])).join("")}${rest.map(l => labChip(l, (i.colors || {})[l])).join("")}</div>
+      ${i.body ? `<details><summary>Details</summary><div class="body">${mdLite(i.body)}</div></details>` : ""}</div>
+      <div class="ir">${stPill(i)}<div class="meta">${H(i.author)}<br>${i.state === "closed" && i.closed ? "closed " + tm(i.closed) : tm(i.updated)}</div><div class="ia"><a href="${H(i.url)}" target="_blank">GitHub ↗</a>${SERVED && i.number ? `<button class="act dz" data-form="issue_delete" data-number="${i.number}" title="Delete this issue here and on GitHub">Delete</button>` : ""}</div></div></div>`;
+}
 function issuesPage() {
   const all = M.issues || [];
   const n = x => all.filter(i => istOf(i, x) && (ikind === "all" || i.kind === ikind) && (!isub || i.subsystems.includes(isub))).length;
@@ -2066,15 +2101,11 @@ function issuesPage() {
     .sort((a, b) => (a.state === "closed") - (b.state === "closed") || String(a.state === "closed" ? b.closed || b.updated : b.updated).localeCompare(String(a.state === "closed" ? a.closed || a.updated : a.updated)));
   page(`<h2>Issues${addB([["idea", "Idea"], ["bug", "Bug"]])}</h2>
     <p class="lead">From GitHub${M.issue_error && M.issue_error !== "skipped" ? ` — <span style="color:var(--warn-ink)">not loaded: ${H(M.issue_error)}</span>` : M.issue_error === "skipped" ? " (skipped this build)" : ""}. ${SERVED ? "" : `Snapshot from ${H((M.built || "").replace("T", " "))}.`} Labels place each issue in a subsystem; requirement IDs in the text link it to requirements.</p>
-    <input id="iq" class="isearch" placeholder="Search issues by title, text or #number…" value="${H(iq)}">
-    <div class="ifbar"><div class="itabs">${[["open", "Open", "everything not closed"], ["active", "Active", "Todo, In progress and In review"], ["closed", "Closed", "Done, Not planned, Duplicate"], ["all", "All", ""]].map(([x, l, t]) => `<button class="itab ${x === ist ? "on" : ""}" data-ist="${x}" title="${t}">${l} <span class="cnt">${n(x)}</span></button>`).join("")}</div>
-      <span style="flex:1"></span>
+    <div class="isbar"><input id="iq" class="isearch" placeholder="Search issues by title, text or #number…" value="${H(iq)}">
       <label class="dd">Type<select id="ik"><option value="all">all</option><option value="idea" ${ikind === "idea" ? "selected" : ""}>idea</option><option value="bug" ${ikind === "bug" ? "selected" : ""}>bug</option></select></label>
       <label class="dd">Subsystem<select id="isub"><option value="">all</option>${LABELS().map(([v]) => v.toUpperCase()).map(x => `<option value="${x}" ${x === isub ? "selected" : ""}>${x}${(M.prefix_names || {})[x] ? ` · ${H(M.prefix_names[x])}` : ""}</option>`).join("")}</select></label></div>
-    ${vis.map((i, k) => `${i.state === "closed" && (k === 0 || vis[k - 1].state !== "closed") ? `<div class="sgroup"><h3>Closed</h3><span class="c">most recently closed first</span></div>` : ""}<div class="icard ${i.state === "closed" ? "isdone" : ""}" id="i${i.number}"><div class="top">${stPill(i)}<span class="num">${i.number ? "#" + i.number : "#…"}</span><span class="t ilink" data-iss="${i.number}">${H(i.title)}</span>
-      ${i.labels.filter(l => !l.startsWith("status: ")).map(l => labChip(l, (i.colors || {})[l])).join("")}<span class="meta">${H(i.author)} · ${i.state === "closed" && i.closed ? "closed " + tm(i.closed) : tm(i.updated)} · <a href="${H(i.url)}" target="_blank">GitHub ↗</a>${SERVED && i.number ? ` <button class="act dz" style="padding:0 7px;margin-left:6px" data-form="issue_delete" data-number="${i.number}" title="Delete this issue here and on GitHub">Delete</button>` : ""}</span></div>
-      <div class="links" style="margin-top:6px">${i.subsystems.map(subChip).join("")}${i.reqs.map(r => reqChip(reqById[r])).join("")}</div>
-      ${i.body ? `<details><summary>Details</summary><div class="body">${mdLite(i.body)}</div></details>` : ""}</div>`).join("") || `<div class="empty">No issues match.</div>`}`);
+    ${stats([["open", "Open", "everything not closed"], ["active", "Active", "Todo, In progress and In review"], ["closed", "Closed", "Done, Not planned, Duplicate"], ["all", "All", ""]].map(([x, l, t]) => [l, n(x), n("all"), x === ist ? "var(--tab)" : "#8a8a84", `data-ist="${x}" title="${t}"`, x === ist]))}
+    ${vis.map((i, k) => `${i.state === "closed" && (k === 0 || vis[k - 1].state !== "closed") ? `<div class="sgroup"><h3>Closed</h3><span class="c">most recently closed first</span></div>` : ""}${issueCard(i)}`).join("") || `<div class="empty">No issues match.</div>`}`);
   document.querySelectorAll("[data-iss]").forEach(e => e.onclick = () => showIssue(+e.dataset.iss));
   document.querySelectorAll("[data-stmenu]").forEach(e => e.onclick = ev => { ev.stopPropagation(); statusMenu(e, +e.dataset.stmenu); });
   $("#iq").oninput = e => { iq = e.target.value.toLowerCase(); const p = e.target.selectionStart; issuesPage(); $("#iq").focus(); $("#iq").setSelectionRange(p, p); };
@@ -2776,7 +2807,7 @@ function formSpec(kind, d) {
   }
 }
 // buttons that add something are green: every button whose label starts with "+"
-const markAdd = root => root.querySelectorAll && root.querySelectorAll("button").forEach(b => { if (/^\s*\+\s/.test(b.textContent) && !b.classList.contains("addb")) b.classList.add("addb"); });
+const markAdd = root => root && root.querySelectorAll && root.querySelectorAll("button").forEach(b => { if (/^\s*\+\s/.test(b.textContent) && !b.classList.contains("addb")) b.classList.add("addb"); });
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && (markAdd(n), n.tagName === "BUTTON" && markAdd(n.parentNode))))).observe(document.documentElement, {childList: true, subtree: true});
 document.addEventListener("DOMContentLoaded", () => markAdd(document));
 const ownTypes = () => { const st = SET(), custom = (st.port_types || []).filter(t => t.custom), builtin = (st.port_types || []).filter(t => !t.custom);
