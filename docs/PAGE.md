@@ -17,17 +17,21 @@ view, with its panel.
 2. **What it is**: pin, part, subsystem, node, topic, requirement, fault, decision, issue, doc or view.
 3. **The keys**: ↑ ↓ to move, Enter to open, Esc to close.
 
-The page follows your system's light or dark setting. Dark is a strict,
-square "operations" look: black canvas, hairlines, monospace for IDs and
-values, and colour only where it means something (cyan: selected, links and
-MCUs; green: OK and add; red: problems and delete; amber: gaps and warnings;
-grey: signal wires; orange: power; violet: ROS). Everything clickable shows a
-pointing hand and lights up on hover; nothing else does.
+The page is always dark: a black canvas, thin lines, wide capitals for titles and
+one typewriter font for everything you read. Colour means something: **cyan** is
+what you are on, what you can press and links; **red**, **orange**, **amber** and
+**green** are a state (a problem or delete, a serious one, a gap, OK); orange is also
+power in the diagrams. The four groups of the sidebar have one quiet colour each, on
+the edge of the page title and in the strip under the bar code (a click on the strip
+goes to that page). Diagonal stripes mean off or empty.
 
-- **Buttons.** An action lights up cyan as you point at it (text, border and a
-  light cyan tint, like the selected item in the sidebar); an add button
-  lights up green; Delete is red. Small controls (zoom − + Fit, switches)
-  just brighten.
+- **Glass.** The side panel over a diagram and the tiles on Overview let through what
+  is behind them, blurred.
+- **Motion.** Pages, panels and numbers come in within a third of a second.
+  **Motion: on** on Overview turns all of it off, for this browser; a computer set to
+  reduced motion starts with it off.
+- **Buttons.** The main one is filled cyan; the others light up as you point at them;
+  Delete is red. In the side panel they are one bar under the title.
 - **Blocks.** Buttons that belong together sit side by side in one block,
   each with its own border (add and edit; zoom; export; a filter or currency
   switch), a little apart from the next block. Delete always stands on its own.
@@ -49,8 +53,9 @@ Concepts (what a requirement is, what makes a good fault row) are in the
 [handbook](HANDBOOK.md). The few terminal commands (install, hooks, CI) are in
 [TERMINAL.md](TERMINAL.md).
 
-All screenshots come from a demo rover (dark theme, 1440 × 900): the `.ioc`
-is real, the modules, wiring, ROS2 code and records are invented. The pink
+All screenshots come from a demo rover (1440 × 900): the `.ioc` is real, the
+modules, wiring, ROS2 code and records are invented. They show the look before the
+redesign of January 2027: the same pages and buttons, in other colours. The pink
 numbered boxes on a screenshot match the numbered list under it.
 
 **Contents**
@@ -751,6 +756,11 @@ spaces don't matter) opens that part's panel: its kind, subsystem, part number,
 price, ports, wires and requirements. Others show as **structure**; their
 panel has **Tie to this part** for the ones that are a part with another name.
 The tie is saved on the part (`attribute cad = "…";`).
+
+With a model in the repo, **Overview** shows it too, slowly turning: drag to turn it
+yourself. On both pages a corner frame marks each tied part that has something open:
+red for a problem, amber for a gap. The line under the model on the 3D page counts
+its components and how many are tied to a part.
 
 Re-export after CAD changes, the way you re-import KiCad; ties hold as long
 as the component keeps its name. With several `.glb` files, pick one in the
