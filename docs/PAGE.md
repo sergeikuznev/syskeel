@@ -21,13 +21,15 @@ The page is always dark: a black canvas, thin lines, wide capitals for titles an
 one typewriter font for everything you read. Colour means something: **cyan** is
 what you are on, what you can press and links; **red**, **orange**, **amber** and
 **green** are a state (a problem or delete, a serious one, a gap, OK); orange is also
-power in the diagrams. The four groups of the sidebar have one quiet colour each, on
-the edge of the page title and in the strip under the bar code (a click on the strip
-goes to that page). Diagonal stripes mean off or empty.
+power in the diagrams. A click on the strip under the bar code goes to that page.
+Diagonal stripes mean off or empty.
 
 - **Links between subsystems** (Overview): a ring where each subsystem's piece is as long
   as its links to the others, and a band joins two of them, grey for signal, orange for
   power. Point at a name or a band to see only its links; click a name to open it.
+- **Diagrams.** Point at a part: dots run along its wires and the rest steps back. Amber
+  corners mark a part with a gap, red ones a problem; hold the pointer on it to read which.
+  When you zoom in, a small map in the corner shows where you are: press or drag on it.
 - **Glass.** The side panel over a diagram and the tiles on Overview let through what
   is behind them, blurred.
 - **Motion.** Pages, panels and numbers come in within a third of a second. On a
@@ -49,7 +51,7 @@ goes to that page). Diagonal stripes mean off or empty.
 - **The side panel.** Clicking an item opens it in the panel on the right;
   clicking a link inside the panel (a part, a requirement, a fault) opens that
   one in the same panel, and **←** (next to ✕, or Alt ←) goes back, step by
-  step. ✕, Esc or a click on empty space closes it.
+  step. ✕ or a click on empty space closes it.
 - **Dropdowns** are the page's own: ↑ / ↓, Enter and Esc work in them.
 
 Concepts (what a requirement is, what makes a good fault row) are in the
@@ -210,7 +212,8 @@ Every part has a kind: what it is in the architecture.
 | Safety | safety (e-stop, kill switch) |
 | Structure & other | mechanical, other |
 
-The kind colours the strip on top of the part in the diagrams, sorts the BOM, fills the
+The kind's group gives the small sign on the part in the diagrams (its colour shows while
+you point at the part). The kind also sorts the BOM, fills the
 coverage table and drives the architecture checks (section 6). A part without
 a kind is sorted by its name, type and part number: an encoder becomes
 *feedback*, a buck *power conversion*, a board from an `.ioc` an *MCU*.
@@ -594,7 +597,7 @@ signal buses and pins in Electrical, power in Power.
 4. **The hint**: what clicks do.
 5. **A board**, from its `.ioc`, inside its subsystem's dashed box.
 6. **What the line carries.**
-7. **A part** you added. The strip on top is the colour of its [kind](#part-kinds).
+7. **A part** you added. The small sign is its [kind](#part-kinds).
 
 Hover a part to highlight its wires and see its kind. The page calls parts by their names
 everywhere (`Base MCU`, `INA228 · 3.3 V in`); the names in the model file (`OBC.base_mcu`) show
@@ -763,6 +766,10 @@ The tie is saved on the part (`attribute cad = "…";`).
 With a model in the repo, **Overview** shows it too, slowly turning. On both pages a corner frame marks each tied part that has something open:
 red for a problem, amber for a gap. The line under the model on the 3D page counts
 its components and how many are tied to a part.
+
+**Backgrounds** on the 3D page: Dark, Grey and Light for work; **Moon**, **Mars** and
+**Cave** (a cave on Mars) put the model on real ground with rocks and shadows, at its
+real size. **Save picture** saves the view as a PNG.
 
 Re-export after CAD changes, the way you re-import KiCad; ties hold as long
 as the component keeps its name. With several `.glb` files, pick one in the
