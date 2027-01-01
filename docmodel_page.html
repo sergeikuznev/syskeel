@@ -697,7 +697,7 @@ function dress() {  // the page head: a block in the tab's colour, and the facts
 new MutationObserver(stage).observe($("#main"), {childList: true});
 new MutationObserver(dress).observe($("#main"), {childList: true});
 // ------------------------------------------------------------------ motion, the living picture on Overview, and the frames around parts that need you
-let still = (() => { try { const v = localStorage.getItem("syskeel.still"); return v === null ? matchMedia("(prefers-reduced-motion: reduce)").matches : v === "1"; } catch (e) { return false; } })();
+let still = matchMedia("(prefers-reduced-motion: reduce)").matches;  // the computer's own setting
 document.body.classList.toggle("still", still);
 const enter = () => {  // once per page opened, never when the page only refreshes itself
   if (still) return; const m = $("#main"); m.classList.remove("enter"); void m.offsetWidth; m.classList.add("enter"); setTimeout(() => m.classList.remove("enter"), 700);
@@ -728,7 +728,7 @@ function stage() {  // one renderer for the whole session; the page is redrawn o
   ren.outputEncoding = THREE.sRGBEncoding; scene.add(new THREE.HemisphereLight(0xdfe8ea, 0x0c0e0f, .5));
   const L = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); scene.add(l); }; L(0xffffff, .8, 1, 2, 1.6); L(0x3fdcf0, 1.5, -2, .6, -1.6);
   const body = new THREE.MeshStandardMaterial({color: 0x12171a, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}), wire = new THREE.LineBasicMaterial({color: 0x59e4f5, transparent: true, opacity: .42});
-  let root = null, comps = [], W = 0, Hh = 0, dpr = 1, yaw = -.5, last = 0, busy = false, burst = 0, next = 9000, all = []; const tmp = document.createElement("canvas"), tg = tmp.getContext("2d");
+  let root = null, comps = [], W = 0, Hh = 0, dpr = 1, yaw = -.5, last = 0, busy = false, burst = 0, next = 3500, all = []; const tmp = document.createElement("canvas"), tg = tmp.getContext("2d");
   host.prepend(S.cv);
   S.sync = () => comps.forEach(k => { k.part = cadPartFor(k.name); k.level = partIssue(k.part); });
   const size = () => { const r = S.cv.getBoundingClientRect(); if (!r.width || (r.width === W && r.height === Hh)) return; W = r.width; Hh = r.height; dpr = Math.min(1.5, devicePixelRatio || 1); ren.setPixelRatio(dpr); ren.setSize(W, Hh, false); S.cv.width = tmp.width = W * dpr; S.cv.height = tmp.height = Hh * dpr;
@@ -760,7 +760,7 @@ function stage() {  // one renderer for the whole session; the page is redrawn o
     if (t < burst) { const q = Math.floor(t / 45) * 7.3, R = n => { const s = Math.sin(q * n + n) * 43758.5; return s - Math.floor(s); };
       for (const [c, d] of [["#ff3b30", -9], ["#35e0f5", 9]]) { tg.globalCompositeOperation = "source-over"; tg.clearRect(0, 0, tmp.width, tmp.height); tg.drawImage(ren.domElement, 0, 0); tg.globalCompositeOperation = "source-in"; tg.fillStyle = c; tg.fillRect(0, 0, tmp.width, tmp.height);
         g.globalCompositeOperation = "destination-over"; g.globalAlpha = .9; g.drawImage(tmp, d * (1 + R(3)) * dpr, 0); } tg.globalCompositeOperation = "source-over"; g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
-      for (let i = 1; i < 8; i++) { const y = R(i) * Hh * .8, h = 4 + R(i + 9) * 30; shift(0, y, W, h, (R(i + 20) - .5) * 70); } }
+      for (let i = 1; i < 8; i++) { const y = R(i) * Hh * .8, h = 4 + R(i + 9) * 30; g.clearRect(0, y * dpr, W * dpr, h * dpr); shift(0, y, W, h, (R(i + 20) - .5) * 110); } }
     const bad = comps.filter(k => k.level).sort((a, b) => (a.level === "crit" ? 0 : 1) - (b.level === "crit" ? 0 : 1));
     if (bad.length) { g.setTransform(dpr, 0, 0, dpr, 0, 0); piv.updateMatrixWorld(); drawFrames(g, bad.map(k => ({label: M.parts[k.part]?.doc || short(k.part), level: k.level, pts: k.pts.map(p => p.clone().applyMatrix4(piv.matrixWorld))})), cam, W, Hh); }
   };
@@ -777,8 +777,7 @@ function stage() {  // one renderer for the whole session; the page is redrawn o
   const ld = new THREE.GLTFLoader(), fail = () => $("#stage")?.classList.add("off");
   setTimeout(() => { if (window.CADDATA) { const s = atob(CADDATA), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ld.parse(u.buffer, "", done, fail); } else ld.load("api/cad?file=" + encodeURIComponent(file), done, undefined, fail); }, 250);
 }
-function setStill(v) { still = v; try { localStorage.setItem("syskeel.still", v ? "1" : "0"); } catch (e) {} document.body.classList.toggle("still", v); const b = $("#stgmot"); if (b) b.textContent = v ? "Motion: off" : "Motion: on"; STAGE && STAGE.kick(); }
-const stageBox = cells => !(M.cad && M.cad.file) ? cells : `<div class="stage" id="stage"><div class="stgt"><div class="mic"><span>Model</span><b>${H(M.cad.file.split("/").pop())}</b></div><div class="mic"><span>Size</span><b id="stgsize">${H(STAGE && STAGE.say || "…")}</b></div><div class="stgb"><button class="act" onclick="go('cad')">Open in 3D</button><button class="act" id="stgmot" title="The turning model, the glitch and the page animations" onclick="setStill(!still)">Motion: ${still ? "off" : "on"}</button></div></div>${cells}</div>`;
+const stageBox = cells => !(M.cad && M.cad.file) ? cells : `<div class="stage" id="stage"><div class="stgt"><div class="mic"><span>Model</span><b>${H(M.cad.file.split("/").pop())}</b></div><div class="mic"><span>Size</span><b id="stgsize">${H(STAGE && STAGE.say || "…")}</b></div></div>${cells}</div>`;
 // how the subsystems hang together: a ring, the longer a subsystem's piece the more links it has; a band is the links between two of them
 function linkMap() {
   const sub = x => String(x[0] || "").split(".")[1], top = M.top, pairs = {}, tot = {}; M.subsystems.forEach(x => tot[x] = 0);

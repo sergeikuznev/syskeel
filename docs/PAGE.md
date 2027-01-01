@@ -30,9 +30,9 @@ goes to that page). Diagonal stripes mean off or empty.
   power. Point at a name or a band to see only its links; click a name to open it.
 - **Glass.** The side panel over a diagram and the tiles on Overview let through what
   is behind them, blurred.
-- **Motion.** Pages, panels and numbers come in within a third of a second.
-  **Motion: on** on Overview turns all of it off, for this browser; a computer set to
-  reduced motion starts with it off.
+- **Motion.** Pages, panels and numbers come in within a third of a second. On a
+  computer set to reduced motion (macOS: System Settings › Accessibility › Motion) the
+  page stands still.
 - **Buttons.** The main one is filled cyan; the others light up as you point at them;
   Delete is red. In the side panel they are one bar under the title.
 - **Blocks.** Buttons that belong together sit side by side in one block,
