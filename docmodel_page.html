@@ -702,7 +702,7 @@ function stage() {  // one renderer for the whole session; the page is redrawn o
   const S = STAGE = {file, ren, cv: document.createElement("canvas")}, g = S.cv.getContext("2d"), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .001, 1000), piv = new THREE.Group(); scene.add(piv);
   ren.outputEncoding = THREE.sRGBEncoding; scene.add(new THREE.HemisphereLight(0xdfe8ea, 0x0c0e0f, .5));
   const L = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); scene.add(l); }; L(0xffffff, .8, 1, 2, 1.6); L(0x3fdcf0, 1.5, -2, .6, -1.6);
-  const body = new THREE.MeshStandardMaterial({color: 0x12171a, roughness: .62, metalness: .2, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}), wire = new THREE.LineBasicMaterial({color: 0x59e4f5, transparent: true, opacity: .42});
+  const body = new THREE.MeshStandardMaterial({color: 0x12171a, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}), wire = new THREE.LineBasicMaterial({color: 0x59e4f5, transparent: true, opacity: .42});
   let root = null, comps = [], W = 0, Hh = 0, dpr = 1, yaw = -.5, last = 0, busy = false, drag = null, rest = 0, burst = 0, next = 3500, bl = [], blAt = 0; const tmp = document.createElement("canvas"), tg = tmp.getContext("2d");
   host.prepend(S.cv);
   S.sync = () => comps.forEach(k => { k.part = cadPartFor(k.name); k.level = partIssue(k.part); });
@@ -1887,7 +1887,7 @@ function drawCad() {
     leaves.forEach(o => { const n = src(o); if (n && n.name && n.mesh !== undefined && !(n.mesh in named)) named[n.mesh] = n.name; });
     leaves.forEach((o, i) => {
       const n = src(o) || {}, name = n.name || (n.mesh in named ? named[n.mesh] + " (copy)" : o.name || `component ${i + 1}`), mats = [];
-      o.traverse(x => { if (x.isMesh) { x.material = Array.isArray(x.material) ? x.material.map(m => m.clone()) : x.material.clone(); [].concat(x.material).forEach(m => m.emissive && mats.push(m)); } });
+      o.traverse(x => { if (x.isMesh) { x.material = Array.isArray(x.material) ? x.material.map(m => m.clone()) : x.material.clone(); [].concat(x.material).forEach(m => { if ("metalness" in m) { m.metalness = 0; m.metalnessMap = null; m.roughness = 1; m.roughnessMap = null; m.envMapIntensity = 0.9; } m.emissive && mats.push(m); }); } });
       comps.push({obj: o, name, part: cadPartFor(n.name || ""), mats});
     });
     fit(); paint(); floor();
