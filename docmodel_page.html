@@ -575,6 +575,7 @@ aside.open{border-left:1px solid #434347!important;box-shadow:-28px 0 56px rgba(
 /* a wide table scrolls sideways only, never up and down by a pixel */
 .panel[style*="overflow"]{overflow-y:hidden!important}.bom tr:hover td:first-child{box-shadow:-16px 0 0 #202023,-18px 0 0 var(--tab)!important}.bom tr:hover td:last-child{box-shadow:16px 0 0 #202023!important}
 .lab.idea{border-color:var(--hair)!important;color:var(--muted)!important}
+.cad3d.lit::before{--l:#2b2b2d}.cad3d.lit :is(.cadinf,.cadkey){color:#2b2b2d}.cad3d.lit .cadinf b{color:#050505}
 /* issues */
 .isbar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.isbar .isearch{flex:1 1 320px;max-width:520px;margin:0!important}.isbar .dd:first-of-type{margin-left:auto}.isbar+.stats{grid-template-columns:repeat(4,1fr)}
 .ix{display:grid;grid-template-columns:104px minmax(0,1fr) 214px;background:var(--surface);border:1px solid var(--hair);margin-bottom:8px;--c:#5b5b5f}.ix.bug{--c:var(--crit)}.ix.isdone{opacity:.62}.ix.isdone:hover{opacity:1}
@@ -1956,7 +1957,7 @@ function drawCad() {
   $("#cadfit").onclick = fit;
   const BGS = [["Dark", "", ""], ["Grey", "#5b6068", "#7a8089"], ["Light", "#d9dce1", "#b4b9c1"]];  // [name, colour, dot colour]  // remembered in this browser
   let bgi = (() => { try { return +localStorage.getItem("syskeel.cadbg") || 0; } catch (e) { return 0; } })() % BGS.length;
-  const setBg = () => { const [, bc, dc] = BGS[bgi]; box.style.backgroundColor = bc; box.style.backgroundImage = dc ? `radial-gradient(circle,${dc} 1px,transparent 1px)` : ""; $("#cadbg").textContent = "Background: " + BGS[bgi][0]; };
+  const setBg = () => { const [, bc, dc] = BGS[bgi]; bc ? box.style.setProperty("background", `radial-gradient(ellipse at 50% 45%,${bc},${dc} 110%)`, "important") : box.style.removeProperty("background"); box.classList.toggle("lit", bgi > 0); $("#cadbg").textContent = "Background: " + BGS[bgi][0]; };
   $("#cadbg").onclick = () => { bgi = (bgi + 1) % BGS.length; try { localStorage.setItem("syskeel.cadbg", bgi); } catch (e) {} setBg(); floor(); }; setBg();
   const done = gltf => {
     msg.remove(); root = gltf.scene; scene.add(root);
