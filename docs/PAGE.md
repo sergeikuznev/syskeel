@@ -1017,6 +1017,9 @@ print window opens instead: choose **Save as PDF** there.
 
 The issue's subsystem label (the prefix in lowercase, e.g. `comm`) places it
 in a subsystem; requirement IDs in its text link it to those requirements.
+A part's panel lists the issues that name the part (its name or part number, e.g.
+`ICM-42688-P`) or one of its requirements; *All N of …* under them opens the rest of
+its subsystem.
 
 **Status** is GitHub's own issue status, the same dropdown as on GitHub
 (Backlog, Todo, In progress, In review; Done, Not planned, Duplicate when

@@ -1005,8 +1005,8 @@ function showPart(path) {
   h += `<h4>Requirements</h4>${reqList(rs, path)}<h4>Faults</h4>${faultList(faultsFor(ids))}`;
   const ds = decisionsFor(path, ids);
   if (ds.length) h += `<h4>Decisions</h4><div class="mini">${ds.map(d => `<div class="mitem" data-dec="${d.num}"><div class="h"><span class="id">${d.num}</span><b>${H(d.title)}</b>${decSt(d) === "Accepted" ? "" : " " + decBadge(d)}</div>${H(d.decision).slice(0, 160)}</div>`).join("")}</div>`;
-  const iss = issuesFor(p.depth === 1 ? p.name : p.subsystem, ids).filter(i => i.state === "open");
-  if (iss.length) h += `<h4>Open issues</h4><div class="mini">${iss.map(issueMini).join("")}</div>`;
+  const open = x => x.filter(i => i.state === "open"), iss = open(p.depth === 1 ? issuesFor(p.name, ids) : issuesAbout(p, ids)), ofSub = p.depth > 1 ? open(issuesFor(p.subsystem, [])).length : 0;
+  if (iss.length || ofSub) h += `<h4>Open issues</h4>${iss.length ? `<div class="mini">${iss.map(issueMini).join("")}</div>` : `<div class="dsub">None names this part.</div>`}${ofSub ? `<div style="margin-top:8px"><span class="lnk" data-subiss="${H(p.subsystem)}">All ${ofSub} of ${H(p.subsystem)}</span></div>` : ""}`;
   const med = (M.media || []).filter(x => x.reqs.some(r => ids.includes(r)));
   if (med.length) h += `<h4>Media</h4>${thumbs(med.map(x => x.file))}`;
   const gp = M.gaps.filter(g => g.refs.includes(path));
@@ -2218,6 +2218,12 @@ function render() {
 let mediaByFile = Object.fromEntries((M.media || []).map(x => [x.file, x]));
 const murl = f => "media/" + f.split("/").map(encodeURIComponent).join("/");
 function issuesFor(sub, ids) { return (M.issues || []).filter(i => (sub && i.subsystems.includes(sub)) || i.reqs.some(r => ids.includes(r))); }
+function issuesAbout(p, ids) {  // an issue belongs to a part when it names it, or names a requirement the part meets
+  const names = new Set(), add = x => { x = String(x || "").trim(); if (x.length > 3 && /\d|\s/.test(x)) names.add(x); x.split(/\s+/).forEach(w => { if (w.length > 4 && /\d/.test(w) && /[a-z]/i.test(w)) { names.add(w); names.add(w.replace(/-[a-z]$/i, "")); } }); };
+  add(p.doc); add((p.attrs || {}).part_number); if (p.pkind === "inertial") names.add("IMU");
+  const res = [...names].map(x => new RegExp("(^|[^a-z0-9])" + (x.match(/[a-z]+|\d+/gi) || ["\\b\\B"]).join("[^a-z0-9]*") + "s?($|[^a-z0-9])", "i"));
+  return (M.issues || []).filter(i => i.reqs.some(q => ids.includes(q)) || res.some(x => x.test(i.title + "\n" + (i.body || "")))); }
+document.addEventListener("click", e => { const t = e.target.closest?.("[data-subiss]"); if (t) { isub = t.dataset.subiss; ist = "open"; ikind = "all"; iq = ""; go("issues"); } });
 const issueMini = i => `<div class="mitem" data-issue="${i.number}"><div class="h"><span class="id">#${i.number}</span><span class="lab ${i.kind}">${i.kind}</span></div>${H(i.title)}</div>`;
 function thumbs(files) {
   return `<div class="thumbs">${files.map(f => { const x = mediaByFile[f] || {kind: "file", name: f};
