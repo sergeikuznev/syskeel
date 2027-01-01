@@ -25,6 +25,9 @@ power in the diagrams. The four groups of the sidebar have one quiet colour each
 the edge of the page title and in the strip under the bar code (a click on the strip
 goes to that page). Diagonal stripes mean off or empty.
 
+- **Links between subsystems** (Overview): a ring where each subsystem's piece is as long
+  as its links to the others, and a band joins two of them, grey for signal, orange for
+  power. Point at a name or a band to see only its links; click a name to open it.
 - **Glass.** The side panel over a diagram and the tiles on Overview let through what
   is behind them, blurred.
 - **Motion.** Pages, panels and numbers come in within a third of a second.
@@ -757,8 +760,7 @@ price, ports, wires and requirements. Others show as **structure**; their
 panel has **Tie to this part** for the ones that are a part with another name.
 The tie is saved on the part (`attribute cad = "…";`).
 
-With a model in the repo, **Overview** shows it too, slowly turning: drag to turn it
-yourself. On both pages a corner frame marks each tied part that has something open:
+With a model in the repo, **Overview** shows it too, slowly turning. On both pages a corner frame marks each tied part that has something open:
 red for a problem, amber for a gap. The line under the model on the 3D page counts
 its components and how many are tied to a part.
 
