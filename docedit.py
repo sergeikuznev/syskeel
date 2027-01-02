@@ -872,14 +872,300 @@ def op_part_delete(cfg, A, f, ctx):
     p = node(A, segs)
     if p is None:
         raise EditError("no such part")
+    notes = _bridge(A, segs, p)
     gone = drop_refs(A, segs)
     _remove_part(A, segs)
-    notes = [f"also removes {g}" for g in gone]
+    notes += [f"also removes {g}" for g in gone]
     b = next((x for x in cfg["board"] if board_def(x) == p["type"]), None)
     if b and not _paths_of_type(A, p["type"]):
         cfg["board"].remove(b)
         notes.append(f"also removes board {b['name']} from Setup")
     return f"delete part {'.'.join(segs)}", notes
+
+
+# ---- fuse boxes and bus bars: you give the number of slots or terminals, the ports and the inner wires are made here.
+# A fuse box is a part with fuse_slots = N, an input IN and BAR, what its input feeds. Every fuse in it is a part of its own
+# (so its rating, load and BOM line stay), with slot = k and its input wired to BAR.
+# A bus bar is a part with terminals = N and ports T1…TN that are all joined; the terminal `feed` is its input.
+
+def _slug(A, parent, title, orig=None):
+    """A name for the model file, free in its subsystem."""
+    nm = re.sub(r"\W+", "_", str(title or "").strip().lower()).strip("_")
+    if not nm:
+        raise EditError("Give it a name")
+    nm = nm if IDENT.match(nm) and nm not in KEYWORDS else "p_" + nm
+    taken = {c["name"] for c in node(A, parent)["parts"]} - {orig}
+    k, out = 2, nm
+    while out in taken:
+        out, k = f"{nm}_{k}", k + 1
+    return out
+
+
+def _count(v, what, hi):
+    n = str(v or "").strip()
+    if not n.isdigit() or not 1 <= int(n) <= hi:
+        raise EditError(f"{what}: give a number from 1 to {hi}")
+    return int(n)
+
+
+def _joined(A, end):
+    """[(the other end, the connection)] of a port."""
+    return [(c[1] if c[0] == end else c[0], c) for c in A["connects"] if end in (c[0], c[1])]
+
+
+def _cut(A, c):
+    A["connects"] = [x for x in A["connects"] if x is not c]
+
+
+def _join(A, a, b, attrs=None):
+    if a != b and not any(sorted([c[0], c[1]]) == sorted([a, b]) for c in A["connects"]):
+        A["connects"].append([a, b, {k: v for k, v in (attrs or {}).items() if k != "kicad"}])
+
+
+def _power_ends(A, segs, what):
+    """A fuse's own (input, output) power port names."""
+    p = node(A, segs)
+    kinds = {t["name"]: t["kind"] for t in port_types(A)}
+    qs = [q for q in (p or {}).get("ports") or [] if kinds.get(q["type"]) == "Power"]
+    i, o = [q for q in qs if q["conj"]], [q for q in qs if not q["conj"]]
+    if len(i) != 1 or len(o) != 1:
+        raise EditError(f"{what} needs exactly one power input and one power output to sit in a fuse box")
+    return i[0], o[0]
+
+
+def _title(p):
+    return p["doc"] or p["name"]
+
+
+def _gen_part(cfg, A, f):
+    """The part itself: new, or renamed / moved to another subsystem. -> (path, part, is it new)"""
+    tn = A["top"]["name"]
+    orig, parent = split_path(tn, f.get("orig")), split_path(tn, f.get("parent"))
+    if not parent or len(parent) != 1 or node(A, parent) is None:
+        raise EditError("Pick a subsystem")
+    title = " ".join(str(f.get("title") or "").split())
+    if not orig:
+        nm = _slug(A, parent, title)
+        p = {"name": nm, "type": None, "doc": title, "ports": [], "parts": [], "attrs": {}}
+        node(A, parent)["parts"].append(p)
+        new = True
+    else:
+        p, new = node(A, orig), False
+        if p is None:
+            raise EditError("no such part")
+        if title != _title(p) or parent != orig[:-1]:
+            nm = _slug(A, parent, title, orig[-1] if parent == orig[:-1] else None)
+            _remove_part(A, orig)
+            p["name"] = nm
+            node(A, parent)["parts"].append(p)
+            if parent + [nm] != orig:
+                rename_refs(A, orig, parent + [nm])
+        p["doc"] = title
+    for k in ("assembly", "part_number", "unit_cost"):
+        if k in f:
+            v = " ".join(str(f.get(k) or "").split())
+            if v:
+                p.setdefault("attrs", {})[k] = v
+            else:
+                p.setdefault("attrs", {}).pop(k, None)
+    return parent + [p["name"]], p, new
+
+
+def _source(A, ctx, full, path):
+    """The supply picked in the form: ([part…, port], its type)."""
+    if not full:
+        return None, None
+    far, _, q = _model_port(ctx, full)
+    if q.get("kind") != "Power" or q.get("conj"):
+        raise EditError(f"{full.split('.', 1)[-1]} is not a power output")
+    src = split_path(A["top"]["name"], far) + [q["name"]]
+    if src[:-1] == path:
+        raise EditError("It cannot feed itself")
+    return src, q["type"]
+
+
+def _power_type(A, default=None):
+    """The power type this project uses most."""
+    if default:
+        return default
+    kinds, n = {t["name"]: t["kind"] for t in port_types(A)}, {}
+
+    def walk(p):
+        for q in p.get("ports") or []:
+            if kinds.get(q["type"]) == "Power":
+                n[q["type"]] = n.get(q["type"], 0) + 1
+        for c in p["parts"]:
+            walk(c)
+    walk(A["top"])
+    return max(n, key=n.get) if n else "Power"
+
+
+def _new_fuse(A, parent, rating, what, typ, asm):
+    title = f"Fuse {rating}" + (f", {what}" if what else "")
+    nm = _slug(A, parent, title)
+    node(A, parent)["parts"].append({"name": nm, "type": None, "doc": title, "parts": [],
+                                     "attrs": {"part_number": f"Fuse {rating}", "kind": "safety", "fuse": rating, **({"assembly": asm} if asm else {})},
+                                     "ports": [{"name": "IN", "type": typ, "conj": True, "attrs": {}}, {"name": "OUT", "type": typ, "conj": False, "attrs": {}}]})
+    return parent + [nm]
+
+
+def _amps(v):
+    m = re.match(r"^\s*(\d+(?:[.,]\d+)?)\s*a?\s*$", str(v or ""), re.I)
+    return f"{m.group(1).replace(',', '.')} A" if m else None
+
+
+def op_fuse_box(cfg, A, f, ctx):
+    tn, notes = A["top"]["name"], []
+    n = _count(f.get("slots"), "Slots", 24)
+    path, p, new = _gen_part(cfg, A, f)
+    fed, ftype = _source(A, ctx, str(f.get("fed") or ""), split_path(tn, f.get("orig")))
+    typ = p["ports"][0]["type"] if p["ports"] else _power_type(A, ftype)
+    at = p.setdefault("attrs", {})
+    at.setdefault("kind", "safety")
+    at["fuse_slots"], at["outputs"] = str(n), "both sides" if str(f.get("outputs") or "") == "both sides" else "one side"
+    for nm, conj in (("IN", True), ("BAR", False)):
+        if not any(q["name"] == nm for q in p["ports"]):
+            p["ports"].append({"name": nm, "type": typ, "conj": conj, "attrs": {}})
+    bar, inn = path + ["BAR"], path + ["IN"]
+    was = {tuple(e[:-1]): c for e, c in _joined(A, bar)}
+    want, used = [], set()
+    for r in f.get("fuses") or []:
+        k, pick, rating = int(r.get("slot") or 0), str(r.get("fuse") or ""), _amps(r.get("rating"))
+        if not pick:
+            continue
+        if k > n:
+            raise EditError(f"Slot {k} has a fuse, but the box now has {n} slot{'s' if n > 1 else ''}. Empty it first.")
+        if str(r.get("rating") or "").strip() and not rating:
+            raise EditError(f"Slot {k}: write the rating as a number of amps, e.g. 3")
+        if pick == "new":
+            if not rating:
+                raise EditError(f"Slot {k}: give the fuse's rating in amps")
+            segs = _new_fuse(A, path[:-1], rating, " ".join(str(r.get("what") or "").split()), typ, at.get("assembly"))
+            notes.append(f"adds {_title(node(A, segs))} in slot {k}")
+        else:
+            segs = split_path(tn, pick)
+            if node(A, segs) is None:
+                raise EditError(f"no part {pick}")
+            if rating:
+                node(A, segs).setdefault("attrs", {})["fuse"] = rating
+        if tuple(segs) in used:
+            raise EditError(f"{_title(node(A, segs))} is in two slots")
+        used.add(tuple(segs))
+        want.append((k, segs))
+    srcs = []  # what feeds the fuses that move in: the box has one input, so they must share it
+    for k, segs in want:
+        q = node(A, segs)
+        qi, _ = _power_ends(A, segs, _title(q))
+        if qi["type"] != typ:
+            raise EditError(f"{_title(q)} has another port type ({qi['type']}) than the box ({typ})")
+        end = segs + [qi["name"]]
+        for e, c in _joined(A, end):
+            if e == bar:
+                continue
+            _cut(A, c)
+            if e != inn and not (len(e) > 1 and e[-1] == "BAR" and (node(A, e[:-1]) or {}).get("attrs", {}).get("fuse_slots")):
+                srcs.append((e, c[2], _title(q)))
+        _join(A, bar, end)
+        q.setdefault("attrs", {})["slot"] = str(k)
+    now = [e for e, _ in _joined(A, inn)]
+    src = fed or (now[0] if now else None)
+    if not src and srcs:
+        src = srcs[0][0]
+    odd = [(t, e) for e, _, t in srcs if src and e != src]
+    if odd and not fed:
+        raise EditError(f"A fuse box has one input for all its fuses, but {odd[0][0]} is fed by {'.'.join(odd[0][1][:-1])} and the rest by "
+                        f"{'.'.join(src[:-1])}. Put it in another box, or pick what feeds the box under Fed by.")
+    notes += [f"{t} was fed by {'.'.join(e[:-1])}, now by the box" for t, e in odd]
+    if src and src not in now:
+        for _, c in _joined(A, inn):
+            _cut(A, c)
+        _join(A, src, inn, next((a for e, a, _ in srcs if e == src), None))
+        notes.append(f"{'.'.join(src[:-1])} feeds the box")
+    for segs, c in was.items():  # taken out of its slot: it stays on the diagram, fed by what feeds the box
+        if segs in used:
+            continue
+        _cut(A, c)
+        q = node(A, list(segs))
+        if q is not None:
+            q.get("attrs", {}).pop("slot", None)
+            if src:
+                _join(A, src, c[1] if c[0] == bar else c[0])
+            notes.append(f"{_title(q)} is out of the box")
+    return f"{'add' if new else 'edit'} fuse box {'.'.join(path)} ({n} slots)", notes
+
+
+def op_bus_bar(cfg, A, f, ctx):
+    tn, notes = A["top"]["name"], []
+    n, feed = _count(f.get("terminals"), "Terminals", 40), _count(f.get("feed") or "1", "Fed at terminal", 40)
+    if feed > n:
+        raise EditError(f"It has {n} terminals, so it cannot be fed at terminal {feed}")
+    path, p, new = _gen_part(cfg, A, f)
+    opath = split_path(tn, f.get("orig"))
+    fed, ftype = _source(A, ctx, str(f.get("fed") or ""), opath)
+    typ = p["ports"][0]["type"] if p["ports"] else _power_type(A, ftype)
+    at, T = p.setdefault("attrs", {}), lambda k: path + [f"T{k}"]
+    old = int(at.get("feed") or 0)
+    at.setdefault("kind", "connector")
+    for k in range(n + 1, int(at.get("terminals") or 0) + 1):
+        if _joined(A, T(k)):
+            raise EditError(f"Terminal {k} is wired to {'.'.join(_joined(A, T(k))[0][0][:-1])}. Remove that wire first, then make the bar shorter.")
+    if old and old != feed:
+        if _joined(A, T(feed)):
+            raise EditError(f"Terminal {feed} already feeds {'.'.join(_joined(A, T(feed))[0][0][:-1])}. Pick a free terminal for the input.")
+        for c in A["connects"]:
+            for i in (0, 1):
+                if c[i] == T(old):
+                    c[i] = T(feed)
+    have = {q["name"]: q for q in p["ports"]}
+    p["ports"] = [{**have.get(f"T{k}", {"name": f"T{k}", "type": typ, "attrs": {}}), "conj": k == feed} for k in range(1, n + 1)]
+    at["terminals"], at["feed"] = str(n), str(feed)
+    if fed and fed not in [e for e, _ in _joined(A, T(feed))]:
+        for _, c in _joined(A, T(feed)):
+            _cut(A, c)
+        _join(A, fed, T(feed))
+        notes.append(f"{'.'.join(fed[:-1])} feeds terminal {feed}")
+    for r in f.get("outs") or []:
+        k, to = int(r.get("t") or 0), str(r.get("to") or "")
+        if not to or k == feed:
+            continue
+        if k > n:
+            raise EditError(f"There is no terminal {k} any more")
+        far, _, q = _model_port(ctx, to)
+        if q.get("kind") != "Power" or not q.get("conj"):
+            raise EditError(f"{to.split('.', 1)[-1]} is not a power input")
+        if not dm.fits(q["type"], typ):
+            raise EditError(f"{to.split('.', 1)[-1]} is {q['type']}, but the bar is {typ}")
+        end = split_path(tn, far) + [q["name"]]
+        if end[:-1] == opath:
+            raise EditError("A bus bar cannot feed itself")
+        attrs = None
+        for e, c in _joined(A, end):  # an input has one supply: it moves to the bar
+            if e != T(k):
+                _cut(A, c)
+                attrs = attrs or c[2]
+                notes.append(f"{'.'.join(end[:-1])} was fed by {'.'.join(e[:-1])}, now by terminal {k}")
+        _join(A, T(k), end, attrs)
+    return f"{'add' if new else 'edit'} bus bar {'.'.join(path)} ({n} terminals)", notes
+
+
+def _bridge(A, segs, p):
+    """A fuse box or bus bar goes: what it fed is fed by its own supply again."""
+    at, out = p.get("attrs") or {}, []
+    if at.get("fuse_slots"):
+        inn, outs = segs + ["IN"], [segs + ["BAR"]]
+    elif at.get("terminals") and at.get("feed"):
+        inn, outs = segs + [f"T{at['feed']}"], [segs + [q["name"]] for q in p["ports"] if q["name"] != f"T{at['feed']}"]
+    else:
+        return out
+    src = next((e for e, _ in _joined(A, inn)), None)
+    for o in outs:
+        for e, c in _joined(A, o):
+            (node(A, e[:-1]) or {}).get("attrs", {}).pop("slot", None)
+            _cut(A, c)
+            if src:
+                _join(A, src, e, c[2])
+                out.append(f"{'.'.join(e[:-1])} is wired to {'.'.join(src[:-1])}")
+    return out
 
 
 def _model_port(ctx, full):
@@ -1678,7 +1964,7 @@ OPS = {"cad_file": op_cad_file, "cad_link": op_cad_link, "kinds_standard": op_ki
        "assembly": op_assembly, "assembly_delete": op_assembly_delete,
        "subsystem": op_subsystem, "subsystem_delete": op_subsystem_delete, "subsystem_restore": op_subsystem_restore,
        "subsystem_move": op_subsystem_move, "board": op_board, "board_remove": op_board_remove, "ros_paths": op_ros_paths,
-       "port_type": op_port_type, "port_type_delete": op_port_type_delete, "part": op_part, "part_delete": op_part_delete, "port_attr": op_port_attr, "part_attr": op_part_attr,
+       "port_type": op_port_type, "port_type_delete": op_port_type_delete, "part": op_part, "fuse_box": op_fuse_box, "bus_bar": op_bus_bar, "part_delete": op_part_delete, "port_attr": op_port_attr, "part_attr": op_part_attr,
        "connect": op_connect, "disconnect": op_disconnect, "allocate": op_allocate, "satisfy": op_satisfy,
        "wire": op_wire, "bom_columns": op_bom_columns, "bom_currency": op_bom_currency, "bom_edit": op_bom_edit, "bom_item": op_bom_item, "pages": op_pages}
 

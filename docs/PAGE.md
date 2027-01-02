@@ -678,6 +678,21 @@ A typical chain: `battery.out → buck.vin`, `buck.vout → mcu.vin`,
 `Power5V`) to make the check stricter, so a 12 V output cannot be wired to a
 5 V input.
 
+**Fuse boxes.** **+ Fuse box**: give the number of slots and where the output terminals are (one
+side, or both sides as on a block with terminals left and right), and the box is drawn with its
+numbered slots in that order. Write the amps next to a slot to put a new fuse in it, or pick a fuse
+you already have: it moves into the box with its wires. One input feeds all the fuses (**Fed by**);
+fuses with different supplies need a box each. Click an empty slot to fill it, a fuse for its
+panel, and the square next to a slot to wire its output. Every fuse is still a part of its own, with its
+rating in the fuse check and its line in the BOM.
+
+**Bus bars.** **+ Bus bar**: give the number of terminals and which one is the input. Pick what
+each terminal feeds in the form, or wire the terminals in the diagram. Leave `voltage` and
+`max_current` empty: the bar passes the supply's voltage on. Terminal blocks with all screws
+joined work the same way.
+
+Deleting a fuse box or bus bar leaves what it fed, wired to its supply again.
+
 ### Software (ROS2)
 
 ![Software view](images/software.png)

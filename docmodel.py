@@ -1156,6 +1156,10 @@ def build(root, overrides=None):
             collect(ch, prefix + [p["name"]])
     collect(top, [])
 
+    for c in connections:  # inside a fuse box, from its input to a fuse: no wire of its own
+        if c["a"] and c["b"]:
+            c["inner"] = any(e[1] == "BAR" and parts[e[0]]["attrs"].get("fuse_slots") for e in (c["a"], c["b"]))
+
     # ---- ROS plan: nodes and topics drawn on the page (actions in the arch file)
     by_name = {n["name"]: n for n in nodes}
     plan_gaps = []
@@ -1582,7 +1586,7 @@ def electrical(parts, connections, gap):
         wires = []
         for c in connections:  # each wire of the rail: the current it carries and what it can carry
             a, b = ".".join(c["a"]), ".".join(c["b"])
-            if not (c["ok"] and c["kind"] == "Power" and a in net):
+            if not (c["ok"] and c["kind"] == "Power" and a in net) or c.get("inner"):
                 continue
             ends = [x for x in (a, b) if x in draw]
             amps = draw[ends[0]] if len(ends) == 1 else load if load else None  # to one load: its draw; else the whole rail (safe side)
@@ -1613,6 +1617,8 @@ def electrical(parts, connections, gap):
         rails = [r for r in power if any(q["part"] == path for q in r["ports"])]
         after = [railmap[j] for j, (_, via_p) in parent.items() if via_p == path and j in railmap] \
             or [r for r in rails if r["capacity"] is None] or rails  # the rail after it is the protected branch
+        if (p.get("attrs") or {}).get("slot") and not any(via_p == path for _, via_p in parent.values()):
+            after = []  # in a fuse box with nothing wired to its output: the load of the box is not its load
         load = max((r["load"] for r in after), default=None) if after else None
         ws = [w for r in after for w in r["wires"] if w["ampacity"] is not None]
         thin = min(ws, key=lambda w: w["ampacity"]) if ws else None
@@ -1729,6 +1735,8 @@ def build_bom(cfg, parts, connections):
     rows = sorted(groups.values(), key=lambda g: (labels.get(g["category"], len(order)), g["subsystems"][0] or "", g["item"]))
     wires, conns = {}, {}
     for c in connections:
+        if c.get("inner"):
+            continue
         a = c.get("attrs") or {}
         if a.get("gauge") or a.get("cable"):
             label = " ".join(x for x in (a.get("cable"), a.get("gauge")) if x)
