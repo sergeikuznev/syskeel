@@ -1360,6 +1360,11 @@ def build(root, overrides=None):
     architecture_checks(parts, connections, gap)
     power, i2c, fuses, budget = electrical(parts, connections, gap)
     bom = build_bom(cfg, parts, connections)
+    for c in connections:  # for the BOM only: not shown as details of the wire
+        a = c.get("attrs") or {}
+        if any(k.startswith("bom_") for k in a):
+            c["got"] = int(num(a.get("bom_got")) or 0)
+            c["attrs"] = {k: v for k, v in a.items() if not k.startswith("bom_")}
     return {"name": name, "top": top["name"], "subsystems": subsystems, "parts": parts,
             "assemblies": [{"code": a["code"], "name": a.get("name") or a["code"]} for a in cfg.get("assembly", []) if a.get("code")],
             "connections": connections, "ros_links": ros_links,
@@ -1747,9 +1752,16 @@ def build_bom(cfg, parts, connections):
             w["length"] += ln or 0
             w["unmeasured"] += ln is None
         if a.get("connector"):
-            cc = conns.setdefault(a["connector"], {"kind": "connector", "item": f"Connector {a['connector']} (mated pair)",
-                                                   "qty": 0, "parts": [], "subsystems": [], "values": {}})
+            name = a["connector"]
+            cc = conns.setdefault(name, {"kind": "connector", "item": name if re.search(r"connector|\(pair\)", name, re.I) else f"Connector {name} (mated pair)",
+                                         "qty": 0, "got": 0, "borrowed": {}, "parts": [], "subsystems": [], "values": {"part_number": name}})
             cc["qty"] += 1
+            cc["got"] += int(num(a.get("bom_got")) or 0)  # a wire keeps what the BOM knows about its connector as bom_…
+            for who, n in borrowed(a.get("bom_borrowed")).items():
+                cc["borrowed"][who] = cc["borrowed"].get(who, 0) + n
+            for kk, vv in a.items():
+                if kk.startswith("bom_") and kk not in ("bom_got", "bom_borrowed"):
+                    cc["values"].setdefault(kk[4:], vv)
     extra = [{"kind": "extra", "item": e.get("item", ""), "qty": num(e.get("qty")) or 1, "parts": [], "subsystems": [],
               "got": int(num(e.get("bom_got")) or 0), "borrowed": borrowed(e.get("bom_borrowed")),
               "values": {k: v for k, v in e.items() if k not in ("item", "qty", "bom_got", "bom_borrowed")}, "index": i}

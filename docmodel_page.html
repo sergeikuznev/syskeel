@@ -2108,7 +2108,7 @@ function asmInterfaces() {  // every wire between two assemblies: the connectors
   conns.forEach(c => { let [x, y] = [c.a, c.b], ax = asmOf(x[0]), ay = asmOf(y[0]); if (ax === ay) return; if (order.indexOf(ax) > order.indexOf(ay)) [x, y, ax, ay] = [y, x, ay, ax]; (g[`${ax} ↔ ${ay}`] ||= []).push({c, x, y}); });
   const pt = e => (M.parts[e[0]].ports || []).find(q => q.name === e[1]) || {}, lnk = e => `<span class="lnk" data-part="${H(e[0])}">${H(short(e.join(".")))}</span>`;
   const what = r => { const p = pt(r.x), q = pt(r.y), v = (p.attrs || {}).voltage || (q.attrs || {}).voltage; return `${H((p.pins && p.pins.length ? p : q).meaning || r.c.type)}${v ? ` · ${H(v)}` : ""}`; };
-  const wireTxt = a => ["gauge", "cable", "length", "connector"].map(k => (a || {})[k]).filter(Boolean).map(H).join(" · ") || "—";
+  const wireTxt = a => ["gauge", "length", "connector"].map(k => (a || {})[k]).filter(Boolean).map(H).join(" · ") || "—";
   return Object.keys(g).length ? `<h2>Between assemblies</h2><p class="lead">Every wire that has to be unplugged when one unit comes off.</p>${Object.entries(g).map(([k, rs]) => `<div class="panel"><h3>${H(k)} <span class="chip">${rs.length}</span></h3><table class="icd"><tr><th>Via</th><th>${H(k.split(" ↔ ")[0])}</th><th>${H(k.split(" ↔ ")[1])}</th><th>Wire</th></tr>
     ${rs.map(r => `<tr><td><span class="kdot" style="background:${KCOL[r.c.kind]}"></span>${what(r)}</td><td class="mono">${lnk(r.x)}</td><td class="mono">${lnk(r.y)}</td><td>${wireTxt(r.c.attrs)}</td></tr>`).join("")}</table></div>`).join("")}` : "";
 }
@@ -2148,7 +2148,7 @@ function interfaces() {
   const linked = new Set(nets.flatMap(n => [...n.ends].map(k => k.slice(0, k.lastIndexOf("."))))), alone = comps.filter(k => !linked.has(k));
   const ends = n => [...n.ends].map(k => { const i = k.lastIndexOf("."); return [k.slice(0, i), k.slice(i + 1)]; });
   const netCard = n => { const es = ends(n), main = es.find(e => (portAt(e).settings || []).length || (portAt(e).pins || []).length) || es[0], q = portAt(main), say = [...new Set(n.cs.map(c => (c.attrs || {}).carries).filter(Boolean))];
-    const wires = [...new Set(n.cs.map(c => ["gauge", "cable", "length", "connector"].map(k => (c.attrs || {})[k]).filter(Boolean).join(" · ")).filter(Boolean))];
+    const wires = [...new Set(n.cs.map(c => ["gauge", "length", "connector"].map(k => (c.attrs || {})[k]).filter(Boolean).join(" · ")).filter(Boolean))];
     return `<div class="panel"><h3 class="ifh"><b>${H(BUSNAME[q.type] || q.meaning || q.type)}</b> <span>${es.map(e => H(partTitle(e[0]))).join(" ↔ ")}</span></h3>
       ${say.length ? `<p class="ifsay">${H(say.join(", "))}</p>` : ""}${setHtml(setText(q, boardOf(main[0])))}
       <table class="icd"><tr><th>Computer</th>${asmList().length > 1 ? "<th>Unit</th>" : ""}<th>Port</th><th>Pins</th></tr>${es.map(e => `<tr><td>${plnk(e[0])}</td>${asmList().length > 1 ? `<td>${H(asmOf(e[0]))}</td>` : ""}<td class="mono">${H(e[1])}</td><td class="mono">${pinHtml(portAt(e))}</td></tr>`).join("")}</table>${wires.length ? `<p class="dsub">Cable: ${H(wires.join("; "))}</p>` : ""}</div>`; };
@@ -3094,6 +3094,20 @@ const stockPicks = () => { const seen = new Set(); return ((STOCK && STOCK.items
 // + Part: what its Name offers, the stock first and then the BOM
 const partPicks = () => [...((STOCK && STOCK.items) || []).filter(i => !stNone(i)).map(i => ({g: "In stock", v: stTitle(i), sub: itemSay(i).slice(stTitle(i).length).replace(/^ · /, " "), i})).sort((a, b) => a.v.localeCompare(b.v, undefined, {numeric: true})),
   ...(M.bom?.rows || []).filter(r => ["part", "extra"].includes(r.kind)).map(r => ({g: "In the BOM", v: r.item, sub: `${r.kind === "extra" ? "extra item, " : ""}needs ${r.qty}${bomNeed(r) ? ` · ${bomSay(bomNeed(r), r)}` : ""}`, r}))];
+// a plain number in a wire's details gets its unit: 12 is 12 AWG, 10 is 10 A, 30 is 30 cm. A unit you write stays
+function wireUnit(k, v) { const t = String(v || "").trim(), m = t.match(/^(\d*[.,]?\d+)\s*([a-zµ]*)$/i); k = k.trim().toLowerCase(); if (k === "gauge") { const g = t.match(/^(?:awg\s*)?(\d+(?:\/0)?)\s*(?:awg|ga)?$/i); return g ? `${g[1]} AWG` : m && !m[2] ? `${m[1].replace(",", ".")} mm2` : t; }
+  if (!m) return t; const U = {ampacity: {"": "A", a: "A", ma: "mA"}, length: {"": "cm", cm: "cm", mm: "mm", m: "m", in: "in", ft: "ft"}}[k], u = U && U[m[2].toLowerCase()]; return u ? `${m[1].replace(",", ".")} ${u}` : t; }
+const kvKey = r => { const k = r.querySelector("[data-k]"); return (k.value.trim() || k.placeholder).toLowerCase(); };
+const PLUGS = /xt[36]0|xt90|jst|connector|terminal|header|dupont|plug|socket|lug|ferrule|molex|deans|anderson/i;
+// the connector of a wire, from the stock or the BOM
+const plugPicks = () => [...((STOCK && STOCK.items) || []).filter(i => !stNone(i) && (/connector/i.test(i.category || "") || PLUGS.test(stTitle(i)) && !/wire|tool/i.test(i.category || ""))).map(i => { const r = (M.bom?.rows || []).find(x => x.kind === "connector" && inStock(x).includes(i)); return {g: "In stock", v: r ? r.values.part_number : stTitle(i), sub: itemSay(i).slice(stTitle(i).length).replace(/^ · /, " "), i}; }).sort((a, b) => a.v.localeCompare(b.v, undefined, {numeric: true})),
+  ...(M.bom?.rows || []).filter(r => r.kind === "connector" || r.kind === "extra" && PLUGS.test(r.item)).map(r => ({g: "In the BOM", v: r.kind === "connector" ? r.values.part_number : r.item, sub: `${r.kind === "extra" ? "extra item, " : ""}needs ${r.qty} · ${bomSay(bomNeed(r), r)}`, r}))];
+function wireDetails(frm, data) {  // the details of a wire in its forms: units are added, and the connector has a menu
+  const box = $("#pattr"), c = data.b && M.connections.find(x => x.a && x.b && [x.a.join("."), x.b.join(".")].sort().join() === [data.a, data.b].sort().join()), had = c && c.got && (c.attrs || {}).connector;
+  box.addEventListener("focusout", ev => { const x = ev.target; if (x.matches("[data-v]")) { const t = wireUnit(kvKey(x.closest(".kvr")), x.value); if (t !== x.value) x.value = t; } });
+  box.addEventListener("focusin", ev => { const x = ev.target; if (!$("#pfrom") || !x.matches("[data-v]") || x.dataset.combo || kvKey(x.closest(".kvr")) !== "connector") return; x.dataset.combo = "1"; x.placeholder = "pick, or write";
+    combo(x, plugPicks, o => { if (had && pnKey(had) === pnKey(o.v)) { partFrom(frm, null); $("#pfrom").innerHTML = "<span>This wire has one already: nothing more is taken.</span>"; } else partFrom(frm, o); });
+    x.addEventListener("input", () => { if (frm._pick) partFrom(frm, null); }); x.dispatchEvent(new Event("click")); }); }
 const PICK_SKIP = new Set(["kind", "kicad_ref", "assembly", "quantity", "bom_got", "bom_borrowed", "bom_extra", "i2c_address", "address", "slot", "fuse_slots", "outputs", "terminals", "feed"]);  // these belong to one copy of a part
 function partFill(frm, pick) {  // the picked thing fills the form: its details, its kind, and its ports when the project or the library knows it
   const box = $("#pattr"), i = pick.i, r = pick.r || (M.bom?.rows || []).find(x => x.kind === "part" && inStock(x).includes(i)), p = r && r.kind === "part" ? M.parts[r.parts[0]] : null, v = (r && r.values) || {};
@@ -3112,7 +3126,7 @@ function partFill(frm, pick) {  // the picked thing fills the form: its details,
   partFrom(frm, pick); }
 function partFrom(frm, pick) {  // the line under Name: what Save does with the pick
   frm._pick = pick; const d = $("#pfrom"), i = pick && pick.i, r = pick && pick.r;
-  d.innerHTML = !pick ? "" : `<span>${i ? `From stock${i.location ? `, ${H(i.location)}` : ", with you"}${i.owner ? `, from ${H(i.owner)}` : ""}. Save takes it out of stock and marks it <b>Got</b> in the BOM.` : r.kind === "extra" ? "Moves from the extra items in the BOM to this part." : `One more of these: the BOM will need ${r.qty + 1}.`}</span>${i ? `<button class="act" type="button">Don't take from stock</button>` : ""}`;
+  d.innerHTML = !pick ? "" : `<span>${i ? `From stock${i.location ? `, ${H(i.location)}` : ", with you"}${i.owner ? `, from ${H(i.owner)}` : ""}. Save takes it out of stock and marks it <b>Got</b> in the BOM.` : r.kind === "extra" ? `Moves from the extra items in the BOM to this ${$("#prows") ? "part" : "wire"}.` : `One more of these: the BOM will need ${r.qty + 1}.`}</span>${i ? `<button class="act" type="button">Don't take from stock</button>` : ""}`;
   const b = d.querySelector("button"); if (b) b.onclick = () => partFrom(frm, null); }
 const STCAT_OF = {Compute: "Boards", Sensing: "Sensors", Actuation: "Actuators", Power: "Power", Comms: "Boards", Interconnect: "Connectors", Safety: "Power"};
 const portLabel = (path, q) => `${short(`${path}.${q.name}`)} · ${q.meaning || q.type}`;
@@ -3121,7 +3135,7 @@ function typeOpts(v) {
   return Object.entries(groups).map(([k, ts]) => `<optgroup label="${H(k)}">${ts.map(t => `<option value="${H(t.name)}" ${t.name === v ? "selected" : ""}>${H(t.meaning)} (${H(t.name)})</option>`).join("")}</optgroup>`).join("");
 }
 const SUGGEST = {part: ["part_number", "manufacturer", "supplier", "link", "unit_cost", "quantity", "i2c_address", "fuse", "notes"],
-  Power: ["voltage", "max_current", "current", "v_min", "v_max"], I2cBus: ["address", "pins"], wire: ["gauge", "ampacity", "length", "connector", "cable", "notes"], port: ["pins", "notes"]};
+  Power: ["voltage", "max_current", "current", "v_min", "v_max"], I2cBus: ["address", "pins"], wire: ["gauge", "ampacity", "length", "connector", "notes"], port: ["pins", "notes"]};
 const kvRow = (k = "", v = "", list = "", ph = "") => `<div class="kvr"><input data-k placeholder="${H(ph || "field")}" value="${H(k)}" ${list && !list.startsWith("nolist") ? `data-dl="${list}"` : ""} autocomplete="off"><input data-v placeholder="value" value="${H(v)}"><button class="act dz" type="button" data-rmkv>✕</button></div>`;
 const WIRE_C = {red: "#d8392b", black: "#1e1e1e", white: "#f1f1f1", yellow: "#f3c51b", green: "#2ea84a", blue: "#2f6fe2"};
 const WIRE_OPTS = ["", "red", "black", "white", "white/black", "yellow", "yellow/black", "green", "green/black", "blue", "blue/black"];
@@ -3257,7 +3271,7 @@ function formSpec(kind, d) {
       return {title: d.bus ? "Bus" : "Wire", sub: `${wireEnds(d.a, d.b)}${wireKind(c)}${d.bus ? " · switch to Pins to set each wire's colour" : ""}`, html:
       fld("carries", "What it carries", "In a few words, e.g. Motor 1 current. Written on the line in Buses, Power and System.", inp("carries", ca.carries, c ? carries([{...c, attrs: {}}]) : "")) +
       (d.bus ? "" : fld("wcolor", "Colour", "How the wire is drawn in Electrical and Power.", wireSel(ca.color))) +
-      `<div class="fld"><label>${d.bus ? "Details shared by all its wires" : "Details"}</label><div class="hint">${d.bus ? "Gauge, cable, connector, length… for every wire of the bus; a wire's own details (Pins) win over these." : "Gauge, length, connector, cable… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table."}</div>${kvBox(Object.fromEntries(Object.entries(ca).filter(([k]) => !own(k) && k !== "carries" && (k !== "color" || !wireColor(ca.color)))), SUGGEST.wire, "pattr")}</div>
+      `<div class="fld"><label>${d.bus ? "Details shared by all its wires" : "Details"}</label><div class="hint">${d.bus ? "Gauge, connector, length… for every wire of the bus; a wire's own details (Pins) win over these." : "Gauge, length, connector… Used by the BOM (wire length per gauge, connector count) and shown in the Interfaces table."}</div>${kvBox(Object.fromEntries(Object.entries(ca).filter(([k]) => !own(k) && k !== "carries" && (k !== "color" || !wireColor(ca.color)))), SUGGEST.wire, "pattr")}<div id="pfrom"></div></div>
        <button class="act dz" type="button" onclick="document.querySelector('.modal').remove();openForm('disconnect', {a: '${H(d.a)}', b: '${H(d.b)}'})">Remove this connection…</button>`, extra: {a: d.a, b: d.b, bus: d.bus || ""}}; }
     case "fuse_box": case "bus_bar": return boxForm(kind, d);
     case "part_delete": return {title: `Delete ${H(partTitle(d.path))}`, sub: boxKind(M.parts[d.path]) ? "Removes only the box or bar. What it fed stays, wired to its supply again." : "Removes the part, its connections, and the links of requirements and ROS nodes to it. The preview lists them.", html: "", extra: {path: d.path}};
@@ -3265,7 +3279,7 @@ function formSpec(kind, d) {
       return {title: "Connect two ports", sub: "Both ends must have the same type; an analog output goes to an analog input. Wires crossing subsystems appear in the Interfaces page automatically.", html:
       fld("a", "From", "", sel("a", ports, d.a)) + `<div class="two">${fld("b_part", "To part", "", sel("b_part", leafParts().map(p => [p.path, placeOf(p.path)]), d.bpart, "pick…"))}${fld("b_port", "Port", "", `<select name="b_port"></select>`)}</div>` +
       `<div id="bnew" style="display:none">${fld("b_new", "Name of the new port", "", inp("b_new"))}</div>` +
-      fld("wcolor", "Wire colour", "", wireSel("")) + `<details class="fld"><summary class="dsub">Wire details (optional): gauge, length, connector</summary>${kvBox({}, SUGGEST.wire, "pattr")}</details>`}; }
+      fld("wcolor", "Wire colour", "", wireSel("")) + `<details class="fld"><summary class="dsub">Wire details (optional): gauge, length, connector</summary>${kvBox({}, SUGGEST.wire, "pattr")}<div id="pfrom"></div></details>`}; }
     case "pages": return {title: "Publish the page on GitHub Pages", sub: "Adds .github/workflows/syskeel-pages.yml. GitHub then rebuilds the page on every push. The published page is public.", html: ""};
     case "pages_off": return {title: "Stop publishing", sub: "Removes the workflow. Also unpublish it in the repo's Settings › Pages.", html: "", op: "pages", extra: {disable: true}};
     case "issue_notplanned": { const i = (M.issues || []).find(x => x.number === +d.number);
@@ -3641,6 +3655,7 @@ function openForm(kind, data = {}) {
   if (["part", "bom_item", "template"].includes(kind)) frm.addEventListener("focusin", ev => { const x = ev.target; if (!x.matches(".kvr [data-v]") || x.dataset.combo || x.closest(".pattrs") || x.closest(".kvr").querySelector("[data-k]").value.trim() !== "part_number" && x.closest(".kvr").querySelector("[data-k]").placeholder !== "part_number") return;
     x.dataset.combo = "1"; combo(x, stockPicks); x.dispatchEvent(new Event("click")); });
   if (kind === "part" && !data.orig) combo(frm.pname, partPicks, o => partFill(frm, o));
+  if (kind === "wire" || kind === "connect") wireDetails(frm, data);
   if (kind === "fuse_box" || kind === "bus_bar") boxFormWire(kind, frm, data);
   if ($("#addport")) $("#addport").onclick = () => { $("#prows").insertAdjacentHTML("beforeend", prow({}, false, kind === "part" ? $("#prows").dataset.self || "" : null)); if (kind !== "part") $("#prows").lastElementChild.querySelector("input").focus(); };
   if (kind === "part") $("#prows").addEventListener("change", ev => { if (ev.target.matches("[data-to]")) prowPick(ev.target.closest(".prow")); });
@@ -3716,7 +3731,7 @@ function openForm(kind, data = {}) {
     frm.querySelectorAll("input[type=checkbox][name]").forEach(cb => { if (!cb.name.endsWith("[]")) o[cb.name] = cb.checked; });
     if (kind === "fuse_box" || kind === "bus_bar") boxCollect(kind, o);
     if ((kind === "part" || kind === "template") && $("#prows")) o.ports = [...frm.querySelectorAll("#prows > .prow:not(.phead)")].map(r => ({to: r.querySelector("[data-to]")?.value || "", name: r.dataset.locked !== undefined ? r.dataset.was : r.querySelector("[data-pn]").value.trim().replace(/\W+/g, "_").replace(/^(?=\d)/, "_"), type: r.querySelector("[data-pt]").value, was: r.dataset.was || "", attrs: kvCollect(r.querySelector(".kvbox"))}));
-    if ($("#pattr")) o.attrs = kvCollect($("#pattr"));
+    if ($("#pattr")) o.attrs = kvCollect($("#pattr")); if (kind === "wire" || kind === "connect") o.attrs.forEach(x => { x.value = wireUnit(x.key, x.value); });
     if (kind === "procedure") o.steps = [...document.querySelectorAll("#steps .srow")].map(r => ({text: r.querySelector("[data-st]").value.trim(), photo: r.dataset.photo || ""})).filter(x => x.text || x.photo);
     if ("wcolor" in o) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "color"), ...(o.wcolor ? [{key: "color", value: o.wcolor}] : [])]; delete o.wcolor; }
     if (kind === "wire" && "carries" in o) { const v = o.carries.trim(); o.attrs = [...(o.attrs || []).filter(x => x.key !== "carries"), ...(v ? [{key: "carries", value: v}] : [])]; delete o.carries; }
@@ -3774,14 +3789,15 @@ function openForm(kind, data = {}) {
         post(`api/apply/${op}`, body).then(() => window.syncNow && syncNow()).catch(e => { toast(e.message, true); refreshModel(); });
         return;
       }
-      let take = null; const pick = kind === "part" && !data.orig && frm._pick;
+      let take = null; const plug = (kind === "wire" || kind === "connect") && ((body.attrs || []).find(x => x.key === "connector") || {}).value, pick = (kind === "part" && !data.orig || plug) && frm._pick;
       if (pick && pick.r && pick.r.kind === "extra") body.bom_item = {index: pick.r.index, item: pick.r.item};
       if (pick && pick.i) { const i = STOCK.items.find(x => stKey(x) === stKey(pick.i)); if (!i || stNone(i)) throw new Error("That one is not in stock any more: pick again");
         const at = k => (body.attrs.find(x => x.key === k) || {}).value || "", n = Math.max(1, parseInt(at("quantity")) || 1), got = stLoose(i) ? n : Math.min(n, +i.qty);
+        if (plug) { body.connector_got = {owner: i.owner || "", price: i.price ? bomMoney(i.price) : "", link: i.link || ""}; take = {...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - 1), part_number: i.part_number || (pnKey(stTitle(i)) === pnKey(plug) ? "" : plug)}; } else {
         body.attrs = [...body.attrs.filter(x => !/^bom_(got|borrowed)$/.test(x.key)), {key: "bom_got", value: String(got)}, ...(i.owner ? [{key: "bom_borrowed", value: `${got} ${i.owner}`}] : [])];
-        take = {...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - got), part_number: i.part_number || at("part_number") || body.doc}; }
+        take = {...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - got), part_number: i.part_number || at("part_number") || body.doc}; } }
       const r = await post(`api/apply/${op}`, body);
-      if (take) try { const s = await post("api/stock/item", take); STOCK = s.stock; chrome(); } catch (e) { setTimeout(() => toast(`The part is added, but the stock did not change: ${e.message}`, true), 300); }
+      if (take) try { const s = await post("api/stock/item", take); STOCK = s.stock; chrome(); } catch (e) { setTimeout(() => toast(`Saved, but the stock did not change: ${e.message}`, true), 300); }
       m.remove(); toast(r.message + (r.url ? " " + r.url : ""));
       (r.warnings || []).filter(w => /^new model problem|^the model would not|ignored by .gitignore/.test(w)).forEach((w, i) => setTimeout(() => toast("⚠ " + w, true), 400 + i * 200));
       await refreshModel(); if (window.syncNow) syncNow();
@@ -3862,13 +3878,13 @@ const inStock = r => { const ks = new Set([(r.values || {}).part_number, r.item]
 // counted for this row only because someone picked it once: its own name says something else
 const onlyLinked = (r, i) => { const ks = new Set([(r.values || {}).part_number, r.item].map(pnKey).filter(Boolean)); return ks.has(pnKey(i.part_number)) && ![i.name, stTitle(i)].some(x => ks.has(pnKey(x))); };
 function bomNeed(r) {  // of what the project needs: on it already, waiting in stock, still to buy
-  if (!["part", "extra"].includes(r.kind) || typeof r.qty !== "number") return null;
+  if (!["part", "extra", "connector"].includes(r.kind) || typeof r.qty !== "number") return null;
   const need = r.qty, got = Math.min(need, r.got || 0), items = inStock(r), have = items.reduce((n, i) => n + (stNone(i) ? 0 : stLoose(i) ? Infinity : +i.qty || 0), 0), stock = Math.min(need - got, have);
   return {need, got, stock, buy: need - got - stock, items: items.filter(i => !stNone(i))};
 }
 const lentSay = r => { const on = Object.entries(onProject(r)).filter(([k]) => k), all = bomNeed(r).got; return on.length ? ` (${on.map(([k, n]) => `${n === all ? "" : n + " "}from ${k}`).join(", ")})` : ""; };
 const bomSay = (n, r) => !n ? "" : [n.got && `Got ${n.got}${lentSay(r)}`, n.stock && `In stock ${n.stock}`, n.buy && `Buy ${n.buy}`].filter(Boolean).join(", ");
-const rowRef = r => r.kind === "extra" ? {index: r.index} : {parts: r.parts};
+const rowRef = r => r.kind === "extra" ? {index: r.index} : r.kind === "connector" ? {connector: r.values.part_number} : {parts: r.parts};
 async function bomGot(r, who, by) {  // `by` more (or fewer) of that owner's on the project
   const on = onProject(r); on[who] = (on[who] || 0) + by; const {"": mine = 0, ...lent} = on, n = Object.values(on).reduce((a, b) => a + b, 0);
   await post("api/apply/bom_edit", {changes: [{...rowRef(r), field: "got", value: String(n), borrowed: lent}]}); await refreshModel(); if (view === "bom") bomPage(); if (window.syncNow) syncNow(); }
@@ -3911,7 +3927,7 @@ const sameMoney = (a, b) => { const base = M.bom?.currency || "MYR", x = parsePr
 async function stockPrice(name, size, price, typed) {  // typed: just written by hand, so it also replaces another price; otherwise it only fills an empty one
   if (!String(price || "").trim() || !parsePrice(price, M.bom?.currency || "MYR")) return;
   const eq = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
-  const rows = (M.bom?.rows || []).filter(r => ["part", "extra"].includes(r.kind) && STOCK.items.some(i => eq(i.name, name) && eq(i.size, size) && inStock({...r}).concat(pnKey(i.part_number) && pnKey(i.part_number) === pnKey((r.values || {}).part_number || r.item) ? [i] : []).includes(i)));
+  const rows = (M.bom?.rows || []).filter(r => ["part", "extra", "connector"].includes(r.kind) && STOCK.items.some(i => eq(i.name, name) && eq(i.size, size) && inStock({...r}).concat(pnKey(i.part_number) && pnKey(i.part_number) === pnKey((r.values || {}).part_number || r.item) ? [i] : []).includes(i)));
   const to = rows.filter(r => { const was = bomRaw(r, "unit_cost").trim(); return !was || typed && !sameMoney(was, price); }); if (!to.length) return;
   await post("api/apply/bom_edit", {changes: to.map(r => ({...rowRef(r), field: "unit_cost", value: bomMoney(price)}))}); await refreshModel();
   toast(`BOM: ${to.map(r => r.item).join(", ")} costs ${bomMoney(price)}`); if (view === "bom") bomPage(); if (window.syncNow) syncNow(); }
@@ -3955,7 +3971,7 @@ function bomPage() {
     return `<span class="pcell"><select class="bcur" data-row="${i}" title="Currency of this price">${Object.entries(CUR).map(([k2, c2]) => `<option value="${k2}"${k2 === cur ? " selected" : ""}>${c2.sym.trim()}</option>`).join("")}</select><input class="bcell" data-row="${i}" data-k="unit_cost" data-orig="${H(raw)}" value="${pr ? H(String(pr.n)) : ""}" inputmode="decimal" placeholder="${i === 0 ? "price" : ""}"></span>`; };
   const statusCell = (r, i) => { const n = bomNeed(r); if (!n) return ""; const loc = [...new Set(n.items.map(x => [x.location || (x.owner || n.items.length > 1 ? "with me" : ""), x.owner && `from ${x.owner}`].filter(Boolean).join(", ")).filter(Boolean))].join(" · ");
     return `<div class="bst">${n.got || !n.stock && !n.buy ? `<span class="${n.got === n.need ? "ok" : ""}" title="On the project already">Got ${n.got}${n.got ? `<small>${H(lentSay(r).replace(/^ \(|\)$/g, ""))}</small>` : ""}</span>${SERVED && n.got ? `<button class="act undo" data-bback="${i}" title="Not on the project after all: show Buy again">Undo</button>` : ""}` : ""}${n.stock ? `<span class="in">In stock ${n.stock}</span>` : ""}${n.buy ? `<span class="buy">Buy ${n.buy}</span>` : ""}${SERVED && n.got < n.need ? `<button class="act" data-form="bom_got" data-row="${M.bom.rows.indexOf(r)}" title="Pick which one from stock, or say it is on the project already">Got it</button>` : ""}${n.stock && loc ? `<small class="loc">${H(loc)}</small>` : ""}</div>`; };
-  const inPlace = (r, k) => SERVED && !bomEdit && !bomBuy && (r.kind === "part" || r.kind === "extra") && (["qty", "part_number", "manufacturer", "supplier", "unit_cost", ...(M.bom?.columns || [])].includes(k));
+  const inPlace = (r, k) => SERVED && !bomEdit && !bomBuy && (r.kind === "connector" && ["manufacturer", "supplier", "unit_cost"].includes(k) || r.kind === "part" || r.kind === "extra") && (["qty", "part_number", "manufacturer", "supplier", "unit_cost", ...(M.bom?.columns || [])].includes(k));
   const cell = (r, c, k, i) => inPlace(r, k) ? `<span class="pcell bc" data-bc="${k}" data-row="${i}" title="Click to change">${cell1(r, c, k, i) || "&nbsp;"}</span>` : cell1(r, c, k, i);
   const cell1 = (r, c, k, i) => canEdit(r, k) ? (k === "unit_cost" ? priceInp(r, i) : inp(r, k, i))
     : k === "link" && /^https?:/.test(c) ? `<a href="${H(c)}" target="_blank">link</a>`

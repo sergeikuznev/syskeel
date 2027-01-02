@@ -399,7 +399,7 @@ The forms suggest the common ones, and **+ Field** adds any field you like.
 | a power port | voltage, max_current (what it can supply), current (what it draws) | power budget, voltage check |
 | an I²C port | address, pins | I²C check, Pins view |
 | a bus port (SPI, UART, CAN, encoder, PWM) | pins: the module's own names for its signals, `MOSI=SDI, MISO=SDO` | Pins view |
-| a wire | what it carries, colour (its own menu), gauge, ampacity, length, connector, cable | drawing, BOM, Interfaces, wire check |
+| a wire | what it carries, colour (its own menu), gauge, ampacity, length, connector | drawing, BOM, Interfaces, wire check |
 
 In the part form, **Details** next to a port opens its fields. Ports that
 come from a board's `.ioc` or a part's type keep their name and type, but take
@@ -488,8 +488,14 @@ current…) are kept.
 
 ### Wires
 
-Click a wire for its **wire details** (gauge, length, connector,
-cable…) or to remove it. The connect form has the same fields, folded away.
+Click a wire for its **wire details** (gauge, ampacity, length, connector, notes)
+or to remove it. The connect form has the same fields, folded away.
+
+- A plain number gets its unit: gauge `12` is `12 AWG`, ampacity `10` is `10 A`, length `30`
+  is `30 cm`. Write another unit to use that: `500 mA`, `1.2 m`.
+- **Connector** has a menu of the connectors in your stock and in the BOM, or write your own. One from
+  stock is taken out of it on Save, added to the BOM and marked *Got*. Each wire counts one connector.
+
 In a part's panel, **wire** next to each connection opens them; the details
 show under the connection, in Interfaces and in the BOM.
 
@@ -640,7 +646,7 @@ shows just the signal. UART TX and RX are crossed for you. Encoder channels are 
 CubeMX pin label decides which is which: `ENC1_B` goes to B, `PWM1` to PWM1. USB, Ethernet
 and camera links stay one wire: they are cables.
 
-Clicking a wire edits it at the level shown: in **Buses**, the bus as a whole (gauge, cable,
+Clicking a wire edits it at the level shown: in **Buses**, the bus as a whole (gauge,
 connector, length: shared by all its wires; no colour); in **Pins**, one wire (its own colour, and
 only what differs from the bus, e.g. its length). Stored on the connection as `w_<signal>__<detail>`.
 

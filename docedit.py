@@ -767,6 +767,28 @@ def _from_bom_item(cfg, pick, attrs):
     return [f"{left['qty']} of {pick['item']} stay extra in the BOM"]
 
 
+def _plug(cfg, f, attrs, old=None):
+    """The connector of a wire: taken from stock, from the extra items of the BOM, or the same one as before."""
+    for k in [k for k in attrs if k.startswith("bom_")]:
+        del attrs[k]
+    if not attrs.get("connector"):
+        return []
+    if f.get("bom_item"):
+        items, i = cfg.get("bom_item") or [], int(f["bom_item"].get("index", -1))
+        was = dict(items[i]) if 0 <= i < len(items) else {}
+        notes = _from_bom_item(cfg, f["bom_item"], attrs)
+        attrs.update({f"bom_{k}": v for k, v in was.items() if k not in ("item", "qty", "part_number", "bom_got", "bom_borrowed") and v})
+        return notes
+    if f.get("connector_got"):
+        g = f["connector_got"]
+        who = " ".join(str(g.get("owner") or "").replace(",", " ").split())
+        new = {"bom_got": "1", "bom_borrowed": f"1 {who}" if who else "", "bom_unit_cost": str(g.get("price") or ""), "bom_link": str(g.get("link") or "")}
+        attrs.update({k: v for k, v in new.items() if v})
+    elif old and old.get("connector") == attrs["connector"]:
+        attrs.update({k: v for k, v in old.items() if k.startswith("bom_")})
+    return []
+
+
 def op_part(cfg, A, f, ctx):
     tn = A["top"]["name"]
     orig = split_path(tn, f.get("orig"))
@@ -836,8 +858,10 @@ def op_wire(cfg, A, f, ctx):
     if c is None:
         raise EditError("no such connection")
     keep = {k: v for k, v in (c[2] or {}).items() if k == "kicad"}  # the import's marker, not shown in the form
-    c[2] = {**_attrs(f.get("attrs")), **keep}
-    return f"wire {'.'.join(a)} ↔ {'.'.join(b)}", []
+    attrs = _attrs(f.get("attrs"))
+    notes = _plug(cfg, f, attrs, c[2] or {})
+    c[2] = {**attrs, **keep}
+    return f"wire {'.'.join(a)} ↔ {'.'.join(b)}", notes
 
 
 def op_part_attr(cfg, A, f, ctx):
@@ -1251,7 +1275,9 @@ def op_connect(cfg, A, f, ctx):
         raise EditError("a port cannot connect to itself")
     if any(sorted([c[0], c[1]]) == sorted([a, b]) for c in A["connects"]):
         raise EditError("these two ports are already connected")
-    A["connects"].append([a, b, {k: v for k, v in _attrs(f.get("attrs")).items()}])
+    attrs = _attrs(f.get("attrs"))
+    notes += _plug(cfg, f, attrs)
+    A["connects"].append([a, b, attrs])
     return f"connect {'.'.join(a)} to {'.'.join(b)}", notes
 
 
@@ -1322,6 +1348,14 @@ def op_bom_currency(cfg, A, f, ctx):
 BOM_FIELDS = ("part_number", "manufacturer", "supplier", "link", "unit_cost")
 
 
+def _plugs(A, name):
+    """The details of every wire with this connector."""
+    out = [c[2] for c in A["connects"] if c[2] and c[2].get("connector") == name]
+    if not out:
+        raise EditError("that BOM row no longer exists; reload")
+    return out
+
+
 def op_bom_edit(cfg, A, f, ctx):
     """Edits from the BOM table: details of parts (every part of a row) and extra items."""
     tn = A["top"]["name"]
@@ -1338,6 +1372,8 @@ def op_bom_edit(cfg, A, f, ctx):
                 if not 0 <= int(ch["index"]) < len(items):
                     raise EditError("that BOM item no longer exists; reload")
                 holders = [items[int(ch["index"])]]
+            elif ch.get("connector"):
+                holders = _plugs(A, ch["connector"])
             else:
                 ps = [node(A, split_path(tn, full)) for full in ch.get("parts") or []]
                 if not ps or any(p is None for p in ps):
@@ -1373,6 +1409,15 @@ def op_bom_edit(cfg, A, f, ctx):
                     items[i].pop(field, None)
             else:
                 raise EditError(f"{field} cannot be edited here")
+            changed += 1
+            continue
+        if ch.get("connector"):  # its price and supplier are kept on the wires that have it
+            if field not in allowed or field == "part_number":
+                raise EditError(f"{field} of a connector follows from its wires")
+            for at in _plugs(A, ch["connector"]):
+                at.pop(f"bom_{field}", None)
+                if val:
+                    at[f"bom_{field}"] = val
             changed += 1
             continue
         if field == "qty":  # a part row: copies bought on top of those in the model (spares, a ground station's radio)
