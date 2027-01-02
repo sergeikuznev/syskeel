@@ -80,7 +80,8 @@ class Server:
         self.root, self.push, self.interval = root, push, interval
         self.lock = threading.RLock()
         self.model, self.page, self.version, self.error = None, b"", "", None
-        self.issues, self.issue_error, self.issues_at = [], "not fetched yet", 0
+        self.issues, self.issue_error, self.issues_at = self._saved_issues() + (0,)
+        self.issue_edits, self.issue_lock = 0, threading.Lock()
         self.inputs = None
         self.log = []
         # network work (git push, GitHub calls) runs one job at a time in the background, so saving is instant
@@ -89,6 +90,43 @@ class Server:
         self.want_status, self.issue_jobs, self.repo = {}, 0, {}
         threading.Thread(target=self._repo_info, daemon=True).start()
         threading.Thread(target=self.worker, daemon=True).start()
+
+    def _issue_file(self):
+        key = hashlib.sha1(os.path.realpath(self.root).encode()).hexdigest()[:12]
+        return os.path.join(os.path.expanduser("~"), ".config", "syskeel", f"issues-{key}.json")
+
+    def _saved_issues(self):
+        """The issues of the last run, so the page opens with them while GitHub is asked again."""
+        try:
+            with open(self._issue_file(), encoding="utf-8") as f:
+                return json.load(f), None
+        except (OSError, ValueError):
+            return [], "loading"
+
+    def fetch_issues(self):
+        """Ask GitHub for the issues. Takes seconds, so it never holds self.lock: pages and edits go on meanwhile."""
+        with self.issue_lock:
+            if time.time() - self.issues_at <= ISSUE_EVERY:
+                return
+            edits = self.issue_edits
+            try:
+                issues, error = docmodel.fetch_issues(self.root)
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                issues, error = [], "GitHub did not answer" if isinstance(e, subprocess.TimeoutExpired) else str(e)
+            with self.lock:
+                if edits != self.issue_edits:  # changed on the page while GitHub answered: this answer is old
+                    return
+                self.issues_at, self.issue_error = time.time(), error
+                if error:
+                    return  # keep the issues known so far
+                self.issues = issues
+            try:
+                os.makedirs(os.path.dirname(self._issue_file()), exist_ok=True)
+                with open(self._issue_file() + ".new", "w", encoding="utf-8") as f:
+                    json.dump(issues, f)
+                os.replace(self._issue_file() + ".new", self._issue_file())
+            except OSError:
+                pass
 
     def _repo_info(self):
         try:
@@ -174,14 +212,13 @@ class Server:
 
     def rebuild(self, force=False, issues=True):
         """issues=False: never wait for GitHub (used while a request waits for the answer)."""
+        due = issues and time.time() - self.issues_at > ISSUE_EVERY
+        if due:
+            self.fetch_issues()
         with self.lock:
             fp = self._fingerprint()
-            due = issues and time.time() - self.issues_at > ISSUE_EVERY
             if not force and fp == self.inputs and not due:
                 return False
-            if due:
-                self.issues, self.issue_error = docmodel.fetch_issues(self.root)
-                self.issues_at = time.time()
             try:
                 m = docmodel.build(self.root)
                 docmodel.collect_extras(self.root, m, with_issues=False)
@@ -213,6 +250,10 @@ class Server:
 
     def loop(self):
         last_pull = time.time()
+        try:
+            self.rebuild()  # the page is open already; the issues from GitHub follow
+        except Exception as e:
+            self.note(f"background update failed: {e}")
         while True:
             time.sleep(min(self.interval, ISSUE_EVERY))
             try:
@@ -643,6 +684,7 @@ class Server:
                 self.issues_at = 0
                 self.rebuild(force=True)
         self.issue_jobs += 1
+        self.issue_edits += 1
         self.later(f"issue #{n}", job)
         return {"message": msg, "version": self.version}
 
@@ -1171,7 +1213,7 @@ def serve(root, port=8765, push=True, interval=60, open_browser=True, follow=Tru
         return
     port = httpd.server_address[1]
     print(f"keel serve: building the model for {root}", flush=True)
-    S.rebuild(force=True)
+    S.rebuild(force=True, issues=False)  # GitHub is asked in the background, so the page opens at once
     threading.Thread(target=S.loop, daemon=True).start()
     if follow and os.name == "posix":
         threading.Thread(target=_restart_when_updated, args=(S,), daemon=True).start()

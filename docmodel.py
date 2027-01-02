@@ -1947,14 +1947,27 @@ def issue_timeline(root, number):
 
 def fetch_issues(root):
     """Open issues plus recently closed ones, via the GitHub CLI. Returns (issues, error)."""
-    import shutil, subprocess, datetime
+    import shutil, subprocess
+    from concurrent.futures import ThreadPoolExecutor
     if not shutil.which("gh"):
         return [], "GitHub CLI (gh) not installed"
+
+    def gh(*args):
+        return subprocess.run(["gh", *args], cwd=root, capture_output=True, text=True, timeout=30)
     out = []
     fields = "number,title,labels,url,updatedAt,createdAt,closedAt,author,body,state,stateReason"
     gh_status = {}  # GitHub's own issue status (Backlog, Todo, In progress, In review…; a preview feature), when the API gives it
-    r = subprocess.run(["gh", "api", "-H", "X-GitHub-Api-Version: 2026-03-10", "repos/{owner}/{repo}/issues?state=open&per_page=100"],
-                       cwd=root, capture_output=True, text=True, timeout=30)
+
+    def listing(state, limit):
+        r = gh("issue", "list", "--state", state, "--limit", str(limit), "--json", fields + ",projectItems")
+        if r.returncode != 0:  # older gh, or no project scope: without the GitHub Project status
+            r = gh("issue", "list", "--state", state, "--limit", str(limit), "--json", fields)
+        return r
+
+    with ThreadPoolExecutor(3) as ex:  # the three questions at the same time
+        q = [ex.submit(gh, "api", "-H", "X-GitHub-Api-Version: 2026-03-10", "repos/{owner}/{repo}/issues?state=open&per_page=100"),
+             ex.submit(listing, "open", 200), ex.submit(listing, "closed", 30)]
+        r, *lists = [x.result() for x in q]
     if r.returncode == 0:
         try:
             for i in json.loads(r.stdout or "[]"):
@@ -1964,12 +1977,7 @@ def fetch_issues(root):
                     gh_status[i["number"]] = str(name).strip().lower()
         except ValueError:
             pass
-    for state, limit in (("open", 200), ("closed", 30)):
-        r = subprocess.run(["gh", "issue", "list", "--state", state, "--limit", str(limit), "--json", fields + ",projectItems"],
-                           cwd=root, capture_output=True, text=True, timeout=30)
-        if r.returncode != 0:  # older gh, or no project scope: without the GitHub Project status
-            r = subprocess.run(["gh", "issue", "list", "--state", state, "--limit", str(limit), "--json", fields],
-                               cwd=root, capture_output=True, text=True, timeout=30)
+    for r in lists:
         if r.returncode != 0:
             return [], (r.stderr.strip().splitlines() or ["gh failed"])[-1]
         for i in json.loads(r.stdout or "[]"):
