@@ -697,8 +697,10 @@ A typical chain: `battery.out → buck.vin`, `buck.vout → mcu.vin`,
 
 **Fuse boxes.** **+ Fuse box**: give the number of slots and where the output terminals are (one
 side, or both sides as on a block with terminals left and right), and the box is drawn with its
-numbered slots in that order. Write the amps next to a slot to put a new fuse in it, or pick a fuse
-you already have: it moves into the box with its wires. One input feeds all the fuses (**Fed by**);
+numbered slots in that order. Write the amps next to a slot: if your stock has such a fuse, Save takes
+one out of it and marks it *Got* in the BOM; if not, a new one goes on the BOM to buy. The menu beside
+it changes that (*New fuse, to buy*), or picks a fuse that is in the diagram already: it moves into the
+box with its wires. One input feeds all the fuses (**Fed by**);
 fuses with different supplies need a box each. Click an empty slot to fill it, a fuse for its
 panel, and the square next to a slot to wire its output. Every fuse is still a part of its own, with its
 rating in the fuse check and its line in the BOM.
@@ -707,6 +709,10 @@ rating in the fuse check and its line in the BOM.
 each terminal feeds in the form, or wire the terminals in the diagram. Leave `voltage` and
 `max_current` empty: the bar passes the supply's voltage on. Terminal blocks with all screws
 joined work the same way.
+
+**Name** of a new fuse box or bus bar has a menu of those in your stock and the BOM. One from stock is
+taken out of it on Save and marked *Got*, and the number of slots or terminals is filled in when its
+name says it (`6-way`). In the BOM, `Fuse 3 A` and a `Blade fuse 3A` in the stock are the same thing.
 
 Deleting a fuse box or bus bar leaves what it fed, wired to its supply again.
 

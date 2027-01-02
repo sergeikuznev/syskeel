@@ -1053,6 +1053,29 @@ def _power_type(A, default=None):
     return max(n, key=n.get) if n else "Power"
 
 
+def _from_stock(attrs, g):
+    """A piece taken from the stock: the project has it, and the BOM knows its price."""
+    who = " ".join(str(g.get("owner") or "").replace(",", " ").split())
+    new = {"bom_got": "1", "bom_borrowed": f"1 {who}" if who else "", "unit_cost": str(g.get("price") or ""), "link": str(g.get("link") or "")}
+    attrs.update({k: v for k, v in new.items() if v})
+
+
+def _box_from(cfg, f, attrs):
+    """A new fuse box or bus bar: from the stock, or from the extra items of the BOM."""
+    if f.get("got"):
+        _from_stock(attrs, f["got"])
+    if not f.get("bom_item"):
+        return []
+    items, i = cfg.get("bom_item") or [], int(f["bom_item"].get("index", -1))
+    was = dict(items[i]) if 0 <= i < len(items) else {}
+    notes = _from_bom_item(cfg, f["bom_item"], attrs)
+    for k, v in was.items():
+        if k not in ("item", "qty", "bom_got", "bom_borrowed") and v:
+            attrs.setdefault(k, v)
+    attrs.setdefault("part_number", was.get("item", ""))
+    return notes
+
+
 def _new_fuse(A, parent, rating, what, typ, asm):
     title = f"Fuse {rating}" + (f", {what}" if what else "")
     nm = _slug(A, parent, title)
@@ -1074,6 +1097,8 @@ def op_fuse_box(cfg, A, f, ctx):
     fed, ftype = _source(A, ctx, str(f.get("fed") or ""), split_path(tn, f.get("orig")))
     typ = p["ports"][0]["type"] if p["ports"] else _power_type(A, ftype)
     at = p.setdefault("attrs", {})
+    if new:
+        notes += _box_from(cfg, f, at)
     at.setdefault("kind", "safety")
     at["fuse_slots"], at["outputs"] = str(n), "both sides" if str(f.get("outputs") or "") == "both sides" else "one side"
     for nm, conj in (("IN", True), ("BAR", False)):
@@ -1094,6 +1119,8 @@ def op_fuse_box(cfg, A, f, ctx):
             if not rating:
                 raise EditError(f"Slot {k}: give the fuse's rating in amps")
             segs = _new_fuse(A, path[:-1], rating, " ".join(str(r.get("what") or "").split()), typ, at.get("assembly"))
+            if r.get("got"):
+                _from_stock(node(A, segs)["attrs"], r["got"])
             notes.append(f"adds {_title(node(A, segs))} in slot {k}")
         else:
             segs = split_path(tn, pick)
@@ -1158,6 +1185,8 @@ def op_bus_bar(cfg, A, f, ctx):
     typ = p["ports"][0]["type"] if p["ports"] else _power_type(A, ftype)
     at, T = p.setdefault("attrs", {}), lambda k: path + [f"T{k}"]
     old = int(at.get("feed") or 0)
+    if new:
+        notes += _box_from(cfg, f, at)
     at.setdefault("kind", "connector")
     for k in range(n + 1, int(at.get("terminals") or 0) + 1):
         if _joined(A, T(k)):

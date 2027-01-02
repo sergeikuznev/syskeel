@@ -1237,33 +1237,40 @@ const looseFuses = box => leafParts().filter(p => !p.children.length && !boxKind
 function boxForm(kind, d) {
   const fuse = kind === "fuse_box", p = d.orig ? M.parts[d.orig] : null, a = p ? p.attrs : {}, subs = M.subsystems.map(s => [`${M.top}.${s}`, s + ((M.prefix_names || {})[s] ? " · " + M.prefix_names[s] : "")]), sub = p ? `${M.top}.${p.subsystem}` : powerHome() || subs[0]?.[0];
   const inn = p ? feederOf(`${p.path}.${fuse ? "IN" : "T" + a.feed}`) : null, cur = inn ? inn.join(".") : "";
-  const first = `<div class="two">${fld("title", "Name", "", inp("title", p ? partTitle(p.path) : "", fuse ? "Fuse box" : "Bus bar +"))}${fld("parent", "Subsystem", "", sel("parent", subs, sub))}</div>`;
+  const first = `<div class="two">${fld("title", "Name", "", `<input name="title" autocomplete="off" value="${H(p ? partTitle(p.path) : "")}" placeholder="${p ? "" : "pick, or write a name"}">`)}${fld("parent", "Subsystem", "", sel("parent", subs, sub))}</div>${p ? "" : `<div id="pfrom" style="margin:-6px 0 14px"></div>`}`;
   const asm = asmList().length ? fld("assembly", "Assembly", "", sel("assembly", asmList().map(x => [x.code, x.name === x.code ? x.code : `${x.code} · ${x.name}`]), p ? asmOf(p.path) : curAsm() || asmList()[0].code)) : "";
   return {title: p ? `Edit ${H(partTitle(p.path))}` : fuse ? "New fuse box" : "New bus bar", sub: fuse ? "One input feeds every fuse. Each slot has its own output." : "All terminals are joined: one brings the supply in, the others pass it on.", html: first +
     (fuse ? `<div class="two">${fld("slots", "Slots", "How many fuses fit in it.", `<input name="slots" type="number" min="1" max="24" value="${H(a.fuse_slots || 6)}">`)}${fld("outputs", "Outputs", "Where its output terminals are.", sel("outputs", [["one side", "One side: 1, 2, 3… from the top"], ["both sides", "Both sides: first half left, the rest right"]], a.outputs || "one side"))}</div>`
       : `<div class="two">${fld("terminals", "Terminals", "All of them, the input too.", `<input name="terminals" type="number" min="1" max="40" value="${H(a.terminals || 6)}">`)}${fld("feed", "Input at terminal", "", `<input name="feed" type="number" min="1" max="40" value="${H(a.feed || 1)}">`)}</div>`) +
     `<div class="two">${fld("fed", "Fed by", "", `<select name="fed">${supplyOpts(p ? p.path : "", cur)}</select>`)}${asm}</div>` +
-    `<div class="fld"><label>${fuse ? "Fuses" : "Terminals"}</label><div class="hint">${fuse ? "Write the amps to put a fuse in a slot, or pick one you already have." : "Pick what each one feeds, or leave it free and wire it later in the diagram."}</div><div class="slrows ${fuse ? "f" : "b"}" id="slrows"></div></div>`,
+    `<div class="fld"><label>${fuse ? "Fuses" : "Terminals"}</label><div class="hint">${fuse ? "Write the amps: a fuse from your stock is taken if there is one, else a new one goes on the BOM to buy. Or pick one that is in the diagram already." : "Pick what each one feeds, or leave it free and wire it later in the diagram."}</div><div class="slrows ${fuse ? "f" : "b"}" id="slrows"></div></div>`,
     extra: p ? {orig: p.path} : {}};
 }
 function boxFormWire(kind, frm, d) {
   const fuse = kind === "fuse_box", box = $("#slrows"), keep = {}, self = d.orig || "", p = self ? M.parts[self] : null, fuses = fuse ? looseFuses(self) : [];
+  if (!p) combo(frm.title, () => boxPicks(fuse), o => { partFrom(frm, o); const n = stTitleSlots(o.i ? stTitle(o.i) : o.r.item), x = fuse ? frm.slots : frm.terminals; if (n && +n <= +x.max) { x.value = n; x.dispatchEvent(new Event("input", {bubbles: true})); } });
+  const piles = fuse ? ((STOCK && STOCK.items) || []).filter(i => !stNone(i) && fuseOf(stTitle(i))).sort((a, b) => fuseOf(stTitle(a)).a - fuseOf(stTitle(b)).a) : [], ampsOf = v => { const i = piles.find(x => "st:" + stKey(x) === v); return i ? String(fuseOf(stTitle(i)).a) : ""; };
+  // the pile for these amps that still has one, counting what the other slots of this form take
+  const pileFor = (v, me) => { const a = parseFloat(String(v).replace(",", ".")); return piles.find(i => fuseOf(stTitle(i)).a === a && (stLoose(i) || +i.qty > [...box.querySelectorAll("[data-pick]")].filter(s => s !== me && s.value === "st:" + stKey(i)).length)); }, fresh = v => v === "new" || v.startsWith("st:");
   const save = () => box.querySelectorAll("[data-k]").forEach(r => { keep[r.dataset.k] = {pick: r.querySelector("[data-pick]")?.value || "", amps: r.querySelector("[data-amps]")?.value || "", what: r.querySelector("[data-what]")?.value || ""}; });
   if (fuse && p) for (let s = 1; s <= +p.attrs.fuse_slots; s++) { const f = inSlot(self, s); if (f) keep[s] = {pick: f, amps: ((M.parts[f].attrs || {}).fuse || "").replace(/\s*A$/i, ""), what: ""}; }
   const drawRows = () => { save(); const n = Math.max(0, Math.min(fuse ? 24 : 40, +(fuse ? frm.slots : frm.terminals).value || 0)), feed = fuse ? 0 : +frm.feed.value; let h = fuse ? `<div class="phead">Slot</div><div class="phead">Amps</div><div class="phead">Fuse</div><div class="phead">What it feeds</div>` : "";
     for (let i = 1; i <= n; i++) { const k = keep[i] || {};
-      if (fuse) h += `<div class="slr" data-k="${i}"><b>${i}</b><input data-amps inputmode="decimal" autocomplete="off" placeholder="–" value="${H(k.amps || "")}"><select data-pick><option value="">Empty</option><option value="new" ${k.pick === "new" ? "selected" : ""}>New fuse</option>${fuses.map(f => `<option value="${H(f.path)}" ${k.pick === f.path ? "selected" : ""}>${H(partTitle(f.path))}</option>`).join("")}</select><input data-what autocomplete="off" placeholder="optional, e.g. buck" value="${H(k.what || "")}" ${k.pick === "new" ? "" : "style=\"visibility:hidden\""}></div>`;
+      if (fuse) h += `<div class="slr" data-k="${i}"><b>${i}</b><input data-amps inputmode="decimal" autocomplete="off" placeholder="–" value="${H(k.amps || "")}"><select data-pick><option value="">Empty</option>${piles.map(i => `<option value="${H("st:" + stKey(i))}" ${k.pick === "st:" + stKey(i) ? "selected" : ""}>${H(`${stTitle(i)} · ${i.qty} left${piles.filter(x => stTitle(x) === stTitle(i)).length > 1 ? `, ${i.location || "with me"}` : ""}${i.owner ? `, from ${i.owner}` : ""}`)}</option>`).join("")}<option value="new" ${k.pick === "new" ? "selected" : ""}>New fuse, to buy</option>${fuses.map(f => `<option value="${H(f.path)}" ${k.pick === f.path ? "selected" : ""}>${H(partTitle(f.path))}</option>`).join("")}</select><input data-what autocomplete="off" placeholder="optional, e.g. buck" value="${H(k.what || "")}" ${fresh(k.pick || "") ? "" : "style=\"visibility:hidden\""}></div>`;
       else { const on = p ? conns.filter(c => [c.a, c.b].some(e => e.join(".") === `${self}.T${i}`)).map(c => c.a[0] === self ? c.b : c.a) : [];
         h += `<div class="slr" data-k="${i}"><b>${i}</b>${i === feed ? `<span class="pto dsub">Input, fed by the supply above</span>` : on.length ? `<span class="pto dsub">${H(on.map(e => partTitle(e[0])).join(", "))}</span>` : `<select data-pick>${inputOpts(self)}</select>`}</div>`; } }
     box.innerHTML = h; if (!fuse) box.querySelectorAll("[data-k]").forEach(r => { const s = r.querySelector("[data-pick]"); if (s && (keep[r.dataset.k] || {}).pick) s.value = keep[r.dataset.k].pick; }); };
-  box.beyond = () => { const n = +frm.slots?.value || 0; return fuse ? Object.entries(keep).filter(([k, x]) => +k > n && x.pick && x.pick !== "new").map(([k, x]) => ({slot: +k, fuse: x.pick, rating: x.amps, what: ""})) : []; };  // a fuse you already have is not lost because the box got smaller
+  box.beyond = () => { const n = +frm.slots?.value || 0; return fuse ? Object.entries(keep).filter(([k, x]) => +k > n && x.pick && !fresh(x.pick)).map(([k, x]) => ({slot: +k, fuse: x.pick, rating: x.amps, what: ""})) : []; };  // a fuse you already have is not lost because the box got smaller
   drawRows(); (fuse ? [frm.slots] : [frm.terminals, frm.feed]).forEach(x => x.addEventListener("input", drawRows));
-  if (fuse) { const show = r => { r.querySelector("[data-what]").style.visibility = r.querySelector("[data-pick]").value === "new" ? "" : "hidden"; }, setPick = (r, v) => { const s = r.querySelector("[data-pick]"); if (s.value === v) return; s.value = v; s.dispatchEvent(new Event("change", {bubbles: true})); };
-    box.addEventListener("input", ev => { const r = ev.target.closest(".slr"); if (!r || !ev.target.matches("[data-amps]")) return; const v = ev.target.value.trim(), c = r.querySelector("[data-pick]").value; if (v && !c) setPick(r, "new"); if (!v && c === "new") setPick(r, ""); show(r); });
-    box.addEventListener("change", ev => { const r = ev.target.closest(".slr"); if (!r || !ev.target.matches("[data-pick]")) return; const v = ev.target.value, am = r.querySelector("[data-amps]"); show(r); if (v && v !== "new") am.value = ((M.parts[v].attrs || {}).fuse || "").replace(/\s*A$/i, ""); else if (!v) am.value = "";
-      if (v && v !== "new") box.querySelectorAll(".slr").forEach(x => { if (x !== r && x.querySelector("[data-pick]").value === v) { setPick(x, ""); } }); });
+  if (fuse) { let byAmps = false; const show = r => { r.querySelector("[data-what]").style.visibility = fresh(r.querySelector("[data-pick]").value) ? "" : "hidden"; }, setPick = (r, v) => { const s = r.querySelector("[data-pick]"); if (s.value === v) return; s.value = v; s.dispatchEvent(new Event("change", {bubbles: true})); };
+    box.addEventListener("input", ev => { const r = ev.target.closest(".slr"); if (!r || !ev.target.matches("[data-amps]")) return; const v = ev.target.value.trim(), c = r.querySelector("[data-pick]").value; byAmps = true; if (v && (!c || fresh(c)) && !(c === "new" && r.dataset.buy)) { const i = pileFor(v, r.querySelector("[data-pick]")); setPick(r, i ? "st:" + stKey(i) : "new"); } if (!v && fresh(c)) setPick(r, ""); byAmps = false; show(r); });
+    box.addEventListener("change", ev => { const r = ev.target.closest(".slr"); if (!r || !ev.target.matches("[data-pick]")) return; const v = ev.target.value, am = r.querySelector("[data-amps]"); show(r); if (byAmps) return; r.dataset.buy = v === "new" ? "1" : ""; if (v.startsWith("st:")) am.value = ampsOf(v); else if (v && v !== "new") am.value = ((M.parts[v].attrs || {}).fuse || "").replace(/\s*A$/i, ""); else if (!v) am.value = "";
+      if (v && !fresh(v)) box.querySelectorAll(".slr").forEach(x => { if (x !== r && x.querySelector("[data-pick]").value === v) { setPick(x, ""); } }); });
     if (d.slot) { const x = box.querySelector(`[data-k="${d.slot}"] [data-amps]`); if (x) setTimeout(() => { x.scrollIntoView({block: "center"}); x.focus(); }, 60); } }
 }
+const stTitleSlots = s => (String(s).match(/(\d+)\s*-?\s*(?:ways?|slots?|terminals?|poles?|circuits?|studs?|p)\b/i) || [])[1];
+// what + Fuse box and + Bus bar offer under Name: boxes or bars, from the stock and the BOM
+const boxPicks = fuse => partPicks().filter(o => (fuse ? /fuse.*(box|block|panel|holder)|power distribution/i : /bus ?-?bar|terminal (block|strip|bar)|distribution (block|bar)/i).test(`${o.v} ${o.i ? o.i.part_number || "" : ""}`));
 const boxCollect = (kind, o) => { const rs = [...document.querySelectorAll("#slrows .slr")]; if (kind === "fuse_box") o.fuses = rs.map(r => ({slot: +r.dataset.k, fuse: r.querySelector("[data-pick]").value, rating: r.querySelector("[data-amps]").value.trim(), what: r.querySelector("[data-what]").value.trim()})).filter(x => x.fuse).concat($("#slrows").beyond());
   else o.outs = rs.map(r => ({t: +r.dataset.k, to: (r.querySelector("[data-pick]") || {}).value || ""})).filter(x => x.to); };
 function leafNode(path, kinds, used) {
@@ -3182,7 +3189,7 @@ function partFill(frm, pick) {  // the picked thing fills the form: its details,
   partFrom(frm, pick); }
 function partFrom(frm, pick) {  // the line under Name: what Save does with the pick
   frm._pick = pick; const d = $("#pfrom"), i = pick && pick.i, r = pick && pick.r;
-  d.innerHTML = !pick ? "" : `<span>${i ? `From stock${i.location ? `, ${H(i.location)}` : ", with you"}${i.owner ? `, from ${H(i.owner)}` : ""}. Save takes it out of stock and marks it <b>Got</b> in the BOM.` : r.kind === "extra" ? `Moves from the extra items in the BOM to this ${$("#prows") ? "part" : "wire"}.` : `One more of these: the BOM will need ${r.qty + 1}.`}</span>${i ? `<button class="act" type="button">Don't take from stock</button>` : ""}`;
+  d.innerHTML = !pick ? "" : `<span>${i ? `From stock${i.location ? `, ${H(i.location)}` : ", with you"}${i.owner ? `, from ${H(i.owner)}` : ""}. Save takes it out of stock and marks it <b>Got</b> in the BOM.` : r.kind === "extra" ? `Moves from the extra items in the BOM to this ${$("#pattr") && !$("#prows") ? "wire" : "part"}.` : `One more of these: the BOM will need ${r.qty + 1}.`}</span>${i ? `<button class="act" type="button">Don't take from stock</button>` : ""}`;
   const b = d.querySelector("button"); if (b) b.onclick = () => partFrom(frm, null); }
 const STCAT_OF = {Compute: "Boards", Sensing: "Sensors", Actuation: "Actuators", Power: "Power", Comms: "Boards", Interconnect: "Connectors", Safety: "Power"};
 const portLabel = (path, q) => `${short(`${path}.${q.name}`)} · ${q.meaning || q.type}`;
@@ -3845,15 +3852,20 @@ function openForm(kind, data = {}) {
         post(`api/apply/${op}`, body).then(() => window.syncNow && syncNow()).catch(e => { toast(e.message, true); refreshModel(); });
         return;
       }
-      let take = null; const plug = (kind === "wire" || kind === "connect") && ((body.attrs || []).find(x => x.key === "connector") || {}).value, pick = (kind === "part" && !data.orig || plug) && frm._pick;
+      const takes = []; let take = null; const plug = (kind === "wire" || kind === "connect") && ((body.attrs || []).find(x => x.key === "connector") || {}).value, pick = (kind === "part" && !data.orig || plug) && frm._pick;
       if (pick && pick.r && pick.r.kind === "extra") body.bom_item = {index: pick.r.index, item: pick.r.item};
       if (pick && pick.i) { const i = STOCK.items.find(x => stKey(x) === stKey(pick.i)); if (!i || stNone(i)) throw new Error("That one is not in stock any more: pick again");
         const at = k => (body.attrs.find(x => x.key === k) || {}).value || "", n = Math.max(1, parseInt(at("quantity")) || 1), got = stLoose(i) ? n : Math.min(n, +i.qty);
         if (plug) { body.connector_got = {owner: i.owner || "", price: i.price ? bomMoney(i.price) : "", link: i.link || ""}; take = {...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - 1), part_number: i.part_number || (pnKey(stTitle(i)) === pnKey(plug) ? "" : plug)}; } else {
         body.attrs = [...body.attrs.filter(x => !/^bom_(got|borrowed)$/.test(x.key)), {key: "bom_got", value: String(got)}, ...(i.owner ? [{key: "bom_borrowed", value: `${got} ${i.owner}`}] : [])];
         take = {...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - got), part_number: i.part_number || at("part_number") || body.doc}; } }
+      if (kind === "fuse_box" || kind === "bus_bar") { const use = new Map(), one = key => { const i = STOCK.items.find(x => stKey(x) === key); if (!i || stNone(i)) throw new Error("That one is not in stock any more: pick again"); const n = (use.get(i) || 0) + 1; if (!stLoose(i) && n > +i.qty) throw new Error(`Only ${i.qty} × ${stTitle(i)}${i.location ? ` in ${i.location}` : ""}: pick New fuse, to buy, for the rest`); use.set(i, n); return {owner: i.owner || "", price: i.price ? bomMoney(i.price) : "", link: i.link || "", i}; };
+        const src = !data.orig && frm._pick; if (src && src.r) { if (src.r.kind === "extra") body.bom_item = {index: src.r.index, item: src.r.item}; else body.part_number = src.r.item; }
+        if (src && src.i) { const g = one(stKey(src.i)), row = (M.bom?.rows || []).find(x => x.kind === "part" && inStock(x).includes(g.i)); body.part_number = row ? (row.values || {}).part_number || row.item : g.i.part_number || stTitle(g.i); body.got = {owner: g.owner, price: g.price, link: g.link}; }
+        (body.fuses || []).forEach(x => { if (!x.fuse.startsWith("st:")) return; const g = one(x.fuse.slice(3)); x.fuse = "new"; x.got = {owner: g.owner, price: g.price, link: g.link}; });
+        use.forEach((n, i) => takes.push({...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - n)})); }
       const r = await post(`api/apply/${op}`, body);
-      if (take) try { const s = await post("api/stock/item", take); STOCK = s.stock; chrome(); } catch (e) { setTimeout(() => toast(`Saved, but the stock did not change: ${e.message}`, true), 300); }
+      if (take) takes.push(take); for (const x of takes) try { const s = await post("api/stock/item", x); STOCK = s.stock; chrome(); } catch (e) { setTimeout(() => toast(`Saved, but the stock did not change: ${e.message}`, true), 300); }
       m.remove(); toast(r.message + (r.url ? " " + r.url : ""));
       (r.warnings || []).filter(w => /^new model problem|^the model would not|ignored by .gitignore/.test(w)).forEach((w, i) => setTimeout(() => toast("⚠ " + w, true), 400 + i * 200));
       await refreshModel(); if (window.syncNow) syncNow();
@@ -3930,7 +3942,10 @@ async function loadRates() { if (!SERVED) return; try { const r = await fetch("a
 let bomEdit = false, bomBuy = false;  // bomBuy: only what is left to buy, with the number to buy
 // the workshop's stock behind a BOM row: the same part number, or a name that says the same ("INA226 module" and "INA226")
 const pnKey = s => String(s || "").toLowerCase().replace(/\bmodules?\b/g, "").replace(/[^a-z0-9.]+/g, "");
-const inStock = r => { const ks = new Set([(r.values || {}).part_number, r.item].map(pnKey).filter(Boolean)); return ((STOCK && STOCK.items) || []).filter(i => [i.part_number, i.name, stTitle(i)].some(x => ks.has(pnKey(x)))); };
+// fuses: "Fuse 3 A" in the project is any 3 A fuse in the stock ("Blade fuse 3A"), but a glass fuse is not a blade fuse
+const fuseOf = s => { s = String(s || "").toLowerCase(); const m = s.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?)\s*a(?:mps?)?\b/); return m && /\bfuse\b/.test(s) && !/\b(box|block|holder|organi[sz]er|panel|kit|set)\b/.test(s) ? {a: +m[1].replace(",", "."), type: s.slice(0, s.indexOf("fuse")).replace(/[^a-z]/g, "")} : null; };
+const sameFuse = (x, y) => { const p = fuseOf(x), q = fuseOf(y); return !!p && !!q && p.a === q.a && (!p.type || !q.type || p.type === q.type); };
+const inStock = r => { const ns = [(r.values || {}).part_number, r.item].filter(Boolean), ks = new Set(ns.map(pnKey).filter(Boolean)); return ((STOCK && STOCK.items) || []).filter(i => [i.part_number, i.name, stTitle(i)].some(x => ks.has(pnKey(x))) || ns.some(n => sameFuse(n, stTitle(i)))); };
 // counted for this row only because someone picked it once: its own name says something else
 const onlyLinked = (r, i) => { const ks = new Set([(r.values || {}).part_number, r.item].map(pnKey).filter(Boolean)); return ks.has(pnKey(i.part_number)) && ![i.name, stTitle(i)].some(x => ks.has(pnKey(x))); };
 function bomNeed(r) {  // of what the project needs: on it already, waiting in stock, still to buy
@@ -3957,7 +3972,7 @@ async function bomTake(f) {  // the form behind "Got it": the piece you picked l
   let who = f.src.slice(5), it = null;
   if (!f.src.startsWith("none:")) { const i = STOCK.items.find(x => stKey(x) === f.src); if (!i) throw new Error("That item is not in stock any more: reload the page"); who = i.owner || "";
     if (!stLoose(i) && +i.qty < n) throw new Error(`Only ${i.qty} of these in stock`);
-    it = {...i, orig: f.src, qty: stLoose(i) ? i.qty : String(+i.qty - n), part_number: i.part_number || (r.values || {}).part_number || ""}; }  // the next time the BOM knows it by itself
+    it = {...i, orig: f.src, qty: stLoose(i) ? i.qty : String(+i.qty - n), part_number: i.part_number || (sameFuse(stTitle(i), (r.values || {}).part_number) ? "" : (r.values || {}).part_number) || ""}; }  // the next time the BOM knows it by itself
   await bomGot(r, who, n); if (it) await stDo("item", it); if (it) await stockPrice(it.name, it.size, it.price, false); if (view === "bom") bomPage();  // the project first: if it refuses, the stock stays as it was
   toast(`${n} × ${r.item}: on the project`); }
 async function bomBack(f) {  // the way back from "Got it": off the project, into stock again if that is where it goes
