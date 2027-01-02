@@ -3207,7 +3207,7 @@ function partFill(frm, pick, self) {  // the picked thing fills the form: its de
 function partFrom(frm, pick) {  // the line under Part: what Save does with the pick
   frm._pick = pick; const d = $("#pfrom"), i = pick && pick.i, r = pick && pick.r;
   d.innerHTML = !pick ? "" : `<span>${i ? `From stock${i.location ? `, ${H(i.location)}` : ", with you"}${i.owner ? `, from ${H(i.owner)}` : ""}. Save takes it out of stock and marks it <b>Got</b> in the BOM.` : r.kind === "extra" ? `Moves from the extra items in the BOM to this ${$("#pattr") && !$("#prows") ? "wire" : "part"}.` : `One more of these: the BOM will need ${r.qty + 1}.`}</span>${i ? `<button class="act" type="button">Don't take from stock</button>` : ""}`;
-  const b = d.querySelector("button"); if (b) b.onclick = () => partFrom(frm, null); }
+  const b = d.querySelector("button"); if (b) b.onclick = () => { partFrom(frm, null); d.innerHTML = `<span>It stays in stock. The BOM lists it, but not as <b>Got</b>.</span><button class="act" type="button">Take from stock</button>`; d.querySelector("button").onclick = () => partFrom(frm, pick); }; }
 const STCAT_OF = {Compute: "Boards", Sensing: "Sensors", Actuation: "Actuators", Power: "Power", Comms: "Boards", Interconnect: "Connectors", Safety: "Power"};
 const portLabel = (path, q) => `${short(`${path}.${q.name}`)} · ${q.meaning || q.type}`;
 function typeOpts(v) {

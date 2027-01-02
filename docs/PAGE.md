@@ -359,7 +359,7 @@ polarity and phase, and derived facts such as *SPI mode 3*.
 2. **Part**: what it is. Click it for a menu of your stock and the BOM and type to search, or write it. It is the
    part number in the BOM.
    - **In stock**: Save takes it out of stock, adds it to the BOM and marks it *Got*. *Don't take from stock*
-     below keeps the details only.
+     below keeps the details only; *Take from stock* turns it back on.
    - **In the BOM**: one more of a part you have, or an extra item that now gets its place in the diagram.
 3. **Name in the diagram**: filled in from the part; change it as you like, e.g. part `INA240A1`, name
    `Current sensor, left motor`. Picking another part fills it in again. A second part with the same name gets a
