@@ -252,7 +252,24 @@ def under(end, prefix):
     return end[:len(prefix)] == prefix
 
 
+def _layout_renamed(root, top, renames):
+    """A renamed part keeps its place in the diagrams: (path, text) of layout.json with the new names, or None."""
+    path = os.path.join(root, "docs", "model", "layout.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    before = json.dumps(data, sort_keys=True)
+    for old, new in renames:
+        o, n = ".".join([top, *old]), ".".join([top, *new])
+        data = {v: {n + k[len(o):] if k == o or k.startswith(o + ".") else k: xy for k, xy in pos.items()} if isinstance(pos, dict) else pos
+                for v, pos in data.items()}
+    return None if json.dumps(data, sort_keys=True) == before else (path, json.dumps(data, indent=1, sort_keys=True) + "\n")
+
+
 def rename_refs(A, old, new):
+    A.setdefault("renamed", []).append((list(old), list(new)))
     for c in A["connects"]:
         for i in (0, 1):
             if under(c[i][:-1], old):
@@ -2108,6 +2125,10 @@ def run(op, root, f, model):
     _pin_case(A, model)
     ctx = {"root": root, "model": model, "extra": []}
     msg, notes = OPS[op](cfg, A, f, ctx)
+    if A and A.get("renamed"):
+        moved = _layout_renamed(root, A["top"]["name"], A["renamed"])
+        if moved and not any(os.path.basename(p) == "layout.json" for p, _ in ctx["extra"]):
+            ctx["extra"].append(moved)
     ensure_boxes(cfg, A)
     writes = []
     for path, text in [(cfg_path(root), cfg_text(cfg)), (arch_path(root, cfg), arch_text(A, cfg))] + synced_files(root, cfg) + ctx["extra"]:
