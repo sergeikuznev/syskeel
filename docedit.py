@@ -1061,7 +1061,10 @@ def _from_stock(attrs, g):
 
 
 def _box_from(cfg, f, attrs):
-    """A new fuse box or bus bar: from the stock, or from the extra items of the BOM."""
+    """Which fuse box or bus bar it is: from the stock, or from the extra items of the BOM."""
+    if f.get("got") or f.get("bom_item"):
+        for k in ("bom_got", "bom_borrowed"):
+            attrs.pop(k, None)
     if f.get("got"):
         _from_stock(attrs, f["got"])
     if not f.get("bom_item"):
@@ -1097,8 +1100,7 @@ def op_fuse_box(cfg, A, f, ctx):
     fed, ftype = _source(A, ctx, str(f.get("fed") or ""), split_path(tn, f.get("orig")))
     typ = p["ports"][0]["type"] if p["ports"] else _power_type(A, ftype)
     at = p.setdefault("attrs", {})
-    if new:
-        notes += _box_from(cfg, f, at)
+    notes += _box_from(cfg, f, at)
     at.setdefault("kind", "safety")
     at["fuse_slots"], at["outputs"] = str(n), "both sides" if str(f.get("outputs") or "") == "both sides" else "one side"
     for nm, conj in (("IN", True), ("BAR", False)):
@@ -1185,8 +1187,7 @@ def op_bus_bar(cfg, A, f, ctx):
     typ = p["ports"][0]["type"] if p["ports"] else _power_type(A, ftype)
     at, T = p.setdefault("attrs", {}), lambda k: path + [f"T{k}"]
     old = int(at.get("feed") or 0)
-    if new:
-        notes += _box_from(cfg, f, at)
+    notes += _box_from(cfg, f, at)
     at.setdefault("kind", "connector")
     for k in range(n + 1, int(at.get("terminals") or 0) + 1):
         if _joined(A, T(k)):

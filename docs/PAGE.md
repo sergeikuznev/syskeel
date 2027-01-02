@@ -710,7 +710,8 @@ each terminal feeds in the form, or wire the terminals in the diagram. Leave `vo
 `max_current` empty: the bar passes the supply's voltage on. Terminal blocks with all screws
 joined work the same way.
 
-**Name** of a new fuse box or bus bar has a menu of those in your stock and the BOM. One from stock is
+**Name** of a fuse box or bus bar, new or edited, has a menu: those in your stock and the BOM first, then everything
+else in stock, in case yours has another name. Type to search. One from stock is
 taken out of it on Save and marked *Got*, and the number of slots or terminals is filled in when its
 name says it (`6-way`). In the BOM, `Fuse 3 A` and a `Blade fuse 3A` in the stock are the same thing.
 
