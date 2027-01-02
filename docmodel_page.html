@@ -1734,6 +1734,19 @@ let SPACE = false;
 window.addEventListener("keydown", ev => { if (ev.code !== "Space" || ev.target.closest?.("input,textarea,select,button,a,[contenteditable],[role=button],[role=listbox],[tabindex]") || !document.querySelector(".diagram svg")) return; ev.preventDefault(); SPACE = true; document.documentElement.classList.add("space"); });
 const spaceUp = () => { SPACE = false; document.documentElement.classList.remove("space"); };
 window.addEventListener("keyup", ev => { if (ev.code === "Space") spaceUp(); }); window.addEventListener("blur", spaceUp);
+// Mouse wheel or trackpad? Browsers do not say. Sure signs: a trackpad also moves sideways; a wheel counts in lines, in full steps (wheelDelta 120), or on a Mac in
+// fractions of a pixel (4.0002). Without a sign: a trackpad if this browser's wheel is known by its signs, else a wheel. So a wheel never moves the drawing by mistake
+const ROLL = {t: 0, now: "", sideways: false, ...(() => { try { return JSON.parse(localStorage.getItem("syskeel.roll") || "{}"); } catch (e) { return {}; } })()};
+const rollKeep = o => { if (Object.entries(o).every(([k, v]) => ROLL[k] === v)) return; Object.assign(ROLL, o); try { localStorage.setItem("syskeel.roll", JSON.stringify({signed: ROLL.signed, button: ROLL.button, last: ROLL.last})); } catch (e) {} };
+addEventListener("pointerdown", ev => { if (ev.button === 1 && ev.pointerType === "mouse") rollKeep({button: true}); }, true);  // the wheel was pressed: there is a mouse
+function rolls(ev) {  // "wheel" (surely), "maybe" (taken as a wheel), "pad", or "" for nothing
+  const x = Math.abs(ev.deltaX), y = Math.abs(ev.deltaY), wd = Math.abs(ev.wheelDeltaY || 0), t = performance.now(), fresh = t - ROLL.t > 250; if (!x && !y) return ""; ROLL.t = t; if (fresh) { ROLL.sideways = false; ROLL.now = ""; }
+  if (x && !ev.shiftKey && !ev.deltaMode) { ROLL.sideways = true; rollKeep({last: "pad"}); return ROLL.now = "pad"; }
+  if (x && !y) return "pad";  // Shift + wheel: sideways
+  if (ROLL.sideways) return "pad";
+  const full = wd >= 120 && wd % 120 === 0 && ROLL.now !== "pad", line = ev.deltaMode !== 0 || wd >= 12 && wd >= 10 * y || full && (fresh || Math.abs(wd - 3 * y) > 1) || Math.abs(y * 2 - Math.round(y * 2)) > 0.0002;
+  if (line) { rollKeep({signed: true, last: "wheel"}); return ROLL.now = "wheel"; }
+  return ROLL.now ||= ROLL.signed ? "pad" : ROLL.button || ROLL.last !== "pad" ? "maybe" : "pad"; }
 function panZoom(svg, W, H, B0 = null) {
   let vb = {x: -20, y: -20, w: W + 40, h: H + 40};
   let mini = null, raf = 0, ready = false;
@@ -1774,21 +1787,20 @@ function panZoom(svg, W, H, B0 = null) {
   $("#zin").onclick = () => zoomBy(0.75); $("#zout").onclick = () => zoomBy(1.33);
   // on the whole canvas, not just the drawing: Safari does not always send the wheel to empty parts of an SVG.
   // A mouse wheel may count in lines or pages instead of pixels: convert, so each notch zooms a visible step.
-  let pan = null, drag = null, pinch = null, pad = false, rolled = 0;
+  let pan = null, drag = null, pinch = null;
   const zoomAt = (x, y, s) => { const r = svg.getBoundingClientRect(), k = Math.max(vb.w / r.width, vb.h / r.height), mx = vb.x + (x - r.left) * k, my = vb.y + (y - r.top) * k;
     vb = {x: mx - (mx - vb.x) * s, y: my - (my - vb.y) * s, w: vb.w * s, h: vb.h * s}; set(); };
   // Safari has its own events for a pinch; other browsers send it as a wheel with Ctrl
   const grip = {gesturestart: ev => { pinch = ev.scale || 1; }, gestureend: () => { pinch = null; }, gesturechange: ev => { if (pan || !pinch || !ev.scale) return; zoomAt(ev.clientX, ev.clientY, pinch / ev.scale); pinch = ev.scale; }};
   Object.keys(grip).forEach(t => { const h = ev => { ev.preventDefault(); grip[t](ev); }; if ((box.grip ||= {})[t]) box.removeEventListener(t, box.grip[t]); box.grip[t] = h; box.addEventListener(t, h); });
   box.onwheel = ev => { ev.preventDefault(); if (pan || pinch) return; const r = svg.getBoundingClientRect();
-    // two fingers on a trackpad move the drawing, a mouse wheel zooms. A wheel turns in full steps (wheelDelta 120, 240…); a trackpad starts small, and what it is holds until it rests
-    const wd = Math.abs(ev.wheelDeltaY || 0), step = ev.deltaMode !== 0 || !ev.deltaX && (wd >= 120 && wd % 120 === 0 || wd >= 12 && wd >= 10 * Math.abs(ev.deltaY)), now = performance.now();
-    if (now - rolled > 250) pad = !step; else if (!step) pad = true; rolled = now;
-    if (pad && !ev.ctrlKey) { const k = Math.max(vb.w / r.width, vb.h / r.height); vb.x += ev.deltaX * k; vb.y += ev.deltaY * k; return set(); }
+    const w = rolls(ev); if (!w) return;
+    if (w === "pad" && !ev.ctrlKey) { const k = Math.max(vb.w / r.width, vb.h / r.height); vb.x += ev.deltaX * k; vb.y += ev.deltaY * k; return set(); }
     // Safari reports a mouse wheel click as a tiny deltaY (a few px) with wheelDeltaY 120: treat it as one full step
     const notch = Math.abs(ev.wheelDeltaY || 0) >= 120 && Math.abs(ev.wheelDeltaY) >= 10 * Math.abs(ev.deltaY);
-    const dy = notch ? -Math.sign(ev.wheelDeltaY) * 100 : ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? r.height : 1);
-    zoomAt(ev.clientX, ev.clientY, Math.exp(Math.max(-150, Math.min(150, dy)) * (ev.ctrlKey && !step ? 0.01 : 0.0015))); };  // a pinch counts in small numbers
+    let dy = notch ? -Math.sign(ev.wheelDeltaY) * 100 : ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? r.height : 1);
+    if (w === "wheel" && Math.abs(dy) < 30) dy = Math.sign(dy) * 30;  // a slow notch on a Mac is 4 px: still a step you can see
+    zoomAt(ev.clientX, ev.clientY, Math.exp(Math.max(-150, Math.min(150, dy)) * (ev.ctrlKey && w !== "wheel" ? 0.01 : 0.0015))); };  // a pinch counts in small numbers
   ready = true;
   // moving around: hold the wheel and move the mouse, from anywhere, also from on top of a part. Without a wheel: hold Space and drag. A finger drags as always
   const move = (from, ev) => { const r = svg.getBoundingClientRect(), k = Math.max(vb.w / r.width, vb.h / r.height); vb.x = from.vb.x - (ev.clientX - from.x) * k; vb.y = from.vb.y - (ev.clientY - from.y) * k; set(); };
