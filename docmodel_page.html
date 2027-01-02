@@ -266,6 +266,8 @@ tr.row:hover td,
 .fld .csel,.prow .csel,.two .csel{display:flex;width:100%}
 .cmenu .csearch{position:sticky;top:-4px;z-index:1;display:block;width:100%;box-sizing:border-box;margin:-4px 0 4px;padding:7px 9px;border:0;border-bottom:1px solid var(--hair);background:var(--surface);color:var(--ink);font:inherit;outline:none}
 .cmenu{position:fixed;z-index:90;max-height:300px;overflow:auto;background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 35%,var(--hair));border-radius:6px;padding:4px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.cmenu .chead{position:sticky;top:0;bottom:0;z-index:1;display:flex;justify-content:space-between;gap:12px;padding:8px 14px;background:#2a2a2c;color:var(--tab);font-size:12px;font-weight:600;cursor:pointer}.cmenu .chead span{color:var(--muted);font-weight:400}
+#pfrom{display:flex;align-items:center;gap:10px;margin-top:7px;font-size:12.5px;color:var(--muted)}#pfrom:empty{display:none}#pfrom span{flex:1}
 .cmenu .ci{padding:6px 10px 6px 12px;border-radius:4px;cursor:pointer;white-space:nowrap;border-left:2px solid transparent}
 .cmenu .ci:hover,.cmenu .ci.kb{background:var(--accent-soft)}.cmenu .ci.on{color:var(--accent);border-left-color:var(--accent);font-weight:550}.cmenu .ci.dis{color:var(--faint);cursor:default;background:none}
 .mmd{overflow:auto;margin:14px 0;padding:12px;border:1px solid var(--hair);background:var(--sunk);border-radius:8px}.mmd svg{display:block}
@@ -3065,9 +3067,10 @@ const leafParts = () => Object.values(M.parts).filter(p => p.depth >= 2);
 function combo(x, options, picked = () => {}) {
   let m = null, k = -1; const close = () => { if (m) m.remove(); m = null; k = -1; };
   const open = all => { close(); const t = x.value.trim().toLowerCase(), os = options().filter(o => all || !t || `${o.v} ${o.sub || ""}`.toLowerCase().includes(t)); if (!os.length) return;
-    document.querySelector(".cmenu")?.remove(); m = document.createElement("div"); m.className = "cmenu"; m.innerHTML = os.map((o, i) => `<div class="ci" data-i="${i}">${H(o.v)}${o.sub ? ` <span class="dsub">${H(o.sub)}</span>` : ""}</div>`).join(""); document.body.appendChild(m);
+    document.querySelector(".cmenu")?.remove(); m = document.createElement("div"); m.className = "cmenu"; m.innerHTML = os.map((o, i) => `${o.g && o.g !== (os[i - 1] || {}).g ? `<div class="chead">${H(o.g)}<span>${os.filter(x => x.g === o.g).length}</span></div>` : ""}<div class="ci" data-i="${i}">${H(o.v)}${o.sub ? ` <span class="dsub">${H(o.sub)}</span>` : ""}</div>`).join(""); document.body.appendChild(m);
     const r = x.getBoundingClientRect(), h = Math.min(m.scrollHeight, 300), below = innerHeight - r.bottom > h + 8; Object.assign(m.style, {left: r.left + "px", top: (below ? r.bottom + 4 : r.top - h - 4) + "px", minWidth: r.width + "px"});
-    m.onpointerdown = ev => ev.preventDefault(); m.querySelectorAll(".ci").forEach(c => c.onclick = () => take(os[+c.dataset.i])); m.os = os; };
+    m.onpointerdown = ev => ev.preventDefault(); m.querySelectorAll(".chead").forEach(h => h.onclick = () => { m.scrollTop += h.nextElementSibling.getBoundingClientRect().top - m.getBoundingClientRect().top - h.offsetHeight; });
+    m.querySelectorAll(".ci").forEach(c => c.onclick = () => take(os[+c.dataset.i])); m.os = os; };
   const take = o => { x.value = o.v; close(); picked(o); };
   x.addEventListener("focus", () => open(true)); x.addEventListener("click", () => { if (!m) open(true); }); x.addEventListener("input", ev => { if (ev.detail !== "picked") open(false); }); x.addEventListener("blur", close);
   x.addEventListener("keydown", ev => { if (!m) return; if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); close(); }
@@ -3079,6 +3082,29 @@ document.addEventListener("focusin", ev => { const x = ev.target; if (!x.matches
   combo(x, () => [...(document.getElementById(x.dataset.dl)?.options || [])].map(o => ({v: o.value})), () => x.dispatchEvent(new CustomEvent("input", {bubbles: true, detail: "picked"}))); });
 const bomPicks = () => (M.bom?.rows || []).filter(r => ["part", "extra"].includes(r.kind)).map(r => ({v: (r.values || {}).part_number || r.item, sub: `needs ${r.qty}`, r}));
 const stockPicks = () => { const seen = new Set(); return ((STOCK && STOCK.items) || []).map(i => ({v: i.part_number || stTitle(i), sub: `${i.part_number && i.part_number !== i.name ? stTitle(i) + " · " : ""}${stTotal(stPiles(stPart(i)))} in stock`, i})).filter(o => !seen.has(o.v) && seen.add(o.v)); };
+// + Part: what its Name offers, the stock first and then the BOM
+const partPicks = () => [...((STOCK && STOCK.items) || []).filter(i => !stNone(i)).map(i => ({g: "In stock", v: stTitle(i), sub: itemSay(i).slice(stTitle(i).length).replace(/^ · /, " "), i})).sort((a, b) => a.v.localeCompare(b.v, undefined, {numeric: true})),
+  ...(M.bom?.rows || []).filter(r => ["part", "extra"].includes(r.kind)).map(r => ({g: "In the BOM", v: r.item, sub: `${r.kind === "extra" ? "extra item, " : ""}needs ${r.qty}${bomNeed(r) ? ` · ${bomSay(bomNeed(r), r)}` : ""}`, r}))];
+const PICK_SKIP = new Set(["kind", "kicad_ref", "assembly", "quantity", "bom_got", "bom_borrowed", "bom_extra", "i2c_address", "address", "slot", "fuse_slots", "outputs", "terminals", "feed"]);  // these belong to one copy of a part
+function partFill(frm, pick) {  // the picked thing fills the form: its details, its kind, and its ports when the project or the library knows it
+  const box = $("#pattr"), i = pick.i, r = pick.r || (M.bom?.rows || []).find(x => x.kind === "part" && inStock(x).includes(i)), p = r && r.kind === "part" ? M.parts[r.parts[0]] : null, v = (r && r.values) || {};
+  const pn = v.part_number || i && i.part_number || (i ? stTitle(i) : r.item), t = p ? null : templates().find(x => [x.name, (x.attrs || {}).part_number].some(n => n && pnKey(n) === pnKey(pn)));
+  const a = {...((p || t || {}).attrs || {}), ...Object.fromEntries(Object.entries(v).filter(([k]) => ["manufacturer", "supplier", "link", "unit_cost", "notes"].includes(k) || r.kind === "extra")), part_number: pn};
+  if (i && i.price && !a.unit_cost) a.unit_cost = bomMoney(i.price); if (i && i.link && !a.link) a.link = i.link;
+  box.querySelectorAll(".kvr[data-auto]").forEach(x => { const val = x.querySelector("[data-v]"); if (val.value === x.dataset.auto) { if (x.dataset.own) x.remove(); else val.value = ""; } delete x.dataset.auto; });
+  for (const [k, val] of Object.entries(a)) { if (!val || PICK_SKIP.has(k)) continue;
+    let x = [...box.querySelectorAll(":scope > .kvr")].find(y => { const f = y.querySelector("[data-k]"); return (f.value.trim() || f.placeholder) === k; });
+    if (!x) { box.insertAdjacentHTML("beforeend", kvRow(k, "", box.dataset.list)); x = box.lastElementChild; x.dataset.own = "1"; }
+    const f = x.querySelector("[data-v]"); if (!f.value.trim()) { f.value = val; x.dataset.auto = val; } }
+  const kind = p ? partKind(p) : ((t || {}).attrs || {}).kind; if (kind && PKINDS.some(k => k[0] === kind)) { frm.pkind.value = kind; frm.pkind.dispatchEvent(new Event("change", {bubbles: true})); }
+  const rows = () => [...$("#prows").querySelectorAll(":scope > .prow:not(.phead)")]; rows().filter(x => x.dataset.auto || !x.querySelector("[data-pn]").value.trim() && !x.querySelector("[data-to]")?.value).forEach(x => x.remove());
+  const ports = p ? (p.type || p.board || p.attrs.fuse_slots || p.attrs.terminals ? [] : p.ports.filter(q => q.own && !q.missing)) : (t && t.ports) || [];
+  if (!rows().length) { ports.forEach(q => { $("#prows").insertAdjacentHTML("beforeend", prow({name: q.name, type: q.type, attrs: Object.fromEntries(Object.entries(q.attrs || {}).filter(([k]) => !PICK_SKIP.has(k)))}, false, "")); $("#prows").lastElementChild.dataset.auto = "1"; }); if (!ports.length) $("#prows").insertAdjacentHTML("beforeend", prow({}, false, "")); }
+  partFrom(frm, pick); }
+function partFrom(frm, pick) {  // the line under Name: what Save does with the pick
+  frm._pick = pick; const d = $("#pfrom"), i = pick && pick.i, r = pick && pick.r;
+  d.innerHTML = !pick ? "" : `<span>${i ? `From stock${i.location ? `, ${H(i.location)}` : ", with you"}${i.owner ? `, from ${H(i.owner)}` : ""}. Save takes it out of stock and marks it <b>Got</b> in the BOM.` : r.kind === "extra" ? "Moves from the extra items in the BOM to this part." : `One more of these: the BOM will need ${r.qty + 1}.`}</span>${i ? `<button class="act" type="button">Don't take from stock</button>` : ""}`;
+  const b = d.querySelector("button"); if (b) b.onclick = () => partFrom(frm, null); }
 const STCAT_OF = {Compute: "Boards", Sensing: "Sensors", Actuation: "Actuators", Power: "Power", Comms: "Boards", Interconnect: "Connectors", Safety: "Power"};
 const portLabel = (path, q) => `${short(`${path}.${q.name}`)} · ${q.meaning || q.type}`;
 function typeOpts(v) {
@@ -3193,7 +3219,7 @@ function formSpec(kind, d) {
       return {title: part ? `Edit ${H(partTitle(d.orig))}` : "New part", sub: "A module, sensor, driver, battery or computer. Its ports are the pins, buses, power and mounts it connects with.", html:
       (!part && templates().length ? fld("tpl", "Start from the parts library", "Fills in the fields below.", `<select id="tplsel"><option value="">none</option>${templates().map((t, i) => `<option value="${i}">${H(t.name)}${t.doc ? " · " + H(t.doc.slice(0, 40)) : ""}</option>`).join("")}</select>`) : "") +
       fld("parent", "Subsystem", "", (places.length ? sel("parent", places, parentPath) : sel("parent", [], "", "add subsystems in Setup first"))) +
-      (asmList().length ? fld("assembly", "Assembly", "Where it is built in. The subsystem above says what it is for.", sel("assembly", asmList().map(a => [a.code, a.name === a.code ? a.code : `${a.code} · ${a.name}`]), part ? asmOf(part.path) : curAsm() || (parentPath.split(".").length > 2 ? asmOf(parentPath) : asmList()[0].code))) : "") + fld("pname", "Name", "What you call it, e.g. Raspberry Pi. Its part number goes in Details.", inp("pname", part ? partTitle(part.path) : "", "Raspberry Pi")) +
+      (asmList().length ? fld("assembly", "Assembly", "Where it is built in. The subsystem above says what it is for.", sel("assembly", asmList().map(a => [a.code, a.name === a.code ? a.code : `${a.code} · ${a.name}`]), part ? asmOf(part.path) : curAsm() || (parentPath.split(".").length > 2 ? asmOf(parentPath) : asmList()[0].code))) : "") + fld("pname", "Name", part ? "What you call it, e.g. Raspberry Pi. Its part number goes in Details." : "Pick it from your stock or the BOM, or write a new name. You can change the name after picking.", `<input name="pname" autocomplete="off" value="${H(part ? partTitle(part.path) : "")}" placeholder="${part ? "Raspberry Pi" : "pick, or write a name"}">${part ? "" : `<div id="pfrom"></div>`}`) +
       fld("pkind", "Kind", "The small sign on the part in the diagrams.", sel("pkind", PKINDS.map(k => [k[0], `${(KGROUPS().find(g => g[0] === k[4]) || ["", ""])[1]} · ${k[1]}`]), part ? partKind(part) : "other")) +
       `<div class="fld"><label>Details</label><div class="hint">For the BOM and the checks: part number, supplier, cost, I2C address… Add any field you like.</div>${kvBox(Object.fromEntries(Object.entries(part ? part.attrs : {}).filter(([k]) => k !== "kind" && k !== "kicad_ref" && !(k === "assembly" && asmList().length))), SUGGEST.part, "pattr", true)}</div>` +
       `<div class="fld"><label>Ports</label><div class="hint">${inherited.length ? `${inherited.length} come from ${part.board ? "its .ioc" : `its type ${H(part.type)}`} (name and type fixed, details editable). ` : ""}Pick a port it connects to, or leave <i>Not yet</i> and write your own: you can wire it later.</div>
@@ -3605,6 +3631,7 @@ function openForm(kind, data = {}) {
     frm.n.value = i && !stLoose(i) ? Math.min(n.need - n.got, +i.qty) : n.need - n.got; });
   if (["part", "bom_item", "template"].includes(kind)) frm.addEventListener("focusin", ev => { const x = ev.target; if (!x.matches(".kvr [data-v]") || x.dataset.combo || x.closest(".pattrs") || x.closest(".kvr").querySelector("[data-k]").value.trim() !== "part_number" && x.closest(".kvr").querySelector("[data-k]").placeholder !== "part_number") return;
     x.dataset.combo = "1"; combo(x, stockPicks); x.dispatchEvent(new Event("click")); });
+  if (kind === "part" && !data.orig) combo(frm.pname, partPicks, o => partFill(frm, o));
   if (kind === "fuse_box" || kind === "bus_bar") boxFormWire(kind, frm, data);
   if ($("#addport")) $("#addport").onclick = () => { $("#prows").insertAdjacentHTML("beforeend", prow({}, false, kind === "part" ? $("#prows").dataset.self || "" : null)); if (kind !== "part") $("#prows").lastElementChild.querySelector("input").focus(); };
   if (kind === "part") $("#prows").addEventListener("change", ev => { if (ev.target.matches("[data-to]")) prowPick(ev.target.closest(".prow")); });
@@ -3738,7 +3765,14 @@ function openForm(kind, data = {}) {
         post(`api/apply/${op}`, body).then(() => window.syncNow && syncNow()).catch(e => { toast(e.message, true); refreshModel(); });
         return;
       }
+      let take = null; const pick = kind === "part" && !data.orig && frm._pick;
+      if (pick && pick.r && pick.r.kind === "extra") body.bom_item = {index: pick.r.index, item: pick.r.item};
+      if (pick && pick.i) { const i = STOCK.items.find(x => stKey(x) === stKey(pick.i)); if (!i || stNone(i)) throw new Error("That one is not in stock any more: pick again");
+        const at = k => (body.attrs.find(x => x.key === k) || {}).value || "", n = Math.max(1, parseInt(at("quantity")) || 1), got = stLoose(i) ? n : Math.min(n, +i.qty);
+        body.attrs = [...body.attrs.filter(x => !/^bom_(got|borrowed)$/.test(x.key)), {key: "bom_got", value: String(got)}, ...(i.owner ? [{key: "bom_borrowed", value: `${got} ${i.owner}`}] : [])];
+        take = {...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - got), part_number: i.part_number || at("part_number") || body.doc}; }
       const r = await post(`api/apply/${op}`, body);
+      if (take) try { const s = await post("api/stock/item", take); STOCK = s.stock; chrome(); } catch (e) { setTimeout(() => toast(`The part is added, but the stock did not change: ${e.message}`, true), 300); }
       m.remove(); toast(r.message + (r.url ? " " + r.url : ""));
       (r.warnings || []).filter(w => /^new model problem|^the model would not|ignored by .gitignore/.test(w)).forEach((w, i) => setTimeout(() => toast("⚠ " + w, true), 400 + i * 200));
       await refreshModel(); if (window.syncNow) syncNow();

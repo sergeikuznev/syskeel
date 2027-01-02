@@ -355,7 +355,13 @@ polarity and phase, and derived facts such as *SPI mode 3*.
 **+ Part** and **Edit part** open the same form:
 
 1. **Subsystem**.
-2. **Name**: what you call it, e.g. `Raspberry Pi`. The name used in the model file
+2. **Name**: for a new part, click it for a menu of your stock and the BOM; type to search, or write a new name.
+   - **In stock**: Save takes it out of stock, adds it to the BOM and marks it *Got*. *Don't take from stock*
+     under the name keeps the details only.
+   - **In the BOM**: one more of a part you have, or an extra item that now gets its place in the diagram.
+
+   The part number, price, kind and ports are filled in when they are known, and you can change
+   everything before saving, the name too. The name used in the model file
    (`raspberry_pi`) is made from it, and wires follow when you rename the part.
 3. **Kind** (section 3).
 4. **Details**: named fields with a value (below), such as the part number. **+ Field** adds any field.

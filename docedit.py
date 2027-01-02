@@ -741,6 +741,32 @@ def _wire_rows(A, f, ctx, path, ports):
     return notes
 
 
+def _from_bom_item(cfg, pick, attrs):
+    """An extra item of the BOM becomes a part of the diagram: it leaves the extra items, so it is not counted twice."""
+    items, i = cfg.get("bom_item") or [], int(pick.get("index", -1))
+    if not 0 <= i < len(items) or items[i].get("item") != pick.get("item"):
+        raise EditError("that BOM item changed meanwhile; reload")
+    it = items[i]
+    n, have, got = int(dm.num(attrs.get("quantity")) or 1), dm.num(it.get("qty")) or 1, int(dm.num(it.get("bom_got")) or 0)
+    lent, take = dm.borrowed(it.get("bom_borrowed")), min(n, got)  # those on the project already go first, yours before borrowed
+    mine, moved = min(take, got - sum(lent.values())), {}
+    for who in list(lent):
+        k = min(lent[who], take - mine - sum(moved.values()))
+        if k > 0:
+            moved[who], lent[who] = k, lent[who] - k
+    say = lambda d: ", ".join(f"{k} {who}" for who, k in d.items() if k)
+    attrs.update({k: v for k, v in (("bom_got", str(take) if take else ""), ("bom_borrowed", say(moved))) if v})
+    if have <= n:
+        del items[i]
+        return [f"{pick['item']} leaves the extra items of the BOM"]
+    left = {"qty": f"{have - n:g}", "bom_got": str(got - take) if got > take else "", "bom_borrowed": say(lent)}
+    for k, v in left.items():
+        it.pop(k, None)
+        if v:
+            it[k] = v
+    return [f"{left['qty']} of {pick['item']} stay extra in the BOM"]
+
+
 def op_part(cfg, A, f, ctx):
     tn = A["top"]["name"]
     orig = split_path(tn, f.get("orig"))
@@ -763,8 +789,11 @@ def op_part(cfg, A, f, ctx):
         if any(c["name"] == name for c in pnode["parts"]):
             raise EditError(f"{where} already has a part called {name}")
         ports, _, _ = _ports_from_form(f.get("ports"), known, [])
+        attrs = _attrs(f.get("attrs"))
+        if f.get("bom_item"):
+            notes += _from_bom_item(cfg, f["bom_item"], attrs)
         pnode["parts"].append({"name": name, "type": None, "doc": str(f.get("doc") or "").strip(), "ports": ports, "parts": [],
-                               "attrs": _attrs(f.get("attrs"))})
+                               "attrs": attrs})
         notes += _wire_rows(A, f, ctx, new_path, ports)
         return f"add part {'.'.join(new_path)}", notes
     if len(orig) < 2:
