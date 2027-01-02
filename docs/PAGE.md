@@ -555,8 +555,10 @@ deleted in **Electrical** and **Power**; ROS nodes and topics in **Software**. C
 anywhere else shows it, without the editing buttons. The one shortcut kept:
 **+ Part here** in a subsystem's panel.
 
-**Zoom.** − / + / Fit in the toolbar. On a laptop, scroll to zoom and drag
-empty space to pan. In the diagram views the side panel slides in over the
+**Zoom and moving around.** Roll the mouse wheel to zoom (or − / + / Fit in the
+toolbar). Hold the wheel down and move the mouse to move around, also from on top of a
+part. On a trackpad, scroll to zoom, and hold **Space** while you drag to move around.
+In the diagram views the side panel slides in over the
 right edge of the diagram (pan to see what it covers); the diagram itself never
 changes size. Clicking empty space closes the panel and drops the
 selection.

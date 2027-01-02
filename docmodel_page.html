@@ -241,7 +241,7 @@ aside .in{position:relative}aside .dsub:first-of-type{padding-right:40px}.lightb
 .newbtn.dzbtn{background:var(--crit);border-color:var(--crit)}.newbtn{font:inherit;font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
 .menu{position:absolute;right:20px;top:52px;background:var(--surface);border:1px solid var(--ring);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.15);padding:6px;z-index:45;min-width:220px}
 .navi{flex:none;margin:0}nav button{white-space:nowrap}nav button .n{flex:none}
-.moving path.edge,.moving .elab,.moving .rosedge,.moving .roslink{opacity:.15}[data-mv]{cursor:pointer}.dragging,.dragging *{cursor:grabbing!important}.dragging .ehit{pointer-events:none}.dragging .far,.dragging .dim{opacity:1!important}.guide{fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:4 4;pointer-events:none}
+.moving path.edge,.moving .elab,.moving .rosedge,.moving .roslink{opacity:.15}[data-mv]{cursor:pointer}.space .diagram svg,.space .diagram svg *{cursor:grab!important}.panning,.panning *,.space .diagram svg.panning,.space .diagram svg.panning *{cursor:grabbing!important}.dragging,.dragging *{cursor:grabbing!important}.dragging .ehit{pointer-events:none}.dragging .far,.dragging .dim{opacity:1!important}.guide{fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:4 4;pointer-events:none}
 .hdl{fill:var(--surface);stroke:var(--accent);stroke-width:1.5;cursor:crosshair;opacity:0}.rosnode:hover .hdl,.topic:hover .hdl,.roshost:hover>.hdl{opacity:1}
 .rhit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}.rhit:hover{stroke:var(--accent);stroke-opacity:.18}.rsel>rect,.rsel>.b{stroke:var(--ink)!important;stroke-width:2}path.rosedge.rsel{stroke:var(--ink);stroke-width:2.4;opacity:1}
 .dtool .btn,.dtool .act,.dtool h2{white-space:nowrap}.dtool{flex-wrap:wrap;row-gap:8px}.dtool>div:first-child{flex:1 1 220px;min-width:180px;overflow:hidden}.dtool h2{overflow:hidden;text-overflow:ellipsis}
@@ -1673,7 +1673,7 @@ function canvasShell(title, lead, extra = "", edit = null) {
   document.querySelectorAll("#main [data-pins]").forEach(b => b.onclick = () => { PINS = b.dataset.pins === "1"; try { localStorage.setItem("syskeel-pins", PINS ? "1" : "0"); } catch (e) {} render(); });
   return $("#cv");
 }
-const EDIT_HINT = "Click a port, then the port at the other end (or a part, to give it a new port). Click a wire for its details or to remove it. Click a part to edit it, drag it to move it.";
+const EDIT_HINT = "Click a port, then the port at the other end (or a part, to give it a new port). Click a wire for its details or to remove it. Click a part to edit it, drag it to move it. Hold the mouse wheel to move around.";
 function portClick(part, q) {
   const full = `${part}.${q.name}`;
   if (!pend) { pend = {full, part, q}; document.querySelectorAll(`.port[data-full="${CSS.escape(full)}"]`).forEach(r => r.classList.add("pend"));
@@ -1686,6 +1686,10 @@ function pendHint() { if (!$("#hint")) return;
   $("#hint").innerHTML = `From <b>${H(short(pend.full))}</b> (${H(pend.q.meaning || pend.q.type)}). Now click the other end: a port of the same type, or a part to add a new port there.${curAsm() ? " If it is in another assembly, open that tab first." : ""} Click anywhere else to cancel.`; $("#hint").style.display = ""; }
 const asmEmpty = () => `<div class="empty">Nothing in ${H(curAsm())} yet.${SERVED ? `<br><br><button class="ebtn" data-form="part">+ Part</button> to add its first part. Parts you already have are moved with Edit part › Assembly.` : ""}</div>`;
 function cancelPend() { pend = null; document.querySelectorAll(".port.pend").forEach(r => r.classList.remove("pend")); if ($("#hint")) $("#hint").style.display = "none"; }
+let SPACE = false;
+window.addEventListener("keydown", ev => { if (ev.code !== "Space" || ev.target.closest?.("input,textarea,select,button,a,[contenteditable],[role=button],[role=listbox],[tabindex]") || !document.querySelector(".diagram svg")) return; ev.preventDefault(); SPACE = true; document.documentElement.classList.add("space"); });
+const spaceUp = () => { SPACE = false; document.documentElement.classList.remove("space"); };
+window.addEventListener("keyup", ev => { if (ev.code === "Space") spaceUp(); }); window.addEventListener("blur", spaceUp);
 function panZoom(svg, W, H, B0 = null) {
   let vb = {x: -20, y: -20, w: W + 40, h: H + 40};
   let mini = null, raf = 0, ready = false;
@@ -1726,7 +1730,8 @@ function panZoom(svg, W, H, B0 = null) {
   $("#zin").onclick = () => zoomBy(0.75); $("#zout").onclick = () => zoomBy(1.33);
   // on the whole canvas, not just the drawing: Safari does not always send the wheel to empty parts of an SVG.
   // A mouse wheel may count in lines or pages instead of pixels: convert, so each notch zooms a visible step.
-  box.onwheel = ev => { ev.preventDefault(); const r = svg.getBoundingClientRect();
+  let pan = null, drag = null;
+  box.onwheel = ev => { ev.preventDefault(); if (pan) return; const r = svg.getBoundingClientRect();
     // Safari reports a mouse wheel click as a tiny deltaY (a few px) with wheelDeltaY 120: treat it as one full step
     const notch = Math.abs(ev.wheelDeltaY || 0) >= 120 && Math.abs(ev.wheelDeltaY) >= 10 * Math.abs(ev.deltaY);
     const dy = notch ? -Math.sign(ev.wheelDeltaY) * 100 : ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? r.height : 1);
@@ -1734,11 +1739,17 @@ function panZoom(svg, W, H, B0 = null) {
     const scale = Math.max(vb.w / r.width, vb.h / r.height), mx = vb.x + (ev.clientX - r.left) * scale, my = vb.y + (ev.clientY - r.top) * scale;
     vb = {x: mx - (mx - vb.x) * s, y: my - (my - vb.y) * s, w: vb.w * s, h: vb.h * s}; set(); };
   ready = true;
-  let drag = null;
+  // moving around: hold the wheel and move the mouse, from anywhere, also from on top of a part. Without a wheel: hold Space and drag. A finger drags as always
+  const move = (from, ev) => { const r = svg.getBoundingClientRect(), k = Math.max(vb.w / r.width, vb.h / r.height); vb.x = from.vb.x - (ev.clientX - from.x) * k; vb.y = from.vb.y - (ev.clientY - from.y) * k; set(); };
+  svg.addEventListener("mousedown", ev => { if (ev.button === 1) ev.preventDefault(); });  // no autoscroll circle on Windows
+  svg.addEventListener("auxclick", ev => { if (ev.button === 1) ev.preventDefault(); });
+  svg.addEventListener("pointerdown", ev => { if (!(ev.button === 1 || (ev.button === 0 && SPACE))) return; ev.preventDefault(); ev.stopPropagation(); drag = null; pan = {x: ev.clientX, y: ev.clientY, vb: {...vb}, b: ev.button === 1 ? 4 : 1}; svg.setPointerCapture(ev.pointerId); svg.classList.add("panning"); }, true);
+  const endPan = () => { if (!pan) return; if (pan.b === 1) { justMoved = true; setTimeout(() => justMoved = false, 0); } pan = null; svg.classList.remove("panning"); };
+  svg.addEventListener("pointermove", ev => { if (!pan) return; if (!(ev.buttons & pan.b)) return endPan(); move(pan, ev); });
+  svg.addEventListener("pointerup", ev => { if (pan) { ev.stopImmediatePropagation(); endPan(); } }, true); svg.addEventListener("pointercancel", endPan);
   svg.addEventListener("contextmenu", () => { drag = null; });
   svg.addEventListener("pointerdown", ev => { if (ev.button !== 0) { drag = null; return; } if (ev.target.closest(".leaf,.rosnode,.topic,.sysnode,.ehit,.addph,[data-mv]")) return; ev.preventDefault(); window.getSelection()?.removeAllRanges(); drag = {x: ev.clientX, y: ev.clientY, vb: {...vb}}; svg.setPointerCapture(ev.pointerId); });
-  svg.addEventListener("pointermove", ev => { if (!drag) return; if (!(ev.buttons & 1)) { drag = null; return; } const r = svg.getBoundingClientRect(); const scale = Math.max(vb.w / r.width, vb.h / r.height);
-    vb.x = drag.vb.x - (ev.clientX - drag.x) * scale; vb.y = drag.vb.y - (ev.clientY - drag.y) * scale; set(); });
+  svg.addEventListener("pointermove", ev => { if (!drag) return; if (!(ev.buttons & 1)) { drag = null; return; } if (ev.pointerType === "touch") move(drag, ev); });
   svg.addEventListener("pointerup", ev => {
     if (!drag) return;  // the press started elsewhere (e.g. selecting text in the panel): not a click on the canvas
     const moved = Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 4;
@@ -1800,7 +1811,7 @@ function hot(path, over) {  // the wires of one part; while you point at it, dot
 async function drawParts(kinds, title, lead) {
   const extra = (focus ? `<span class="chip focus" id="unfocus">Focus: ${H(focus)} ✕</span>` : "");
   const nh = [...hiddenIn(view)].filter(inAsm).length;
-  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details), drag it to move it.");
+  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details), drag it to move it. Hold the mouse wheel to move around.");
   if ($("#unfocus")) $("#unfocus").onclick = () => { focus = null; render(); };
   $("#hidb").onclick = ev => { ev.stopPropagation(); hideMenu($("#hidb")); };
   const {graph: g1} = buildElectrical(kinds), graph = keepPlace(g1); PUSHED = {}; tidyButton(graph);
