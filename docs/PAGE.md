@@ -356,16 +356,19 @@ polarity and phase, and derived facts such as *SPI mode 3*.
 **+ Part** and **Edit part** open the same form:
 
 1. **Subsystem**.
-2. **Name**: for a new part, click it for a menu of your stock and the BOM; type to search, or write a new name.
+2. **Part**: what it is. Click it for a menu of your stock and the BOM and type to search, or write it. It is the
+   part number in the BOM.
    - **In stock**: Save takes it out of stock, adds it to the BOM and marks it *Got*. *Don't take from stock*
-     under the name keeps the details only.
+     below keeps the details only.
    - **In the BOM**: one more of a part you have, or an extra item that now gets its place in the diagram.
+3. **Name in the diagram**: filled in from the part; change it as you like, e.g. part `INA240A1`, name
+   `Current sensor, left motor`. Picking another part fills it in again. A second part with the same name gets a
+   number. The name used in the model file (`current_sensor_left_motor`) is made from it, and wires and the place
+   in the diagram follow when you rename the part.
 
-   The part number, price, kind and ports are filled in when they are known, and you can change
-   everything before saving, the name too. The name used in the model file
-   (`raspberry_pi`) is made from it, and wires follow when you rename the part.
-3. **Kind** (section 3).
-4. **Details**: named fields with a value (below), such as the part number. **+ Field** adds any field.
+   Supplier, price, kind and ports of a new part are filled in when they are known, and you can change them before saving.
+4. **Kind** (section 3).
+5. **Details**: named fields with a value (below), such as the supplier. **+ Field** adds any field.
 
 Further down, **Ports**: one row for each pin or bus of the part.
 
@@ -710,7 +713,7 @@ each terminal feeds in the form, or wire the terminals in the diagram. Leave `vo
 `max_current` empty: the bar passes the supply's voltage on. Terminal blocks with all screws
 joined work the same way.
 
-**Name** of a fuse box or bus bar, new or edited, has a menu: those in your stock and the BOM first, then everything
+A fuse box or bus bar has the same two fields, **Part** and **Name in the diagram**. The menu of **Part** has those in your stock and the BOM first, then everything
 else in stock, in case yours has another name. Type to search. One from stock is
 taken out of it on Save and marked *Got*, and the number of slots or terminals is filled in when its
 name says it (`6-way`). In the BOM, `Fuse 3 A` and a `Blade fuse 3A` in the stock are the same thing.

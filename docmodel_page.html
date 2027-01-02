@@ -267,7 +267,7 @@ tr.row:hover td,
 .cmenu .csearch{position:sticky;top:-4px;z-index:1;display:block;width:100%;box-sizing:border-box;margin:-4px 0 4px;padding:7px 9px;border:0;border-bottom:1px solid var(--hair);background:var(--surface);color:var(--ink);font:inherit;outline:none}
 .cmenu{position:fixed;z-index:90;max-height:300px;overflow:auto;background:var(--surface);border:1px solid color-mix(in srgb,var(--accent) 35%,var(--hair));border-radius:6px;padding:4px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .cmenu .ci:hover .dsub,.cmenu .ci.kb .dsub{color:inherit!important;opacity:.7}.cmenu .cnone{padding:8px 14px 10px;color:var(--muted);font-size:13px;max-width:460px}.fld input.picks{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10' fill='none' stroke='%2336e0f4' stroke-width='1.5'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important}.cmenu .chead{position:sticky;top:0;bottom:0;z-index:1;display:flex;justify-content:space-between;gap:12px;padding:8px 14px;background:#2a2a2c;color:var(--tab);font-size:12px;font-weight:600;cursor:pointer}.cmenu .chead span{color:var(--muted);font-weight:400}
-#pfrom{display:flex;align-items:center;gap:10px;margin-top:7px;font-size:12.5px;color:var(--muted)}#pfrom:empty{display:none}#pfrom span{flex:1}
+.pfwide{margin:-6px 0 14px!important}.cmenu .ci:last-child,.menu button:last-child{border-bottom:0!important}#pfrom{display:flex;align-items:center;gap:10px;margin-top:7px;font-size:12.5px;color:var(--muted)}#pfrom:empty{display:none}#pfrom span{flex:1}
 .cmenu .ci{padding:6px 10px 6px 12px;border-radius:4px;cursor:pointer;white-space:nowrap;border-left:2px solid transparent}
 .cmenu .ci:hover,.cmenu .ci.kb{background:var(--accent-soft)}.cmenu .ci.on{color:var(--accent);border-left-color:var(--accent);font-weight:550}.cmenu .ci.dis{color:var(--faint);cursor:default;background:none}
 .mmd{overflow:auto;margin:14px 0;padding:12px;border:1px solid var(--hair);background:var(--sunk);border-radius:8px}.mmd svg{display:block}
@@ -1124,7 +1124,7 @@ const subTag = (q, x, id) => id && PLB[id] ? PLB[id].tag : x ? x.tag : pinTag(q)
 const plain = () => view === "power" || view === "system" || (view === "electrical" && !PINS);
 const ABBR = new Set("ntc mcu imu adc dac ldo usb can gps gnss tof led rpi esc bms io rf lora".split(" "));
 const niceName = n => { const t = String(n).replace(/_/g, " ").trim().split(/\s+/).map(w => ABBR.has(w.toLowerCase()) || (/\d/.test(w) && /[a-z]/i.test(w)) || w.length === 1 ? w.toUpperCase() : w).join(" "); return t.charAt(0).toUpperCase() + t.slice(1); };
-const partDoc = p => { const d = String(p.doc || "").trim().replace(/\s+module$/i, ""); return d.length <= 34 && !/\.ioc$/i.test(d) ? d : ""; };
+const partDoc = p => { const d = String(p.doc || "").trim().replace(/\s+module$/i, ""); return d.length <= 54 && !/\.ioc$/i.test(d) ? d : ""; };
 function partTitle(path) { const p = M.parts[path], d = partDoc(p);  // two parts described the same way (two motors) go by their names
   return d && !Object.values(M.parts).some(x => x !== p && x.depth >= 2 && partDoc(x) === d) ? d : niceName(p.name); }
 const partSub = p => p.type && p.type.toLowerCase() !== p.name.toLowerCase() ? p.type : "";
@@ -1237,7 +1237,7 @@ const looseFuses = box => leafParts().filter(p => !p.children.length && !boxKind
 function boxForm(kind, d) {
   const fuse = kind === "fuse_box", p = d.orig ? M.parts[d.orig] : null, a = p ? p.attrs : {}, subs = M.subsystems.map(s => [`${M.top}.${s}`, s + ((M.prefix_names || {})[s] ? " · " + M.prefix_names[s] : "")]), sub = p ? `${M.top}.${p.subsystem}` : powerHome() || subs[0]?.[0];
   const inn = p ? feederOf(`${p.path}.${fuse ? "IN" : "T" + a.feed}`) : null, cur = inn ? inn.join(".") : "";
-  const first = `<div class="two">${fld("title", "Name", "", `<input name="title" class="picks" autocomplete="off" value="${H(p ? partTitle(p.path) : "")}" placeholder="pick, or write a name">`)}${fld("parent", "Subsystem", "", sel("parent", subs, sub))}</div><div id="pfrom" style="margin:-6px 0 14px"></div>`;
+  const first = twoNames("title", p) + fld("parent", "Subsystem", "", sel("parent", subs, sub));
   const asm = asmList().length ? fld("assembly", "Assembly", "", sel("assembly", asmList().map(x => [x.code, x.name === x.code ? x.code : `${x.code} · ${x.name}`]), p ? asmOf(p.path) : curAsm() || asmList()[0].code)) : "";
   return {title: p ? `Edit ${H(partTitle(p.path))}` : fuse ? "New fuse box" : "New bus bar", sub: fuse ? "One input feeds every fuse. Each slot has its own output." : "All terminals are joined: one brings the supply in, the others pass it on.", html: first +
     (fuse ? `<div class="two">${fld("slots", "Slots", "How many fuses fit in it.", `<input name="slots" type="number" min="1" max="24" value="${H(a.fuse_slots || 6)}">`)}${fld("outputs", "Outputs", "Where its output terminals are.", sel("outputs", [["one side", "One side: 1, 2, 3… from the top"], ["both sides", "Both sides: first half left, the rest right"]], a.outputs || "one side"))}</div>`
@@ -1248,11 +1248,7 @@ function boxForm(kind, d) {
 }
 function boxFormWire(kind, frm, d) {
   const fuse = kind === "fuse_box", box = $("#slrows"), keep = {}, self = d.orig || "", p = self ? M.parts[self] : null, fuses = fuse ? looseFuses(self) : [];
-  const own = p && (M.bom?.rows || []).find(r => r.kind === "part" && r.parts.includes(self));
-  combo(frm.title, () => boxPicks(fuse).filter(o => !own || o.r !== own), o => {
-    if (p) {  // the name is copied from the pick; one that is on the project already is not taken twice
-      if (o.i && +p.attrs.bom_got && own && inStock(own).some(i => stTitle(i) === stTitle(o.i))) { partFrom(frm, null); $("#pfrom").innerHTML = "<span>This one is marked <b>Got</b> already: nothing more is taken from stock.</span>"; return; } }
-    partFrom(frm, o); const n = stTitleSlots(o.i ? stTitle(o.i) : o.r.item), x = fuse ? frm.slots : frm.terminals; if (n && +n <= +x.max) { x.value = n; x.dispatchEvent(new Event("input", {bubbles: true})); } });
+  nameHand(frm, frm.title, self, () => boxPicks(fuse), o => { const n = stTitleSlots(o.i ? stTitle(o.i) : o.r.item), x = fuse ? frm.slots : frm.terminals; if (n && +n <= +x.max) { x.value = n; x.dispatchEvent(new Event("input", {bubbles: true})); } });
   const piles = fuse ? ((STOCK && STOCK.items) || []).filter(i => !stNone(i) && fuseOf(stTitle(i))).sort((a, b) => fuseOf(stTitle(a)).a - fuseOf(stTitle(b)).a) : [], ampsOf = v => { const i = piles.find(x => "st:" + stKey(x) === v); return i ? String(fuseOf(stTitle(i)).a) : ""; };
   // the pile for these amps that still has one, counting what the other slots of this form take
   const pileFor = (v, me) => { const a = parseFloat(String(v).replace(",", ".")); return piles.find(i => fuseOf(stTitle(i)).a === a && (stLoose(i) || +i.qty > [...box.querySelectorAll("[data-pick]")].filter(s => s !== me && s.value === "st:" + stKey(i)).length)); }, fresh = v => v === "new" || v.startsWith("st:");
@@ -3177,22 +3173,38 @@ function wireDetails(frm, data) {  // the details of a wire in its forms: units 
     combo(x, plugPicks, o => { if (had && pnKey(had) === pnKey(o.v)) { partFrom(frm, null); $("#pfrom").innerHTML = "<span>This wire has one already: nothing more is taken.</span>"; } else partFrom(frm, o); });
     x.addEventListener("input", () => { if (frm._pick) partFrom(frm, null); }); x.dispatchEvent(new Event("click")); }); }
 const PICK_SKIP = new Set(["kind", "kicad_ref", "assembly", "quantity", "bom_got", "bom_borrowed", "bom_extra", "i2c_address", "address", "slot", "fuse_slots", "outputs", "terminals", "feed"]);  // these belong to one copy of a part
-function partFill(frm, pick) {  // the picked thing fills the form: its details, its kind, and its ports when the project or the library knows it
-  const box = $("#pattr"), i = pick.i, r = pick.r || (M.bom?.rows || []).find(x => x.kind === "part" && inStock(x).includes(i)), p = r && r.kind === "part" ? M.parts[r.parts[0]] : null, v = (r && r.values) || {};
+// what a part is, and what it is called in the diagram: two fields. The first is its part number in the BOM
+const twoNames = (k, p) => `<div class="two">${fld("ppart", "Part", "From stock or the BOM, or write it.", `<input name="ppart" class="picks" autocomplete="off" value="${H(p ? p.attrs.part_number || "" : "")}" placeholder="pick, or write">`)}${fld(k, "Name in the diagram", "Copied from the part. Change it freely.", `<input name="${k}" autocomplete="off" value="${H(p ? partTitle(p.path) : "")}" placeholder="the same as the part">`)}</div><div id="pfrom" class="pfwide"></div>`;
+const freeName = (v, self) => { const has = t => Object.values(M.parts).some(p => p.path !== self && p.depth >= 2 && [partDoc(p), partTitle(p.path)].some(x => x.toLowerCase() === t.toLowerCase())); let n = v, i = 2; while (v && has(n)) n = `${v} ${i++}`; return n; };  // a second one of the same gets a number
+// the part number a pick stands for: the one the BOM uses for it already, else the stock's own, else its name
+const pickPn = (pick, self) => { const r = pick.r || (M.bom?.rows || []).find(x => x.kind === "part" && inStock(x).includes(pick.i) && !(x.parts.length === 1 && x.parts[0] === self)); return r ? (r.values || {}).part_number || r.item : pick.i.part_number || stTitle(pick.i); };
+function nameHand(frm, name, self, picks, done) {  // picking or writing the part fills the name, until you write a name of your own
+  const x = frm.ppart, p = self ? M.parts[self] : null, own = p && (M.bom?.rows || []).find(r => r.kind === "part" && r.parts.includes(self));
+  let auto = !p || p.attrs.part_number && partTitle(self) === p.attrs.part_number ? name.value : null;
+  const fill = v => { name.value = auto = freeName(v, self); };
+  combo(x, () => picks().filter(o => !own || o.r !== own), o => { frm._pn = {shown: o.v, pn: pickPn(o, self)}; fill(o.v);
+    if (p && o.i && +p.attrs.bom_got && own && inStock(own).some(i => stTitle(i) === stTitle(o.i))) { frm._pn.pn = p.attrs.part_number || frm._pn.pn; partFrom(frm, null); $("#pfrom").innerHTML = "<span>This one is marked <b>Got</b> already: nothing more is taken from stock.</span>"; }
+    else partFrom(frm, o);
+    done(o); });
+  x.addEventListener("input", ev => { frm._pn = null; if (frm._pick) partFrom(frm, null); $("#pfrom").innerHTML = ""; if (!name.value.trim() || name.value === auto) fill(x.value.trim()); }); }
+const partNo = frm => { const v = frm.ppart.value.trim(); return frm._pn && frm._pn.shown === v ? frm._pn.pn : v; };
+function partFill(frm, pick, self) {  // the picked thing fills the form: its details, its kind, and its ports when the project or the library knows it
+  const box = $("#pattr"), i = pick.i, was = self ? M.parts[self].attrs : null, r = pick.r || (M.bom?.rows || []).find(x => x.kind === "part" && inStock(x).includes(i) && !(x.parts.length === 1 && x.parts[0] === self)), p = r && r.kind === "part" ? M.parts[r.parts[0]] : null, v = (r && r.values) || {};
   const pn = v.part_number || i && i.part_number || (i ? stTitle(i) : r.item), t = p ? null : templates().find(x => [x.name, (x.attrs || {}).part_number].some(n => n && pnKey(n) === pnKey(pn)));
-  const a = {...((p || t || {}).attrs || {}), ...Object.fromEntries(Object.entries(v).filter(([k]) => ["manufacturer", "supplier", "link", "unit_cost", "notes"].includes(k) || r.kind === "extra")), part_number: pn};
+  const a = {...((p || t || {}).attrs || {}), ...Object.fromEntries(Object.entries(v).filter(([k]) => ["manufacturer", "supplier", "link", "unit_cost", "notes"].includes(k) || r.kind === "extra"))}; delete a.part_number;
   if (i && i.price && !a.unit_cost) a.unit_cost = bomMoney(i.price); if (i && i.link && !a.link) a.link = i.link;
+  if (was && pnKey(was.part_number) !== pnKey(pn)) box.querySelectorAll(":scope > .kvr").forEach(x => { if (["manufacturer", "supplier", "link", "unit_cost"].includes(kvKey(x))) x.querySelector("[data-v]").value = ""; });  // another part now: not the old one's price
   box.querySelectorAll(".kvr[data-auto]").forEach(x => { const val = x.querySelector("[data-v]"); if (val.value === x.dataset.auto) { if (x.dataset.own) x.remove(); else val.value = ""; } delete x.dataset.auto; });
   for (const [k, val] of Object.entries(a)) { if (!val || PICK_SKIP.has(k)) continue;
     let x = [...box.querySelectorAll(":scope > .kvr")].find(y => { const f = y.querySelector("[data-k]"); return (f.value.trim() || f.placeholder) === k; });
     if (!x) { box.insertAdjacentHTML("beforeend", kvRow(k, "", box.dataset.list)); x = box.lastElementChild; x.dataset.own = "1"; }
     const f = x.querySelector("[data-v]"); if (!f.value.trim()) { f.value = val; x.dataset.auto = val; } }
-  const kind = p ? partKind(p) : ((t || {}).attrs || {}).kind; if (kind && PKINDS.some(k => k[0] === kind)) { frm.pkind.value = kind; frm.pkind.dispatchEvent(new Event("change", {bubbles: true})); }
+  const kind = was ? "" : p ? partKind(p) : ((t || {}).attrs || {}).kind; if (kind && PKINDS.some(k => k[0] === kind)) { frm.pkind.value = kind; frm.pkind.dispatchEvent(new Event("change", {bubbles: true})); }
+  if (!was) {  // a part that exists keeps its ports
   const rows = () => [...$("#prows").querySelectorAll(":scope > .prow:not(.phead)")]; rows().filter(x => x.dataset.auto || !x.querySelector("[data-pn]").value.trim() && !x.querySelector("[data-to]")?.value).forEach(x => x.remove());
   const ports = p ? (p.type || p.board || p.attrs.fuse_slots || p.attrs.terminals ? [] : p.ports.filter(q => q.own && !q.missing)) : (t && t.ports) || [];
-  if (!rows().length) { ports.forEach(q => { $("#prows").insertAdjacentHTML("beforeend", prow({name: q.name, type: q.type, attrs: Object.fromEntries(Object.entries(q.attrs || {}).filter(([k]) => !PICK_SKIP.has(k)))}, false, "")); $("#prows").lastElementChild.dataset.auto = "1"; }); if (!ports.length) $("#prows").insertAdjacentHTML("beforeend", prow({}, false, "")); }
-  partFrom(frm, pick); }
-function partFrom(frm, pick) {  // the line under Name: what Save does with the pick
+  if (!rows().length) { ports.forEach(q => { $("#prows").insertAdjacentHTML("beforeend", prow({name: q.name, type: q.type, attrs: Object.fromEntries(Object.entries(q.attrs || {}).filter(([k]) => !PICK_SKIP.has(k)))}, false, "")); $("#prows").lastElementChild.dataset.auto = "1"; }); if (!ports.length) $("#prows").insertAdjacentHTML("beforeend", prow({}, false, "")); } } }
+function partFrom(frm, pick) {  // the line under Part: what Save does with the pick
   frm._pick = pick; const d = $("#pfrom"), i = pick && pick.i, r = pick && pick.r;
   d.innerHTML = !pick ? "" : `<span>${i ? `From stock${i.location ? `, ${H(i.location)}` : ", with you"}${i.owner ? `, from ${H(i.owner)}` : ""}. Save takes it out of stock and marks it <b>Got</b> in the BOM.` : r.kind === "extra" ? `Moves from the extra items in the BOM to this ${$("#pattr") && !$("#prows") ? "wire" : "part"}.` : `One more of these: the BOM will need ${r.qty + 1}.`}</span>${i ? `<button class="act" type="button">Don't take from stock</button>` : ""}`;
   const b = d.querySelector("button"); if (b) b.onclick = () => partFrom(frm, null); }
@@ -3310,9 +3322,9 @@ function formSpec(kind, d) {
       return {title: part ? `Edit ${H(partTitle(d.orig))}` : "New part", sub: "A module, sensor, driver, battery or computer. Its ports are the pins, buses, power and mounts it connects with.", html:
       (!part && templates().length ? fld("tpl", "Start from the parts library", "Fills in the fields below.", `<select id="tplsel"><option value="">none</option>${templates().map((t, i) => `<option value="${i}">${H(t.name)}${t.doc ? " · " + H(t.doc.slice(0, 40)) : ""}</option>`).join("")}</select>`) : "") +
       fld("parent", "Subsystem", "", (places.length ? sel("parent", places, parentPath) : sel("parent", [], "", "add subsystems in Setup first"))) +
-      (asmList().length ? fld("assembly", "Assembly", "Where it is built in. The subsystem above says what it is for.", sel("assembly", asmList().map(a => [a.code, a.name === a.code ? a.code : `${a.code} · ${a.name}`]), part ? asmOf(part.path) : curAsm() || (parentPath.split(".").length > 2 ? asmOf(parentPath) : asmList()[0].code))) : "") + fld("pname", "Name", part ? "What you call it, e.g. Raspberry Pi. Its part number goes in Details." : "Pick it from your stock or the BOM, or write a new name. You can change the name after picking.", `<input name="pname" ${part ? "" : `class="picks"`} autocomplete="off" value="${H(part ? partTitle(part.path) : "")}" placeholder="${part ? "Raspberry Pi" : "pick, or write a name"}">${part ? "" : `<div id="pfrom"></div>`}`) +
+      (asmList().length ? fld("assembly", "Assembly", "Where it is built in. The subsystem above says what it is for.", sel("assembly", asmList().map(a => [a.code, a.name === a.code ? a.code : `${a.code} · ${a.name}`]), part ? asmOf(part.path) : curAsm() || (parentPath.split(".").length > 2 ? asmOf(parentPath) : asmList()[0].code))) : "") + twoNames("pname", part) +
       fld("pkind", "Kind", "The small sign on the part in the diagrams.", sel("pkind", PKINDS.map(k => [k[0], `${(KGROUPS().find(g => g[0] === k[4]) || ["", ""])[1]} · ${k[1]}`]), part ? partKind(part) : "other")) +
-      `<div class="fld"><label>Details</label><div class="hint">For the BOM and the checks: part number, supplier, cost, I2C address… Add any field you like.</div>${kvBox(Object.fromEntries(Object.entries(part ? part.attrs : {}).filter(([k]) => k !== "kind" && k !== "kicad_ref" && !(k === "assembly" && asmList().length))), SUGGEST.part, "pattr", true)}</div>` +
+      `<div class="fld"><label>Details</label><div class="hint">For the BOM and the checks: supplier, cost, I2C address… Add any field you like.</div>${kvBox(Object.fromEntries(Object.entries(part ? part.attrs : {}).filter(([k]) => k !== "kind" && k !== "kicad_ref" && k !== "part_number" && !(k === "assembly" && asmList().length))), SUGGEST.part.filter(k => k !== "part_number"), "pattr", true)}</div>` +
       `<div class="fld"><label>Ports</label><div class="hint">${inherited.length ? `${inherited.length} come from ${part.board ? "its .ioc" : `its type ${H(part.type)}`} (name and type fixed, details editable). ` : ""}Pick a port it connects to, or leave <i>Not yet</i> and write your own: you can wire it later.</div>
         <div id="prows" data-self="${H(part ? part.path : "")}">${inherited.map(q => prow(q, true)).join("")}<div class="prow wto phead"><span>Connects to</span><span>Name on this part</span><span>Type</span><span></span></div>${own.map(q => prow(q, false, part.path)).join("")}</div><button class="act" type="button" id="addport">+ Port</button> <span class="dsub">Missing a type? <span class="xref" onclick="parkModal()">Add one</span></span></div>`,
       extra: part ? {orig: d.orig} : {}}; }
@@ -3703,9 +3715,9 @@ function openForm(kind, data = {}) {
     if (t.matches("[data-addkv]")) { ev.preventDefault(); const box = t.previousElementSibling; box.insertAdjacentHTML("beforeend", kvRow("", "", box.dataset.list)); box.lastElementChild.querySelector("input").focus(); }
     if (t.matches("[data-pa]")) { ev.preventDefault(); const pa = t.closest(".prow").querySelector(".pattrs"); pa.style.display = pa.style.display ? "" : "none"; } });
   if ($("#tplsel")) $("#tplsel").onchange = () => { const t = templates()[+$("#tplsel").value]; if (!t) return;
-    if (!frm.pname.value) frm.pname.value = t.name;
+    frm.ppart.value = (t.attrs || {}).part_number || t.name; frm.ppart.dispatchEvent(new Event("input", {bubbles: true})); document.querySelector(".cmenu")?.remove();
     const box = $("#pattr");
-    box.innerHTML = Object.entries(t.attrs || {}).map(([k, v]) => kvRow(k, v, box.dataset.list)).join("");
+    box.innerHTML = Object.entries(t.attrs || {}).filter(([k]) => k !== "part_number").map(([k, v]) => kvRow(k, v, box.dataset.list)).join("");
     $("#prows").querySelectorAll(".prow:not(.phead)").forEach(x => x.remove()); $("#prows").insertAdjacentHTML("beforeend", (t.ports || []).map(q => prow(q, false, "")).join("")); };
   if (kind === "stock_item") combo(frm.part_number, bomPicks, ({r}) => { const v = r.values || {}, set = (n, t) => { if (t && !frm[n].value.trim()) frm[n].value = t; };
     set("name", r.item.replace(/\s+module$/i, "")); set("category", STCAT_OF[r.category]); set("link", v.link); const pr = parsePrice(v.unit_cost, M.bom?.currency || "MYR"); if (pr && !frm.price.value.trim()) { frm.price.value = pr.n; frm.price_cur.value = pr.cur; } });
@@ -3722,7 +3734,7 @@ function openForm(kind, data = {}) {
     frm.n.value = i && !stLoose(i) ? Math.min(n.need - n.got, +i.qty) : n.need - n.got; });
   if (["part", "bom_item", "template"].includes(kind)) frm.addEventListener("focusin", ev => { const x = ev.target; if (!x.matches(".kvr [data-v]") || x.dataset.combo || x.closest(".pattrs") || x.closest(".kvr").querySelector("[data-k]").value.trim() !== "part_number" && x.closest(".kvr").querySelector("[data-k]").placeholder !== "part_number") return;
     x.dataset.combo = "1"; combo(x, stockPicks); x.dispatchEvent(new Event("click")); });
-  if (kind === "part" && !data.orig) combo(frm.pname, partPicks, o => partFill(frm, o));
+  if (kind === "part") nameHand(frm, frm.pname, data.orig || "", partPicks, o => partFill(frm, o, data.orig));
   if (kind === "wire" || kind === "connect") wireDetails(frm, data);
   if (kind === "fuse_box" || kind === "bus_bar") boxFormWire(kind, frm, data);
   if ($("#addport")) $("#addport").onclick = () => { $("#prows").insertAdjacentHTML("beforeend", prow({}, false, kind === "part" ? $("#prows").dataset.self || "" : null)); if (kind !== "part") $("#prows").lastElementChild.querySelector("input").focus(); };
@@ -3810,6 +3822,9 @@ function openForm(kind, data = {}) {
       else { const keep = Object.entries(ca).filter(([k]) => /^w_\w+__/.test(k) || (o.bus && k === "color")).map(([key, value]) => ({key, value}));
         o.attrs = [...(o.attrs || []).filter(x => !keep.some(y => y.key === x.key)), ...keep]; }
       delete o.sig; delete o.bus; }
+    if (kind === "fuse_box" || kind === "bus_bar") { o.part_number = partNo(frm); delete o.ppart; o.title = o.title.trim() || o.part_number; }
+    if (kind === "part" && "ppart" in o) { const pn = partNo(frm); delete o.ppart; if (!o.pname.trim()) o.pname = freeName(pn, o.orig);
+      o.attrs = [...(pn ? [{key: "part_number", value: pn}] : []), ...(o.attrs || []).filter(x => x.key !== "part_number")]; }
     if (kind === "part" && "pname" in o) {  // one name in the form; the file's id (raspberry_pi) is made from it, and wires follow when it changes
       const t = o.pname.trim(), was = o.orig && M.parts[o.orig]; delete o.pname;
       if (was && (t === partTitle(was.path) || !t)) { o.name = was.name; o.doc = was.doc || ""; }
@@ -3818,6 +3833,7 @@ function openForm(kind, data = {}) {
           const taken = new Set(Object.values(M.parts).filter(p => p !== was && p.path.startsWith(o.parent + ".")).map(p => p.name)); let n = id, i = 2; while (id && taken.has(n)) n = `${id}_${i++}`; o.name = n; } } }
     if (kind === "part" && o.pkind) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "kind"), {key: "kind", value: o.pkind}]; delete o.pkind; }
     if (kind === "part" && o.assembly) { o.attrs = [...(o.attrs || []).filter(x => x.key !== "assembly"), {key: "assembly", value: o.assembly}]; delete o.assembly; }
+    if (kind === "part" && o.orig && o.attrs) { const ks = Object.keys(M.parts[o.orig].attrs), at = x => { const i = ks.indexOf(x.key); return i < 0 ? 99 : i; }; o.attrs.sort((a, b) => at(a) - at(b)); }  // in the order of the file, so an edit changes only what you changed
     if (kind === "ros_paths" && !o.paths) o.paths = [];
     if (kind === "bom_columns" && !o.columns) o.columns = [];
     if (kind === "satisfy" && !o.parts) o.parts = [];
@@ -3857,16 +3873,17 @@ function openForm(kind, data = {}) {
         post(`api/apply/${op}`, body).then(() => window.syncNow && syncNow()).catch(e => { toast(e.message, true); refreshModel(); });
         return;
       }
-      const takes = []; let take = null; const plug = (kind === "wire" || kind === "connect") && ((body.attrs || []).find(x => x.key === "connector") || {}).value, pick = (kind === "part" && !data.orig || plug) && frm._pick;
+      const takes = []; let take = null; const plug = (kind === "wire" || kind === "connect") && ((body.attrs || []).find(x => x.key === "connector") || {}).value, pick = (kind === "part" || plug) && frm._pick;
+      if (pick && kind === "part" && data.orig) body.attrs = body.attrs.filter(x => !/^bom_(got|borrowed)$/.test(x.key));  // it is another piece now
       if (pick && pick.r && pick.r.kind === "extra") body.bom_item = {index: pick.r.index, item: pick.r.item};
       if (pick && pick.i) { const i = STOCK.items.find(x => stKey(x) === stKey(pick.i)); if (!i || stNone(i)) throw new Error("That one is not in stock any more: pick again");
         const at = k => (body.attrs.find(x => x.key === k) || {}).value || "", n = Math.max(1, parseInt(at("quantity")) || 1), got = stLoose(i) ? n : Math.min(n, +i.qty);
         if (plug) { body.connector_got = {owner: i.owner || "", price: i.price ? bomMoney(i.price) : "", link: i.link || ""}; take = {...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - 1), part_number: i.part_number || (pnKey(stTitle(i)) === pnKey(plug) ? "" : plug)}; } else {
         body.attrs = [...body.attrs.filter(x => !/^bom_(got|borrowed)$/.test(x.key)), {key: "bom_got", value: String(got)}, ...(i.owner ? [{key: "bom_borrowed", value: `${got} ${i.owner}`}] : [])];
-        take = {...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - got), part_number: i.part_number || at("part_number") || body.doc}; } }
+        take = {...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - got), part_number: i.part_number || (pnKey(stTitle(i)) === pnKey(at("part_number")) || sameFuse(stTitle(i), at("part_number")) ? "" : at("part_number"))}; } }
       if (kind === "fuse_box" || kind === "bus_bar") { const use = new Map(), one = key => { const i = STOCK.items.find(x => stKey(x) === key); if (!i || stNone(i)) throw new Error("That one is not in stock any more: pick again"); const n = (use.get(i) || 0) + 1; if (!stLoose(i) && n > +i.qty) throw new Error(`Only ${i.qty} × ${stTitle(i)}${i.location ? ` in ${i.location}` : ""}: pick New fuse, to buy, for the rest`); use.set(i, n); return {owner: i.owner || "", price: i.price ? bomMoney(i.price) : "", link: i.link || "", i}; };
-        const src = frm._pick; if (src && src.r) { if (src.r.kind === "extra") body.bom_item = {index: src.r.index, item: src.r.item}; else body.part_number = src.r.item; }
-        if (src && src.i) { const g = one(stKey(src.i)), row = (M.bom?.rows || []).find(x => x.kind === "part" && inStock(x).includes(g.i) && !(x.parts.length === 1 && x.parts[0] === data.orig)); body.part_number = row ? (row.values || {}).part_number || row.item : g.i.part_number || stTitle(g.i); body.got = {owner: g.owner, price: g.price, link: g.link}; }
+        const src = frm._pick; if (src && src.r) { if (src.r.kind === "extra") body.bom_item = {index: src.r.index, item: src.r.item}; }
+        if (src && src.i) { const g = one(stKey(src.i)); body.got = {owner: g.owner, price: g.price, link: g.link}; }
         (body.fuses || []).forEach(x => { if (!x.fuse.startsWith("st:")) return; const g = one(x.fuse.slice(3)); x.fuse = "new"; x.got = {owner: g.owner, price: g.price, link: g.link}; });
         use.forEach((n, i) => takes.push({...i, orig: stKey(i), qty: stLoose(i) ? i.qty : String(+i.qty - n)})); }
       const r = await post(`api/apply/${op}`, body);

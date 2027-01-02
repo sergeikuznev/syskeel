@@ -852,6 +852,8 @@ def op_part(cfg, A, f, ctx):
     if "attrs" in f:
         ref = {k: v for k, v in (p.get("attrs") or {}).items() if k == "kicad_ref"}  # the import's marker, not shown in the form
         p["attrs"] = {**ref, **_attrs(f.get("attrs"))}
+        if f.get("bom_item"):
+            notes += _from_bom_item(cfg, f["bom_item"], p["attrs"])
     if "ports" in f:  # a part's own ports (a board or typed part keeps the ports of its type as well)
         mp = ((ctx["model"] or {}).get("parts") or {}).get(f"{tn}.{'.'.join(orig)}") or {}
         inherited = {q["name"] for q in mp.get("ports", []) if not q.get("own") and not q.get("missing")}
