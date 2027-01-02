@@ -303,8 +303,8 @@ Raspberry Pi, a laptop) is an ordinary part: add it in Electrical with
 
 ## 4. Building the system: parts and wiring
 
-Parts are added in the **Electrical** view (**+ Part**); wires are drawn in
-Electrical and Power. There is no separate edit mode: every part and every
+Parts are added in **Electrical** or **Power** (**+ Part**); wires are drawn in
+both. There is no separate edit mode: every part and every
 port of the view's kind is drawn, connected or not.
 
 ![Wiring in Electrical](images/wiring.png)
@@ -550,9 +550,8 @@ The places are saved per view in `docs/model/layout.json` and committed
 arranged yourself: its place stays empty. Put another part on the same wires and it goes into
 that place. **Auto layout** arranges the view again without the gaps.
 
-**Each thing is edited in its own view.** Parts are edited, connected,
-deleted and saved to the parts library in **Electrical**; wires in
-Electrical and Power; ROS nodes and topics in **Software**. Clicking a part
+**Each thing is edited in its own view.** Parts and wires are added, edited and
+deleted in **Electrical** and **Power**; ROS nodes and topics in **Software**. Clicking a part
 anywhere else shows it, without the editing buttons. The one shortcut kept:
 **+ Part here** in a subsystem's panel.
 
@@ -661,6 +660,8 @@ The same parts with only their **power ports**.
   and the part that supplies it says `3.3 V out`.
 - **A current sensor in a motor's wire** is drawn as a dashed *measures current* line, and
   the driver and motor as one line. Click either to see its real wires.
+- **+ Part** adds a battery, fuse or converter here. It starts in the subsystem that holds
+  your power parts, and **Connects to** lists the supplies first.
 - **Wire** a source to each device's input the same way as in Electrical:
   click one port, then the other.
 - **Details** on a power port are what the power checks use: `voltage`

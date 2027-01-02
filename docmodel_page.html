@@ -950,6 +950,7 @@ const KGROUPS = () => M.kind_groups || [["structure", "Structure & other"]];
 setKinds();
 const partKind = p => p.pkind || (p.attrs || {}).kind || "other";
 const kindCol = k => (PKINDS.find(x => x[0] === k) || PKINDS[PKINDS.length - 1])[2];
+const powerHome = () => { const n = {}; Object.values(M.parts).forEach(p => { if (p.depth >= 2 && ["power_source", "power_conversion", "safety"].includes(partKind(p))) { const k = p.path.split(".").slice(0, 2).join("."); n[k] = (n[k] || 0) + 1; } }); return (Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [""])[0]; };
 const WIREV = () => SERVED && (view === "electrical" || view === "power");
 function showPart(path) {
   if (view === "cad" && cadSel && cadSel.part === path && cadPartFor(cadSel.name) !== path) {  // re-tied or untied in 3D: follow the component
@@ -1568,7 +1569,7 @@ function allEdges(n, out = []) { (n.edges || []).forEach(e => out.push([e, n]));
 
 let zoom = null; const vbMem = {};  // each view (and focus) keeps its own zoom and pan
 function canvasShell(title, lead, extra = "", edit = null) {
-  const eb = SERVED && edit && view === "electrical" ? G(`<button class="act addbtn" data-form="port_type">+ Port type</button><button class="act addbtn" data-form="part">+ Part</button><button class="act" data-form="kicad" title="Parts and wires from a KiCad netlist">Import from KiCad</button>`) : "";
+  const eb = SERVED && edit && view === "electrical" ? G(`<button class="act addbtn" data-form="port_type">+ Port type</button><button class="act addbtn" data-form="part">+ Part</button><button class="act" data-form="kicad" title="Parts and wires from a KiCad netlist">Import from KiCad</button>`) : SERVED && edit && view === "power" ? G(`<button class="act addbtn" data-form="part">+ Part</button>`) : "";
   $("#main").innerHTML = `<div class="diagram">${asmTabs()}<div class="dtool"><div><h2>${title}</h2><p class="lead">${lead}</p></div><span class="sp"></span>${extra}${eb}${view === "electrical" ? `<span class="seg" title="Buses: one wire per bus. Pins: one wire per signal, to the pin it lands on."><button class="${PINS ? "" : "on"}" data-pins="0">Buses</button><button class="${PINS ? "on" : ""}" data-pins="1">Pins</button></span>` : ""}${G(`<button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zin" title="Zoom in">+</button><button class="btn" id="fit">Fit</button>${Object.keys(curOff()).length ? `<button class="btn" data-tidy="1" onclick="resetLayout()" title="Forget where you moved blocks in this view">Auto layout</button>` : ""}`)}</div>${SERVED && edit ? `<div class="dhint">${edit}</div><div class="hintbar" id="hint" style="display:none"></div>` : ""}<div class="canvas ${editing && edit ? "editing" : ""}" id="cv"></div></div>`;
   const tb = $("#main .dtool");
   if (tb) { const leg = tb.querySelector(".legend"), row = document.createElement("div"); row.className = "dbtns";
@@ -1706,12 +1707,12 @@ function hot(path, over) {  // the wires of one part; while you point at it, dot
 async function drawParts(kinds, title, lead) {
   const extra = (focus ? `<span class="chip focus" id="unfocus">Focus: ${H(focus)} ✕</span>` : "");
   const nh = [...hiddenIn(view)].filter(inAsm).length;
-  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details), drag it to move it; new parts are added in Electrical.");
+  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details), drag it to move it.");
   if ($("#unfocus")) $("#unfocus").onclick = () => { focus = null; render(); };
   $("#hidb").onclick = ev => { ev.stopPropagation(); hideMenu($("#hidb")); };
   const {graph: g1} = buildElectrical(kinds), graph = keepPlace(g1); PUSHED = {}; tidyButton(graph);
   if (!g1.children.length && curAsm() && !leafParts().some(p => inAsm(p.path))) { cv.innerHTML = asmEmpty(); wire(cv); return; }
-  if (!g1.children.length) { cv.innerHTML = M.subsystems.length ? `<div class="empty">Nothing of this kind is wired yet.${SERVED ? `<br><br>${view === "electrical" ? `<button class="ebtn" data-form="part">+ Part</button> to add parts, then connect their ports here.` : `Add parts in the <span class="xref" onclick="go('electrical')">Electrical</span> view first.`}` : ""}</div>`
+  if (!g1.children.length) { cv.innerHTML = M.subsystems.length ? `<div class="empty">Nothing of this kind is wired yet.${SERVED ? `<br><br>${view === "electrical" || view === "power" ? `<button class="ebtn" data-form="part">+ Part</button> to add parts, then connect their ports here.` : `Add parts in the <span class="xref" onclick="go('electrical')">Electrical</span> view first.`}` : ""}</div>`
     : `<div class="empty">No subsystems yet.${SERVED ? ` <span class="xref" onclick="go('setup')">Open Setup</span> to add them.` : ""}</div>`; return; }
   // pass 1: let ELK choose the port order that avoids crossings; pass 2: pin ports under the title
   const first = await lay(JSON.parse(JSON.stringify({...graph, loose: undefined, swap: undefined})));
@@ -3007,7 +3008,7 @@ function openPorts(self, type = "") {
     else if (!used.has(id)) g.free.push([id, t(`${q.name}${pin ? ` (${pin})` : ""}`) + ` · ${q.meaning || q.type}`]);
     else if (["I2cBus", "SpiBus", "CanBus"].includes(q.type) && isComputer(p.path)) g.bus.push([id, t(q.name)]); }));
   const o = (l, head) => l.length ? `<option disabled>${head}</option>` + l.map(([v, x]) => `<option value="${H(v)}">${H(x)}</option>`).join("") : "";
-  return `<option value="">Not yet</option>${o(g.free, "FREE PORTS")}${o(g.bus, "SHARED BUSES")}${o(g.power, "POWER")}`;
+  return `<option value="">Not yet</option>${view === "power" ? o(g.power, "POWER") : ""}${o(g.free, "FREE PORTS")}${o(g.bus, "SHARED BUSES")}${view === "power" ? "" : o(g.power, "POWER")}`;
 }
 const PORTNAME = {SpiBus: "SPI", I2cBus: "I2C", CanBus: "CAN", UartLink: "UART", UsbLink: "USB", EncoderIn: "AB", PwmOut: "PWM", AnalogIn: "OUT", AnalogOut: "IN"};
 function prowPick(row) {  // a port was picked: fill in the type, and a name if there is none yet
@@ -3080,7 +3081,7 @@ function formSpec(kind, d) {
     case "port_type": return {title: "New port type", sub: "For connections the built-in types do not cover, e.g. a 5 V rail or a motor mount. Ports connect only to ports of the same type (and an analog output to an analog input).", html: ownTypes() +
       fld("name", "Type name", "e.g. Power5V, CanBus2", inp("name", "", "Power5V")) + fld("kind", "Kind (which view shows it)", "", sel("kind", [["Signal", "Signal"], ["Power", "Power"]])) + fld("meaning", "Meaning", "Shown in panels and the ICD.", inp("meaning", "", "5 V rail"))};
     case "port_type_delete": return {title: `Delete port type ${d.name}`, sub: "Only possible when no port uses it.", html: "", extra: {name: d.name}};
-    case "part": { const parentPath = part ? part.path.split(".").slice(0, -1).join(".") : (d.parent && M.parts[d.parent] ? d.parent.split(".").slice(0, 2).join(".") : ""), own = part ? part.ports.filter(q => q.own) : [];
+    case "part": { const parentPath = part ? part.path.split(".").slice(0, -1).join(".") : (d.parent && M.parts[d.parent] ? d.parent.split(".").slice(0, 2).join(".") : view === "power" ? powerHome() : ""), own = part ? part.ports.filter(q => q.own) : [];
       const inherited = part ? part.ports.filter(q => !q.own && !q.missing) : [];
       const places = Object.values(M.parts).filter(p => p.depth === 1 || (p.path === parentPath && p.depth > 1))
         .map(p => [p.path, p.depth === 1 ? p.name + ((M.prefix_names || {})[p.name] ? " · " + M.prefix_names[p.name] : "") : short(p.path)]);
