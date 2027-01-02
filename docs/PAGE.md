@@ -309,14 +309,15 @@ port of the view's kind is drawn, connected or not.
 
 ![Wiring in Electrical](images/wiring.png)
 
-1. **Click a port** to start a wire: it lights up.
-2. **The cyan bar** says what the next click does.
-3. **Click the other end**: a port of the same type, or a part (it offers to
-   give that part a new port of the right type). The connect form then shows
-   **From**, **To part**, **Port** (its ports of the same type, or
-   **+ new … port**) and the wire details, folded away.
+**Drag from one port and let go on another**: the wire is there. While you drag, the ports it
+can go to light up and the others step back. Right click the wire to add its gauge, length or connector.
 
-Click empty space or press Esc to drop a picked port. A part cannot be wired to itself.
+- Let go on a part instead of a port, and a form offers to give that part a new port of the right type.
+- Let go on empty space, or press Esc, and nothing happens.
+- Clicking works too: click one port, then the other. The connect form then opens with **From**,
+  **To part**, **Port** and the wire details, folded away. Use this for a port in another assembly's tab.
+
+A part cannot be wired to itself.
 
 You never deal with port direction: SysKeel marks one end as the mirror of the
 other (`~SpiBus` in the file) by itself. Several devices on one SPI bus are fine:
@@ -490,6 +491,8 @@ current…) are kept.
 
 Click a wire for its **wire details** (gauge, ampacity, length, connector, notes)
 or to remove it. The connect form has the same fields, folded away.
+**Right click** a wire (two fingers on a trackpad) for a small menu with **Edit** and **Delete**.
+Delete works at once; ↶ at the top brings the wire back.
 
 - A plain number gets its unit: gauge `12` is `12 AWG`, ampacity `10` is `10 A`, length `30`
   is `30 cm`. Write another unit to use that: `500 mA`, `1.2 m`.
@@ -569,7 +572,7 @@ anywhere else shows it, without the editing buttons. The one shortcut kept:
 
 **Zoom and moving around.** Roll the mouse wheel to zoom (or − / + / Fit in the
 toolbar). Hold the wheel down and move the mouse to move around, also from on top of a
-part. On a trackpad, scroll to zoom, and hold **Space** while you drag to move around.
+part. On a trackpad, slide two fingers to move around and pinch to zoom.
 In the diagram views the side panel slides in over the
 right edge of the diagram (pan to see what it covers); the diagram itself never
 changes size. Clicking empty space closes the panel and drops the

@@ -298,8 +298,8 @@ tr.row:hover td,
 .act{font:inherit;font-size:12px;padding:3px 9px;border-radius:7px;border:1px solid var(--hair);background:var(--surface);color:var(--ink);cursor:pointer}.act:hover{border-color:var(--accent);color:var(--accent)}
 .act.dz:hover{border-color:var(--crit);color:var(--crit-ink)}.act:disabled,.newbtn:disabled{opacity:.35;cursor:default;pointer-events:none}
 .dadd{color:var(--good-ink)}.ddel{color:var(--crit-ink)}.dhunk{color:var(--faint)}.wgood{color:var(--good-ink)!important}.wbad{color:var(--crit-ink)!important}
-.phit{fill:transparent;cursor:crosshair}.editing .leaf{cursor:pointer}.port.pend{fill:var(--accent);stroke:var(--accent)!important;stroke-width:3}
-.ehit{fill:none;stroke:transparent;stroke-width:22;cursor:pointer}.ehit:hover{stroke:var(--accent);stroke-opacity:.18}.addbtn{color:var(--accent);border-color:var(--accent);font-weight:600}
+.phit{fill:transparent;cursor:crosshair}.editing .leaf{cursor:pointer}.port.fits{stroke:var(--accent)!important;stroke-width:2.5}.port.nofit{opacity:.25}.port.aim{fill:var(--accent)!important;stroke-width:5}.newwire{fill:none;stroke-width:2.5;pointer-events:none}.wiring,.wiring *{cursor:crosshair!important}.wiring .ehit,.wiring .dim{pointer-events:none}.wiring .far,.wiring .dim{opacity:1!important}.port.pend{fill:var(--accent);stroke:var(--accent)!important;stroke-width:3}
+.ehit{fill:none;stroke:transparent;stroke-width:22;cursor:pointer}.ehit:hover{stroke:var(--accent);stroke-opacity:.18}.ehit.picked{stroke:var(--accent);stroke-opacity:.3!important}.cmenu .ci.dzi{color:#ff6b5e}.cmenu .ci.dzi:hover{background:#d8392b!important;color:#fff!important}.addbtn{color:var(--accent);border-color:var(--accent);font-weight:600}
 .addph rect{fill:var(--accent-soft);stroke:var(--accent);stroke-dasharray:4 3}.addph text{font-size:12.5px;font-weight:600;fill:var(--accent)}.addph{cursor:pointer}.addph:hover rect{stroke-dasharray:none}.addph:hover text{text-decoration:underline}
 .ebtn{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:7px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);cursor:pointer;white-space:nowrap}
 .ebtn.on{background:var(--accent);color:#fff}.dtool .act{white-space:nowrap}.hintbar{padding:7px 18px;background:var(--accent-soft);color:var(--accent);font-size:12.5px;border-bottom:1px solid var(--hair);display:flex;gap:10px;align-items:center}
@@ -1156,14 +1156,27 @@ function carries(cs) {  // what a link (the wires between two parts) carries, in
 let SIDE = {};  // port -> the side it is drawn on, when the plain layout decides it
 const sideAt = (path, q) => SIDE[`${path}.${q.name}`] || sideOf(M.parts[path], q);
 let PLB = {};  // port -> {text, tag, rail}: what a port says in the plain views
-function wireMenu(ev, cs) {  // a line that stands for several wires: pick one
+function wireMenu(ev, cs, then = openWire) {  // a line that stands for several wires: pick one
   document.querySelector(".cmenu")?.remove();
   const m = document.createElement("div"); m.className = "cmenu";
   m.innerHTML = cs.map((c, i) => `<div class="ci" data-i="${i}">${H(partTitle(c.a[0]))} <span class="mono dsub">${H(c.a[1])}</span> ↔ ${H(partTitle(c.b[0]))} <span class="mono dsub">${H(c.b[1])}</span></div>`).join("");
   document.body.appendChild(m); Object.assign(m.style, {left: Math.max(8, Math.min(ev.clientX, innerWidth - m.offsetWidth - 8)) + "px", top: Math.max(8, Math.min(ev.clientY + 6, innerHeight - m.offsetHeight - 8)) + "px"});
   const close = () => { m.remove(); document.removeEventListener("pointerdown", out, true); }, out = e => { if (!m.contains(e.target)) close(); };
   setTimeout(() => document.addEventListener("pointerdown", out, true));
-  m.querySelectorAll("[data-i]").forEach(x => x.onclick = () => { const c = cs[+x.dataset.i]; close(); openWire(c); });
+  m.querySelectorAll("[data-i]").forEach(x => x.onclick = () => { const c = cs[+x.dataset.i]; close(); then(c); });
+}
+function wireActions(ev, c, d = {}, hit = null) {  // right click on a wire: a small menu beside it
+  document.querySelector(".cmenu")?.remove(); const a = c.a.join("."), b = c.b.join("."), m = document.createElement("div"); m.className = "cmenu";
+  m.innerHTML = `${c.ok ? `<div class="ci" data-do="edit">Edit</div>` : ""}<div class="ci dzi" data-do="del">${d.sig ? "Delete the whole bus" : "Delete"}</div>`;
+  document.body.appendChild(m); Object.assign(m.style, {minWidth: "130px", left: Math.max(8, Math.min(ev.clientX + 10, innerWidth - m.offsetWidth - 8)) + "px", top: Math.max(8, Math.min(ev.clientY + 6, innerHeight - m.offsetHeight - 8)) + "px"});
+  hit?.classList.add("picked");
+  const close = () => { m.remove(); hit?.classList.remove("picked"); document.removeEventListener("pointerdown", out, true); document.removeEventListener("wheel", close, true); document.removeEventListener("keydown", esc, true); },
+    out = e => { if (!m.contains(e.target)) close(); }, esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  setTimeout(() => { document.addEventListener("pointerdown", out, true); document.addEventListener("wheel", close, true); document.addEventListener("keydown", esc, true); });
+  m.oncontextmenu = e => e.preventDefault();
+  m.querySelector("[data-do=edit]")?.addEventListener("click", () => { close(); openForm("wire", {a, b, sig: d.sig || "", bus: d.bus || ""}); });
+  m.querySelector("[data-do=del]").onclick = () => { close(); const go = async () => { try { const x = await post("api/apply/disconnect", {a, b}); toast(x.message); await refreshModel(); if (window.syncNow) syncNow(); } catch (e) { toast(e.message, true); } };
+    if (c.got) confirmBox(`Delete this wire? Its ${(c.attrs || {}).connector} does not go back in stock by itself: press Undo on its BOM row first if you want that.`, go, "Delete"); else go(); };
 }
 const wireEnds = (a, b) => { const e = x => { const i = x.lastIndexOf("."); return [x.slice(0, i), x.slice(i + 1)]; }, [p, m] = e(a), [q, n] = e(b), same = m.toLowerCase() === n.toLowerCase(), t = (k, x) => M.parts[k] ? H(partTitle(k)) + (same ? "" : ` <span class="mono">${H(x)}</span>`) : H(rawPath(`${k}.${x}`));
   return `${t(p, m)} ↔ ${t(q, n)}`; };  // the two parts of a wire; their ports too, when they are named differently
@@ -1200,7 +1213,7 @@ function boxNode(path) {
 function drawBoxRows(g, n, wired) {
   const p = M.parts[n.id], k = boxKind(p), W = n.width, mid = r => n.head + r * ROW_H + ROW_H / 2, form = k === "fuse" ? "fuse_box" : "bus_bar";
   const port = (gg, part, name, side, y) => { const q = portAt([part, name]), full = `${part}.${name}`, x = side === "EAST" ? W : -9, r = el("rect", {class: wired.has(full) ? "port wired" : "port", x, y: y - 4.5, width: 9, height: 9, stroke: KCOL.Power}, gg); r.dataset.full = full; if (pend && pend.full === full) r.classList.add("pend");
-    if (editing) { const wide = k === "bar" ? W / 2 - 6 : 16, h = el("rect", {class: "phit", x: side === "EAST" ? W - wide : -12, y: y - ROW_H / 2, width: wide + 12, height: ROW_H}, gg); h.addEventListener("click", ev => { ev.stopPropagation(); portClick(part, q); }); el("title", {}, h).textContent = "Click, then click the other end to wire it"; } };
+    if (editing) { const wide = k === "bar" ? W / 2 - 6 : 16, h = el("rect", {class: "phit", x: side === "EAST" ? W - wide : -12, y: y - ROW_H / 2, width: wide + 12, height: ROW_H}, gg); h.dataset.full = full; h.addEventListener("click", ev => { ev.stopPropagation(); portClick(part, q); }); el("title", {}, h).textContent = "Drag to the other end to wire it, or click both"; } };
   const row = (r, x, w, cls, title, click) => { const s = el("g", {class: "slot " + cls}, g); el("rect", {class: "sh", x: x - 2, y: mid(r) - ROW_H / 2, width: w + 4, height: ROW_H}, s); el("rect", {class: "sb", x, y: mid(r) - ROW_H / 2 + 2, width: w, height: ROW_H - 4}, s); if (title) el("title", {}, s).textContent = title; if (click) s.addEventListener("click", ev => { if (pend || ev.target.closest(".phit")) return; ev.stopPropagation(); click(); }); return s; };
   const txt = (s, x, r, c, t, end) => { el("text", {x, y: mid(r) + 4, class: c, "text-anchor": end ? "end" : "start"}, s).textContent = t; };
   if (k === "fuse") { const N = +p.attrs.fuse_slots, both = p.attrs.outputs === "both sides" && N > 1, L = both ? Math.ceil(N / 2) : N, v = VOLT[`${n.id}.IN`];
@@ -1278,7 +1291,8 @@ const hideOf = v => HIDE[v] ||= {parts: [], auto: true};
 function autoHidden(v) {  // leaf parts wired elsewhere but not in this view
   const ks = DVIEWS[v] || [], here = new Set(), any = new Set();
   M.connections.forEach(c => { if (!c.ok) return; any.add(c.a[0]); any.add(c.b[0]); if (c.drawn && ks.includes(c.kind)) { here.add(c.a[0]); here.add(c.b[0]); } });
-  return Object.values(M.parts).filter(p => p.depth >= 2 && !p.children.length && any.has(p.path) && !here.has(p.path) && inAsm(p.path)).map(p => p.path);
+  const h = hideOf(v), seen = new Set(h.seen || []), n = seen.size; here.forEach(k => seen.add(k)); if (seen.size > n) { h.seen = [...seen].filter(k => M.parts[k]); hideSave(); }  // wired here once: it stays when its last wire goes, to be wired again
+  return Object.values(M.parts).filter(p => p.depth >= 2 && !p.children.length && any.has(p.path) && !seen.has(p.path) && inAsm(p.path)).map(p => p.path);
 }
 function hiddenIn(v) { const h = hideOf(v); return new Set([...h.parts.filter(k => M.parts[k]), ...(h.auto ? autoHidden(v) : [])]); }
 function hideMenu(btn) {
@@ -1671,7 +1685,7 @@ function allEdges(n, out = []) { (n.edges || []).forEach(e => out.push([e, n]));
 let zoom = null; const vbMem = {};  // each view (and focus) keeps its own zoom and pan
 function canvasShell(title, lead, extra = "", edit = null) {
   const eb = SERVED && edit && view === "electrical" ? G(`<button class="act addbtn" data-form="port_type">+ Port type</button><button class="act addbtn" data-form="part">+ Part</button><button class="act" data-form="kicad" title="Parts and wires from a KiCad netlist">Import from KiCad</button>`) : SERVED && edit && view === "power" ? G(`<button class="act addbtn" data-form="part">+ Part</button><button class="act addbtn" data-form="fuse_box">+ Fuse box</button><button class="act addbtn" data-form="bus_bar">+ Bus bar</button>`) : "";
-  $("#main").innerHTML = `<div class="diagram">${asmTabs()}<div class="dtool"><div><h2>${title}</h2><p class="lead">${lead}</p></div><span class="sp"></span>${extra}${eb}${view === "electrical" ? `<span class="seg" title="Buses: one wire per bus. Pins: one wire per signal, to the pin it lands on."><button class="${PINS ? "" : "on"}" data-pins="0">Buses</button><button class="${PINS ? "on" : ""}" data-pins="1">Pins</button></span>` : ""}${G(`<button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zin" title="Zoom in">+</button><button class="btn" id="fit">Fit</button>${Object.keys(curOff()).length ? `<button class="btn" data-tidy="1" onclick="resetLayout()" title="Forget where you moved blocks in this view">Auto layout</button>` : ""}`)}</div>${SERVED && edit ? `<div class="dhint">${edit}</div><div class="hintbar" id="hint" style="display:none"></div>` : ""}<div class="canvas ${editing && edit ? "editing" : ""}" id="cv"></div></div>`;
+  $("#main").innerHTML = `<div class="diagram">${asmTabs()}<div class="dtool"><div><h2>${title}</h2><p class="lead">${lead}</p></div><span class="sp"></span>${extra}${eb}${view === "electrical" ? `<span class="seg" title="Buses: one wire per bus. Pins: one wire per signal, to the pin it lands on."><button class="${PINS ? "" : "on"}" data-pins="0">Buses</button><button class="${PINS ? "on" : ""}" data-pins="1">Pins</button></span>` : ""}${G(`<button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zin" title="Zoom in">+</button><button class="btn" id="fit">Fit</button>${Object.keys(curOff()).length ? `<button class="btn" data-tidy="1" onclick="resetLayout()" title="Forget where you moved blocks in this view">Auto layout</button>` : ""}`)}</div>${SERVED && edit ? `<div class="dhint">${edit}</div>` : ""}<div class="canvas ${editing && edit ? "editing" : ""}" id="cv"></div></div>`;
   const tb = $("#main .dtool");
   if (tb) { const leg = tb.querySelector(".legend"), row = document.createElement("div"); row.className = "dbtns";
     [...tb.children].slice(1).forEach(x => { if (x !== leg && !x.classList.contains("sp")) row.appendChild(x); else if (x.classList.contains("sp")) x.remove(); });
@@ -1681,7 +1695,7 @@ function canvasShell(title, lead, extra = "", edit = null) {
   document.querySelectorAll("#main [data-pins]").forEach(b => b.onclick = () => { PINS = b.dataset.pins === "1"; try { localStorage.setItem("syskeel-pins", PINS ? "1" : "0"); } catch (e) {} render(); });
   return $("#cv");
 }
-const EDIT_HINT = "Click a port, then the port at the other end (or a part, to give it a new port). Click a wire for its details or to remove it. Click a part to edit it, drag it to move it. Hold the mouse wheel to move around.";
+const EDIT_HINT = "Drag from one port to another to connect them (or onto a part, to give it a new port). Click a wire for its details, right click it to edit or delete. Click a part to edit it, drag it to move it. Move around by holding the mouse wheel, or with two fingers on a trackpad.";
 function portClick(part, q) {
   const full = `${part}.${q.name}`;
   if (!pend) { pend = {full, part, q}; document.querySelectorAll(`.port[data-full="${CSS.escape(full)}"]`).forEach(r => r.classList.add("pend"));
@@ -1690,10 +1704,32 @@ function portClick(part, q) {
   if (pend.part === part) { cancelPend(); return portClick(part, q); }
   const a = pend.full; cancelPend(); openForm("connect", {a, bpart: part, bport: q.name});
 }
-function pendHint() { if (!$("#hint")) return;
-  $("#hint").innerHTML = `From <b>${H(short(pend.full))}</b> (${H(pend.q.meaning || pend.q.type)}). Now click the other end: a port of the same type, or a part to add a new port there.${curAsm() ? " If it is in another assembly, open that tab first." : ""} Click anywhere else to cancel.`; $("#hint").style.display = ""; }
+function pendHint() { markFits(pend); }
+function markFits(p) {  // while a wire is being made, the ports it can go to light up and the others step back
+  document.querySelectorAll(".port.fits,.port.nofit").forEach(r => r.classList.remove("fits", "nofit")); if (!p) return;
+  document.querySelectorAll(".port[data-full]").forEach(r => { const f = r.dataset.full; if (f !== p.full) r.classList.add(canWire(p, f) ? "fits" : "nofit"); }); }
+const portOf = full => { const k = full.lastIndexOf("."), part = full.slice(0, k), q = ((M.parts[part] || {}).ports || []).find(x => x.name === full.slice(k + 1)); return q && {full, part, q}; };
+const canWire = (p, full) => { const t = portOf(full); return !!t && t.part !== p.part && !t.q.missing && fitsType(p.q.type, t.q.type) && !M.connections.some(c => c.a && c.b && [c.a.join("."), c.b.join(".")].sort().join() === [p.full, full].sort().join()); };
+function wireHand(svg, root) {  // drag from one port and let go on another: a wire
+  svg.addEventListener("pointerdown", ev => { if (ev.button !== 0 || SPACE || !ev.target.closest(".phit")) return; const from = portOf(ev.target.closest(".phit").dataset.full || ""); if (!from) return;
+    const x0 = ev.clientX, y0 = ev.clientY; let line = null, to = null, mine = null;
+    const mid = r => { const b = r.getBoundingClientRect(); return {x: b.x + b.width / 2, y: b.y + b.height / 2}; }, dist = (r, x, y) => { const m = mid(r); return Math.hypot(m.x - x, m.y - y); };
+    const ports = () => [...svg.querySelectorAll(".port[data-full]")], draw = e => { const P = new DOMPoint(mid(mine).x, mid(mine).y).matrixTransform(root.getScreenCTM().inverse()), t = to ? mid(to) : {x: e.clientX, y: e.clientY}, Q = new DOMPoint(t.x, t.y).matrixTransform(root.getScreenCTM().inverse()); line.setAttribute("d", `M${P.x} ${P.y}L${Q.x} ${Q.y}`); };
+    const mv = e => { if (!line) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return; if (pend) cancelPend(); svg.classList.add("wiring"); line = el("path", {class: "newwire", stroke: KCOL[from.q.kind]}, root); mine = ports().filter(r => r.dataset.full === from.full).sort((a, b) => dist(a, x0, y0) - dist(b, x0, y0))[0]; mine.classList.add("pend"); markFits(from); }
+      // the port under the pointer, its name counts too; else the nearest one that fits
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".phit"), fits = ports().filter(r => r.classList.contains("fits")), near = fits.sort((a, b) => dist(a, e.clientX, e.clientY) - dist(b, e.clientX, e.clientY));
+      const was = to; to = over ? near.find(r => r.dataset.full === over.dataset.full) || null : near[0] && dist(near[0], e.clientX, e.clientY) < 24 ? near[0] : null;
+      if (was !== to) { was?.classList.remove("aim"); to?.classList.add("aim"); } draw(e); };
+    const end = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", end); removeEventListener("keydown", esc, true); svg.classList.remove("wiring"); line?.remove(); mine?.classList.remove("pend"); to?.classList.remove("aim"); markFits(null); };
+    const esc = e => { if (e.key === "Escape") { e.stopPropagation(); end(); } };
+    const up = async e => { const drawn = !!line, target = to && to.dataset.full, under = document.elementFromPoint(e.clientX, e.clientY), over = under?.closest?.(".phit")?.dataset.full, leaf = under?.closest?.(".leaf")?.dataset.part; end(); if (!drawn) return;
+      justMoved = true; setTimeout(() => justMoved = false, 0);
+      if (target) { const t = portOf(target); try { const x = await post("api/apply/connect", {a: from.full, b_part: t.part, b_port: t.q.name, attrs: []}); toast(x.message); await refreshModel(); if (window.syncNow) syncNow(); } catch (er) { toast(er.message, true); } return; }
+      if (over && over !== from.full) { const t = portOf(over); return toast(!t || t.part === from.part ? "A part can't be wired to itself" : fitsType(from.q.type, t.q.type) ? "These two are connected already" : `These don't fit: ${from.q.meaning || from.q.type} and ${t.q.meaning || t.q.type}`, true); }
+      if (leaf && M.parts[leaf] && leaf !== from.part && !boxKind(M.parts[leaf])) openForm("connect", {a: from.full, bpart: leaf}); };  // on a part: its form, to give it a new port
+    addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", end); addEventListener("keydown", esc, true); }); }
 const asmEmpty = () => `<div class="empty">Nothing in ${H(curAsm())} yet.${SERVED ? `<br><br><button class="ebtn" data-form="part">+ Part</button> to add its first part. Parts you already have are moved with Edit part › Assembly.` : ""}</div>`;
-function cancelPend() { pend = null; document.querySelectorAll(".port.pend").forEach(r => r.classList.remove("pend")); if ($("#hint")) $("#hint").style.display = "none"; }
+function cancelPend() { pend = null; document.querySelectorAll(".port.pend").forEach(r => r.classList.remove("pend")); markFits(null); }
 let SPACE = false;
 window.addEventListener("keydown", ev => { if (ev.code !== "Space" || ev.target.closest?.("input,textarea,select,button,a,[contenteditable],[role=button],[role=listbox],[tabindex]") || !document.querySelector(".diagram svg")) return; ev.preventDefault(); SPACE = true; document.documentElement.classList.add("space"); });
 const spaceUp = () => { SPACE = false; document.documentElement.classList.remove("space"); };
@@ -1738,14 +1774,21 @@ function panZoom(svg, W, H, B0 = null) {
   $("#zin").onclick = () => zoomBy(0.75); $("#zout").onclick = () => zoomBy(1.33);
   // on the whole canvas, not just the drawing: Safari does not always send the wheel to empty parts of an SVG.
   // A mouse wheel may count in lines or pages instead of pixels: convert, so each notch zooms a visible step.
-  let pan = null, drag = null;
-  box.onwheel = ev => { ev.preventDefault(); if (pan) return; const r = svg.getBoundingClientRect();
+  let pan = null, drag = null, pinch = null, pad = false, rolled = 0;
+  const zoomAt = (x, y, s) => { const r = svg.getBoundingClientRect(), k = Math.max(vb.w / r.width, vb.h / r.height), mx = vb.x + (x - r.left) * k, my = vb.y + (y - r.top) * k;
+    vb = {x: mx - (mx - vb.x) * s, y: my - (my - vb.y) * s, w: vb.w * s, h: vb.h * s}; set(); };
+  // Safari has its own events for a pinch; other browsers send it as a wheel with Ctrl
+  const grip = {gesturestart: ev => { pinch = ev.scale || 1; }, gestureend: () => { pinch = null; }, gesturechange: ev => { if (pan || !pinch || !ev.scale) return; zoomAt(ev.clientX, ev.clientY, pinch / ev.scale); pinch = ev.scale; }};
+  Object.keys(grip).forEach(t => { const h = ev => { ev.preventDefault(); grip[t](ev); }; if ((box.grip ||= {})[t]) box.removeEventListener(t, box.grip[t]); box.grip[t] = h; box.addEventListener(t, h); });
+  box.onwheel = ev => { ev.preventDefault(); if (pan || pinch) return; const r = svg.getBoundingClientRect();
+    // two fingers on a trackpad move the drawing, a mouse wheel zooms. A wheel turns in full steps (wheelDelta 120, 240…); a trackpad starts small, and what it is holds until it rests
+    const wd = Math.abs(ev.wheelDeltaY || 0), step = ev.deltaMode !== 0 || !ev.deltaX && (wd >= 120 && wd % 120 === 0 || wd >= 12 && wd >= 10 * Math.abs(ev.deltaY)), now = performance.now();
+    if (now - rolled > 250) pad = !step; else if (!step) pad = true; rolled = now;
+    if (pad && !ev.ctrlKey) { const k = Math.max(vb.w / r.width, vb.h / r.height); vb.x += ev.deltaX * k; vb.y += ev.deltaY * k; return set(); }
     // Safari reports a mouse wheel click as a tiny deltaY (a few px) with wheelDeltaY 120: treat it as one full step
     const notch = Math.abs(ev.wheelDeltaY || 0) >= 120 && Math.abs(ev.wheelDeltaY) >= 10 * Math.abs(ev.deltaY);
     const dy = notch ? -Math.sign(ev.wheelDeltaY) * 100 : ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? r.height : 1);
-    const s = Math.exp(Math.max(-150, Math.min(150, dy)) * 0.0015);
-    const scale = Math.max(vb.w / r.width, vb.h / r.height), mx = vb.x + (ev.clientX - r.left) * scale, my = vb.y + (ev.clientY - r.top) * scale;
-    vb = {x: mx - (mx - vb.x) * s, y: my - (my - vb.y) * s, w: vb.w * s, h: vb.h * s}; set(); };
+    zoomAt(ev.clientX, ev.clientY, Math.exp(Math.max(-150, Math.min(150, dy)) * (ev.ctrlKey && !step ? 0.01 : 0.0015))); };  // a pinch counts in small numbers
   ready = true;
   // moving around: hold the wheel and move the mouse, from anywhere, also from on top of a part. Without a wheel: hold Space and drag. A finger drags as always
   const move = (from, ev) => { const r = svg.getBoundingClientRect(), k = Math.max(vb.w / r.width, vb.h / r.height); vb.x = from.vb.x - (ev.clientX - from.x) * k; vb.y = from.vb.y - (ev.clientY - from.y) * k; set(); };
@@ -1791,8 +1834,9 @@ function drawEdges(root, out, abs, cls, live) {
       const pts = bevel(r.pts).map(p => `${p.x},${p.y}`);
       let hit = null;
       if (editing && e.c && e.c.ok !== undefined) { hit = el("path", {d: "M" + pts.join(" L"), class: "ehit"}, root);
-        el("title", {}, hit).textContent = e.all ? e.all.map(c => `${short(c.a.join("."))} → ${short(c.b.join("."))}`).join("\n") : e.c.ok ? "Click for wire details, or to remove it" : "Click to remove this broken connection";
-        hit.addEventListener("click", ev => { ev.stopPropagation(); if (e.all && e.all.length > 1) return wireMenu(ev, e.all); openForm(e.c.ok ? "wire" : "disconnect", {a: e.c.a.join("."), b: e.c.b.join("."), sig: e.sig || "", bus: e.bus ? "1" : ""}); }); }
+        el("title", {}, hit).textContent = e.all ? e.all.map(c => `${short(c.a.join("."))} → ${short(c.b.join("."))}`).join("\n") : e.c.ok ? "Click for wire details, right click to edit or delete" : "Click to remove this broken connection";
+        hit.addEventListener("click", ev => { ev.stopPropagation(); if (e.all && e.all.length > 1) return wireMenu(ev, e.all); openForm(e.c.ok ? "wire" : "disconnect", {a: e.c.a.join("."), b: e.c.b.join("."), sig: e.sig || "", bus: e.bus ? "1" : ""}); });
+        hit.addEventListener("contextmenu", ev => { ev.preventDefault(); const d = {sig: e.sig || "", bus: e.bus ? "1" : ""}; if (e.all && e.all.length > 1) return wireMenu(ev, e.all, c => wireActions(ev, c, {bus: view === "electrical" && SPLIT.has(portAt(c.a).type) ? "1" : ""}, hit)); wireActions(ev, e.c, d, hit); }); }
       const wa = (e.c && e.c.attrs) || {}, wc = e.c && !(e.all && e.all.length > 1) && (e.sig ? wireColor(wa[sigKey(e.sig, "color")] || wa.color) : e.bus ? null : wireColor(wa.color)), d = "M" + pts.join(" L"), ends = e.c ? `${e.c.a[0]}|${e.c.b[0]}` : "";
       if (wc && wc.casing) el("path", {d, class: cls(e) + " ecase"}, root).dataset.ends = ends;
       const path = el("path", {d, class: cls(e) + (wc ? " wc" : "")}, root);
@@ -1819,7 +1863,7 @@ function hot(path, over) {  // the wires of one part; while you point at it, dot
 async function drawParts(kinds, title, lead) {
   const extra = (focus ? `<span class="chip focus" id="unfocus">Focus: ${H(focus)} ✕</span>` : "");
   const nh = [...hiddenIn(view)].filter(inAsm).length;
-  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Click a port, then the port at the other end to connect. Click a wire for its details or to remove it. Click a part to edit it (its ports' voltage and current under Details), drag it to move it. Hold the mouse wheel to move around.");
+  const cv = canvasShell(title, lead, extra + `<button class="btn" id="hidb" title="Parts hidden in this view">${nh ? `Hidden: ${nh}` : "Hidden"} ▾</button>`, view === "electrical" ? EDIT_HINT : "Drag from one port to another to connect them. Click a wire for its details, right click it to edit or delete. Click a part to edit it (its ports' voltage and current under Details), drag it to move it. Move around by holding the mouse wheel, or with two fingers on a trackpad.");
   if ($("#unfocus")) $("#unfocus").onclick = () => { focus = null; render(); };
   $("#hidb").onclick = ev => { ev.stopPropagation(); hideMenu($("#hidb")); };
   const {graph: g1} = buildElectrical(kinds), graph = keepPlace(g1); PUSHED = {}; tidyButton(graph);
@@ -1879,13 +1923,13 @@ async function drawParts(kinds, title, lead) {
       if (pend && pend.full === pr.dataset.full) pr.classList.add("pend");
       const t = el("text", {class: "plab", x: east ? pt.x - 5 : pt.x + pt.width + 5, y: pt.y + 8, "text-anchor": east ? "end" : "start", style: q.missing ? "fill:var(--crit-ink)" : ""}, g); t.textContent = q.missing ? `${q.name} (gone)` : subText(q, sx, pt.id);
       const tag = q.missing ? "" : subTag(q, sx, pt.id); if (PLB[pt.id] && PLB[pt.id].rail) t.classList.add("rail"); if (tag) el("tspan", {class: "plpin", dx: 5}, t).textContent = tag;
-      if (editing && !q.missing && !n.ext) { const w = (subText(q, sx, pt.id).length + (tag ? tag.length + 1 : 0)) * 6.4 + 8; const hit = el("rect", {class: "phit", x: east ? pt.x - w : pt.x, y: pt.y - 4, width: w + pt.width, height: pt.height + 8}, g);
+      if (editing && !q.missing && !n.ext) { const w = (subText(q, sx, pt.id).length + (tag ? tag.length + 1 : 0)) * 6.4 + 8; const hit = el("rect", {class: "phit", x: east ? pt.x - w : pt.x, y: pt.y - 4, width: w + pt.width, height: pt.height + 8}, g); hit.dataset.full = bid;
         hit.addEventListener("click", ev => { ev.stopPropagation(); portClick(n.id, q); }); el("title", {}, hit).textContent = `${q.name}: ${q.meaning || q.type}`; }
       el("title", {}, t).textContent = sx ? `${q.name} ${sx.label}${sx.tag ? `: ${sx.tag}` : ""}${(q.pins || []).find(x => roleOf(x[1]) === sx.key) ? ` (${(q.pins || []).find(x => roleOf(x[1]) === sx.key)[0]} on the chip)` : ""}` : `${q.name}: ${q.meaning || q.type}${q.pins && q.pins.length ? " · " + q.pins.map(x => `${bpin(x[0])} on the board (${x[0]}) ${x[1]}`).join(", ") : ""}`; });
     g.addEventListener("click", ev => { ev.stopPropagation(); if (pend) { const a = pend.full; cancelPend(); return openForm("connect", {a, bpart: n.id}); } showPart(n.id); });
     g.addEventListener("mouseenter", () => !selected && hot(n.id, true)); g.addEventListener("mouseleave", () => !selected && hot(null));
   });
-  panZoom(svg, out.width, out.height, extent(out, abs)); movableHand(svg, root, out, abs, wires, wires.draw); markSel();
+  panZoom(svg, out.width, out.height, extent(out, abs)); movableHand(svg, root, out, abs, wires, wires.draw); if (editing) wireHand(svg, root); if (pend) markFits(pend); markSel();
 }
 async function drawSystem() {
   const cv = canvasShell("System", "Subsystems and everything that crosses between them. Click a subsystem for its interfaces, requirements and faults.",
@@ -1923,7 +1967,7 @@ async function drawSystem() {
     g.addEventListener("click", ev => { ev.stopPropagation(); showPart(n.id); });
     g.addEventListener("mouseenter", () => !selected && hot(n.id, true)); g.addEventListener("mouseleave", () => !selected && hot(null));
   });
-  panZoom(svg, out.width, out.height, extent(out, abs)); movableHand(svg, root, out, abs, wires, wires.draw); markSel();
+  panZoom(svg, out.width, out.height, extent(out, abs)); movableHand(svg, root, out, abs, wires, wires.draw); if (editing) wireHand(svg, root); if (pend) markFits(pend); markSel();
 }
 const COMPUTER_RE = /\b(pi|rpi\d*|raspberry|jetson|nuc|computer|laptop|pc|odroid|esp32|teensy|arduino|stm32|mcu|board|nano|orin)\b|pi\d/i;
 function rosHosts() {  // computers a node can run on: boards, parts that already run nodes, and parts that look like computers
