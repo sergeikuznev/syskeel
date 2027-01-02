@@ -1450,9 +1450,9 @@ let layoutTimer = null, layoutDirty = new Set();
 const saveLayout = () => {
   if (!SERVED) { try { localStorage.setItem("syskeel-layout:" + M.name, JSON.stringify(LAYOUT)); } catch (e) {} return; }
   layoutDirty.add(lkey()); clearTimeout(layoutTimer);
-  layoutTimer = setTimeout(async () => { const keys = [...layoutDirty]; layoutDirty.clear(); layoutTimer = null;
+  layoutTimer = setTimeout(async () => { const keys = [...layoutDirty]; layoutDirty.clear(); const mine = layoutTimer;  // until it is saved, an answer from before the move does not put the parts back
     for (const k of keys) { try { await post("api/apply/layout", {view: k, pos: LAYOUT[k] || {}}); } catch (e) { if (!/No change/.test(e.message)) toast(e.message, true); } }
-    if (window.syncNow) syncNow(); }, 1500); };
+    if (layoutTimer === mine) layoutTimer = null; if (window.syncNow) syncNow(); }, 1500); };
 function absMap(n, ox = 0, oy = 0, out = {}, par = null, cx = 0, cy = 0) {
   const o0 = (OFF || (byHand() ? {} : curOff()))[n.id] || {x: 0, y: 0}, o = PUSHED[n.id] ? {x: o0.x, y: o0.y + PUSHED[n.id]} : o0, X = cx + o.x, Y = cy + o.y;
   out[n.id] = {x: ox + (n.x || 0) + o.x, y: oy + (n.y || 0) + o.y, n, p: par, cx: X, cy: Y};
@@ -1584,27 +1584,33 @@ function movableHand(svg, root, out, abs0, wires, redraw) {  // drag a part, or 
   const els = [...root.querySelectorAll("[data-chain]")].map(g => [g, g.dataset.chain.split(" ")[0]]);
   svg.addEventListener("click", ev => { if (justMoved) { ev.stopPropagation(); ev.preventDefault(); } }, true);
   svg.addEventListener("pointerdown", ev => { if (ev.button !== 0) return; const g = ev.target.closest("[data-mv]"); if (!g || ev.target.closest(".phit,.ehit,.addph,.issl")) return;
-    const id = g.dataset.mv, x0 = ev.clientX, y0 = ev.clientY, k = 1 / root.getScreenCTM().a; let on = false, abs = abs0, raf = 0, last = null, ids, links, was, guide, keep;
+    const id = g.dataset.mv, x0 = ev.clientX, y0 = ev.clientY, k = 1 / root.getScreenCTM().a; let on = false, abs = abs0, raf = 0, last = null, ids, links, was, guide, land, keep;
     const inside = (n, yes, o) => { yes = yes || n.id === id; if (yes) o.add(n.id); (n.children || []).forEach(c => inside(c, yes, o)); return o; };
-    const begin = () => { on = true; ids = inside(out, false, new Set()); was = wires.list; svg.classList.add("dragging"); guide = el("path", {class: "guide"}, root);
+    const begin = () => { on = true; ids = inside(out, false, new Set()); was = wires.list; svg.classList.add("dragging"); guide = el("path", {class: "guide"}, root); land = el("rect", {class: "guide land", rx: 4}, root);
       links = was.filter(r => ids.has(r.a) !== ids.has(r.b)).map(r => { const p = r.pts[0].y, q = r.pts[r.pts.length - 1].y; return ids.has(r.a) ? q - p : p - q; });
       keep = OFF; const pure = {}; OFF = {}; PUSHED = {}; const E = absMap(out); allLeaves(out).forEach(n => { pure[n.id] = {x: abs0[n.id].x - E[n.id].x, y: abs0[n.id].y - E[n.id].y}; }); begin.pure = pure; };
-    const step = () => { raf = 0; let dx = (last.clientX - x0) * k, dy = (last.clientY - y0) * k; const T = 7 * k, me = abs0[id], near = (v, l) => l.map(t => t - v).filter(d => Math.abs(d) < T).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+    // let go on top of something else: the nearest place where it does not cover anything (null: it is free where it is). Only what was dragged gives way
+    const freeSpot = () => { const box = (abs0[id].n.children || []).length > 0, rest = Object.values(abs).filter(a => a.p && !a.n.ghost && !ids.has(a.n.id) && (box ? a.p === abs[id].p : !(a.n.children || []).length)), me = abs[id];
+      const hits = (x, y, g) => rest.some(o => me.bx + x < o.bx + o.bw + g && o.bx < me.bx + x + me.bw + g && me.by + y < o.by + o.bh + g && o.by < me.by + y + me.bh + g);
+      if (!hits(0, 0, 2)) return null;
+      for (let R = 6; R < 900; R += 6) { const n = Math.max(8, Math.round(R / 3)); let to = null, d = 1e9; for (let i = 0; i < n; i++) { const x = R * Math.cos(2 * Math.PI * i / n), y = R * Math.sin(2 * Math.PI * i / n); if (!hits(x, y, 12) && Math.min(Math.abs(x), Math.abs(y)) < d) { d = Math.min(Math.abs(x), Math.abs(y)); to = {x, y}; } } if (to) return to; }
+      return null; };
+    const step = () => { raf = 0; let dx = (last.clientX - x0) * k, dy = (last.clientY - y0) * k; const T = 5 * k, me = abs0[id], near = (v, l) => l.map(t => t - v).filter(d => Math.abs(d) < T).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
       const mates = Object.entries(abs0).filter(([i, a]) => a.p && !a.n.ghost && !ids.has(i) && !!(a.n.children || []).length === !!(me.n.children || []).length).map(x => x[1]); let gx = null, gy = null;
-      if (!last.altKey) { const w = near(dy, links); if (w !== undefined) dy += w; else { const t = near(me.by + dy, mates.map(a => a.by)); if (t !== undefined) { dy += t; gy = me.by + dy; } }
-        const l = near(me.bx + dx, mates.map(a => a.bx)); if (l !== undefined) { dx += l; gx = me.bx + dx; } else { const r = near(me.bx + me.bw + dx, mates.map(a => a.bx + a.bw)); if (r !== undefined) { dx += r; gx = me.bx + me.bw + dx; } } }
+      // only the neighbours count: next to it for the top edge, above or below it for the sides, and not what it covers right now
+      const X = me.bx + dx, Y = me.by + dy, far = (a0, a1, b0, b1) => Math.max(b0 - a1, a0 - b1), side = a => far(X, X + me.bw, a.bx, a.bx + a.bw), updn = a => far(Y, Y + me.bh, a.by, a.by + a.bh), beside = mates.filter(a => side(a) > 0 && side(a) < 160), stacked = mates.filter(a => updn(a) > 0 && updn(a) < 160);
+      if (!last.altKey) { const w = near(dy, links); if (w !== undefined) dy += w; else { const t = near(me.by + dy, beside.map(a => a.by)); if (t !== undefined) { dy += t; gy = me.by + dy; } }
+        const l = near(me.bx + dx, stacked.map(a => a.bx)); if (l !== undefined) { dx += l; gx = me.bx + dx; } else { const r = near(me.bx + me.bw + dx, stacked.map(a => a.bx + a.bw)); if (r !== undefined) { dx += r; gx = me.bx + me.bw + dx; } } }
       OFF = {}; Object.entries(begin.pure).forEach(([i, o]) => { OFF[i] = ids.has(i) ? {x: o.x + dx, y: o.y + dy} : o; }); abs = fitBoxes(out, absMap(out));
       els.forEach(([e, i]) => { const a = abs[i], box = e.classList.contains("cont"); e.setAttribute("transform", `translate(${box ? a.bx : a.x},${box ? a.by : a.y})`); if (box) { const r = e.querySelector(":scope>rect"); r.setAttribute("width", a.bw); r.setAttribute("height", a.bh); const m = e.querySelector(":scope>.mk"); if (m) m.setAttribute("d", marks(a.bw, a.bh)); } });
-      const reach = (f, t, s) => { const a = mates.filter(f); return [Math.min(...a.map(s), abs[id][t]) - 20, Math.max(...a.map(s), abs[id][t] + 60) + 60]; };
-      let d = ""; if (gx !== null) { const [a, b] = reach(q => Math.abs(q.bx - gx) < 1 || Math.abs(q.bx + q.bw - gx) < 1, "by", q => q.by); d += `M${gx} ${a}V${b}`; } if (gy !== null) { const [a, b] = reach(q => Math.abs(q.by - gy) < 1, "bx", q => q.bx); d += `M${a} ${gy}H${b}`; } guide.setAttribute("d", d);
+      const reach = (from, f, t, s) => { const a = from.filter(f); return [Math.min(...a.map(s), abs[id][t]) - 20, Math.max(...a.map(s), abs[id][t] + 60) + 60]; };
+      let d = ""; if (gx !== null) { const [a, b] = reach(stacked, q => Math.abs(q.bx - gx) < 1 || Math.abs(q.bx + q.bw - gx) < 1, "by", q => q.by); d += `M${gx} ${a}V${b}`; } if (gy !== null) { const [a, b] = reach(beside, q => Math.abs(q.by - gy) < 1, "bx", q => q.bx); d += `M${a} ${gy}H${b}`; } guide.setAttribute("d", d);
+      const to = freeSpot(), me1 = abs[id]; land.style.display = to ? "" : "none"; if (to) Object.entries({x: me1.bx + to.x, y: me1.by + to.y, width: me1.bw, height: me1.bh}).forEach(([a, v]) => land.setAttribute(a, v));  // shows where it will land
       redraw(abs, {ids, was, dx, dy}); };
     const mv = e => { if (!on) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return; begin(); } last = e; raf ||= requestAnimationFrame(step); };
     const up = e => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); if (!on) return; if (raf) { cancelAnimationFrame(raf); step(); }
-      // dropped on something else: the nearest place where it does not cover anything. Only what was dragged gives way
-      const box = (abs0[id].n.children || []).length > 0, rest = Object.values(abs).filter(a => a.p && !a.n.ghost && !ids.has(a.n.id) && (box ? a.p === abs[id].p : !(a.n.children || []).length)), me = abs[id];
-      const hits = (x, y, g) => rest.some(o => me.bx + x < o.bx + o.bw + g && o.bx < me.bx + x + me.bw + g && me.by + y < o.by + o.bh + g && o.by < me.by + y + me.bh + g);
-      if (hits(0, 0, 2)) { let to = null; for (let R = 6; !to && R < 900; R += 6) { const n = Math.max(8, Math.round(R / 3)); let d = 1e9; for (let i = 0; i < n; i++) { const x = R * Math.cos(2 * Math.PI * i / n), y = R * Math.sin(2 * Math.PI * i / n); if (!hits(x, y, 15) && Math.min(Math.abs(x), Math.abs(y)) < d) { d = Math.min(Math.abs(x), Math.abs(y)); to = {x, y}; } } }
-        if (to) ids.forEach(i => { if (abs[i]) { abs[i].x += to.x; abs[i].y += to.y; } }); }
+      const to = freeSpot();
+        if (to) ids.forEach(i => { if (abs[i]) { abs[i].x += to.x; abs[i].y += to.y; } });
       justMoved = true; setTimeout(() => justMoved = false, 0); const P = {abs: {x: 1, y: 0}}; if (byHand()) Object.entries(curOff()).forEach(([i, p]) => { if (M.parts[i.replace(/::add$/, "")]) P[i] = p; });
       shown(out).forEach(n => { P[n.id] = {x: Math.round(abs[n.id].x * 10) / 10, y: Math.round(abs[n.id].y * 10) / 10}; }); LAYOUT[lkey()] = P; saveLayout(); render(); };
     window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up); }, true);
@@ -2960,8 +2966,11 @@ function toast(msg, err) {
 function derive() { setKinds(); deriveBoxes(); reqById = Object.fromEntries(M.requirements.map(r => [r.id, r])); conns = M.connections.filter(c => c.ok);
   mediaByFile = Object.fromEntries((M.media || []).map(x => [x.file, x])); S_ = M.served || {}; }
 // new data replaces the old in place: same view, same scroll, same panel; nothing reloads
+// while the mouse holds something in a diagram, nothing is drawn again: it would be taken out of the hand
+let inHand = false; document.addEventListener("pointerdown", ev => { inHand = !!ev.target.closest?.(".diagram"); }, true);
+["pointerup", "pointercancel"].forEach(t => addEventListener(t, () => { inHand = false; })); document.addEventListener("pointermove", ev => { if (!ev.buttons) inHand = false; }, true);
 async function refreshModel() {
-  try { const r = await fetch("api/model", {cache: "no-store"}); if (!r.ok) return; const data = await r.json(); if (!data.parts) return;
+  try { let data; do { while (inHand) await new Promise(ok => setTimeout(ok, 120)); const r = await fetch("api/model", {cache: "no-store"}); if (!r.ok) return; data = await r.json(); } while (inHand); if (!data.parts) return;
     M = data; applyIssueWants(); derive(); if (!layoutTimer && SERVED) LAYOUT = JSON.parse(JSON.stringify(M.layout || {})); } catch (e) { return; }
   const again = reopen, top = $("#main").scrollTop;
   chrome(); render(); $("#main").scrollTop = top; if (again) { panelKeep = true; again(); } else markSel && markSel();

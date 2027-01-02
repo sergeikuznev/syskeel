@@ -540,10 +540,10 @@ layout (and drops `//` comments) on its next change.
 
 **Moving things.** Drag a part where you want it, or drag a subsystem box by
 its name or an empty spot to move everything in it. The box fits itself around its parts
-and the wires find a new way around the others. While you drag, a part catches on to its
-neighbours' edges (a dashed line shows which) and to the height where its wire runs
-straight; hold **Alt** (Option on a Mac) to place it freely. Dropped on another part, it
-goes to the nearest free spot. From the first move on, everything in that view stays where
+and the wires find a new way around the others. While you drag, a part catches on to the
+edges of the parts right next to it (a dashed line shows which) and to the height where its
+wire runs straight; hold **Alt** (Option on a Mac) to place it freely. Over another part, a
+dashed outline shows the nearest free spot: that is where it lands when you let go. From the first move on, everything in that view stays where
 it is: a new part goes into a free spot, and a deleted one leaves the rest alone.
 In Software you drag computers and topics; a node dragged into another computer is
 allocated there.
